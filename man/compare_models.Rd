@@ -53,7 +53,8 @@ number of new fits), \code{high_k} (number of cells with Pareto
 exact and has no Pareto \eqn{k}, printed as \code{-}) and \code{ppc_pvalue} (the
 p-value of the chi-square discrepancy).
 \item \code{checks}: one row per model and cell, with \code{model}, \code{profile} (written
-as \code{"(0,1)"}), \code{cell} (\code{"diseased"}, \code{"healthy"} or \code{"unverified"}),
+as \code{"(0,1)"}), \code{cell} (\code{"positive"} or \code{"negative"}, the verified
+subjects with a positive or negative reference result, or \code{"unverified"}),
 \code{observed} (the count), \code{expected} (posterior predictive mean of the
 count), \code{lower} and \code{upper} (interval of the replicated count with
 probability \code{level}) and \code{p_value} (two-sided posterior predictive
@@ -80,6 +81,17 @@ a probability: with prevalence \eqn{\pi}, distributions of the profiles
 \deqn{P(t, V = 1, D = d) = \pi_d\, \theta_{d,t}\, \lambda_{t,d}, \qquad
 P(t, V = 0) = \sum_d \pi_d\, \theta_{d,t}\, (1 - \lambda_{t,d}),}
 with \eqn{\pi_1 = \pi} and \eqn{\pi_0 = 1 - \pi}.
+
+With \code{reference = imperfect()} the verified cells are the subjects with a
+positive and with a negative result of the reference standard \eqn{R}, and
+\deqn{P(t, V = 1, R = r) = \sum_d \pi_d\, \theta_{d,t}\, s_{d,t}^r (1 - s_{d,t})^{1 - r} \lambda_{t,d},}
+where \eqn{s_{d,t} = P(R = 1 \mid D = d, T = t)}; with a perfect reference
+standard \eqn{R = D}. In the cells of the result, \code{"positive"} and
+\code{"negative"} are the verified subjects with each reference result. In the
+saturated model the accuracy of the reference standard does not enter the
+likelihood: saturated models that differ only in it predict the data alike
+(with fixed values, up to the restriction of the proportion of positive
+reference results to the values they allow).
 
 \strong{The part of verification.} The probability of the observed table
 includes which subjects were verified, also under \code{verification = mar()},
@@ -129,7 +141,12 @@ prior on the logit scale (normal or Student-t) the one-dimensional marginal
 likelihoods are computed by numerical integration. The proportion of
 diseased in the never-verified profiles and the odds ratio of verification
 do not enter the likelihood of the saturated model and do not change its
-predictions.
+predictions. With \code{reference = imperfect()}, the proportion of positive
+reference results among the verified takes the place of \eqn{\phi^{(1)}_t}:
+with fixed values of the reference accuracy it is restricted to the values
+they allow, and the predictions are still exact; with priors on the
+reference accuracy they are estimated by PSIS-LOO, as for the structured
+models.
 
 For the log-linear and random effects models, leave-one-out is estimated by
 Pareto smoothed importance sampling (PSIS-LOO) from the posterior draws

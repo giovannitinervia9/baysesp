@@ -135,3 +135,36 @@ test_that("random_effects(): the reference at level A, and levels B and C", {
     expect_lt(rstan::get_num_divergent(fit@stan_fit), 10L)
   }
 })
+
+test_that("compare_models() with an imperfect reference: exact LOO matches PSIS", {
+  skip_on_cran()
+  d <- baysesp_data(three_tests(3000, c(0.3, 0.9, 0.9, 1)), c("T1", "T2"), "reference") |>
+    suppressMessages()
+  args <- list(data = d, seed = 6, chains = 4, iter_warmup = 500, iter_sampling = 1000)
+  fixed <- do.call(baysesp, c(args, list(model = saturated(
+    reference = imperfect(sensitivity = 0.9, specificity = 0.95)))))
+  cells <- model_cells(d)
+  observed <- cells$count > 0L
+  exact <- exact_loo(fixed, cells[observed, ], prior_beta(0.5, 2))
+  set.seed(1)
+  probs <- cell_probs(fixed, cells, prior_beta(0.5, 2))
+  psis <- psis_loo(log(probs[, observed]), 4)
+  expect_lt(max(abs(exact - psis$elpd)), 0.05)
+  # the cells are named after the reference result
+  expect_identical(unique(cells$cell), c("positive", "negative", "unverified"))
+
+  priors <- do.call(baysesp, c(args, list(model = saturated(
+    reference = imperfect(sensitivity_prior = prior_beta(0.9, 50),
+                          specificity_prior = prior_beta(0.95, 100)))))) |>
+    suppressWarnings()
+  structured <- do.call(baysesp, c(args, list(model = loglinear(
+    reference = imperfect(sensitivity_prior = prior_beta(0.9, 50),
+                          specificity_prior = prior_beta(0.95, 100)))))) |>
+    suppressWarnings()
+  expect_warning(cmp <- compare_models(fixed, priors, structured, refit = FALSE),
+                 "accuracy of the reference standard")
+  expect_identical(cmp$table$loo_method[cmp$table$model == "fixed"], "exact")
+  expect_identical(cmp$table$loo_method[cmp$table$model == "priors"], "psis")
+  # same identified parameters: the two saturated models predict alike
+  expect_lt(abs(diff(cmp$table$elpd_loo[cmp$table$model %in% c("fixed", "priors")])), 1)
+})

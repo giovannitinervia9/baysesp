@@ -188,6 +188,6 @@ test_that("compare_models() compares structured and saturated models", {
   # exact refit for one cell agrees with PSIS for a well-behaved cell
   cells <- cells[cells$count > 0L, ]
   psis <- psis_loo(log(cell_probs(fit_ci, cells, uniform)), 4L)
-  i <- which(cells$label == "(1,1)" & cells$cell == "diseased")
+  i <- which(cells$label == "(1,1)" & cells$cell == "positive")
   expect_equal(refit_loo(fit_ci, cells[i, ], uniform), psis$elpd[i], tolerance = 0.02)
 })

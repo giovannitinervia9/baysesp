@@ -36,6 +36,17 @@ NULL
 #' P(t, V = 0) = \sum_d \pi_d\, \theta_{d,t}\, (1 - \lambda_{t,d}),}
 #' with \eqn{\pi_1 = \pi} and \eqn{\pi_0 = 1 - \pi}.
 #'
+#' With `reference = imperfect()` the verified cells are the subjects with a
+#' positive and with a negative result of the reference standard \eqn{R}, and
+#' \deqn{P(t, V = 1, R = r) = \sum_d \pi_d\, \theta_{d,t}\, s_{d,t}^r (1 - s_{d,t})^{1 - r} \lambda_{t,d},}
+#' where \eqn{s_{d,t} = P(R = 1 \mid D = d, T = t)}; with a perfect reference
+#' standard \eqn{R = D}. In the cells of the result, `"positive"` and
+#' `"negative"` are the verified subjects with each reference result. In the
+#' saturated model the accuracy of the reference standard does not enter the
+#' likelihood: saturated models that differ only in it predict the data alike
+#' (with fixed values, up to the restriction of the proportion of positive
+#' reference results to the values they allow).
+#'
 #' **The part of verification.** The probability of the observed table
 #' includes which subjects were verified, also under `verification = mar()`,
 #' where this part is ignored when the model is fitted: this makes the models
@@ -84,7 +95,12 @@ NULL
 #' likelihoods are computed by numerical integration. The proportion of
 #' diseased in the never-verified profiles and the odds ratio of verification
 #' do not enter the likelihood of the saturated model and do not change its
-#' predictions.
+#' predictions. With `reference = imperfect()`, the proportion of positive
+#' reference results among the verified takes the place of \eqn{\phi^{(1)}_t}:
+#' with fixed values of the reference accuracy it is restricted to the values
+#' they allow, and the predictions are still exact; with priors on the
+#' reference accuracy they are estimated by PSIS-LOO, as for the structured
+#' models.
 #'
 #' For the log-linear and random effects models, leave-one-out is estimated by
 #' Pareto smoothed importance sampling (PSIS-LOO) from the posterior draws
@@ -162,7 +178,8 @@ NULL
 #'     exact and has no Pareto \eqn{k}, printed as `-`) and `ppc_pvalue` (the
 #'     p-value of the chi-square discrepancy).
 #'   * `checks`: one row per model and cell, with `model`, `profile` (written
-#'     as `"(0,1)"`), `cell` (`"diseased"`, `"healthy"` or `"unverified"`),
+#'     as `"(0,1)"`), `cell` (`"positive"` or `"negative"`, the verified
+#'     subjects with a positive or negative reference result, or `"unverified"`),
 #'     `observed` (the count), `expected` (posterior predictive mean of the
 #'     count), `lower` and `upper` (interval of the replicated count with
 #'     probability `level`) and `p_value` (two-sided posterior predictive
@@ -196,10 +213,6 @@ compare_models <- function(..., refit = TRUE, verified_prior = prior_beta(0.5, 2
   fits <- list(...)
   if (length(fits) == 0L || !all(vapply(fits, S7::S7_inherits, logical(1), baysesp_fit))) {
     stop("Give one or more models fitted with baysesp().", call. = FALSE)
-  }
-  if (!all(vapply(fits, function(f) S7::S7_inherits(f@model@reference, perfect), logical(1)))) {
-    stop("compare_models() with `reference = imperfect()` is not available yet.",
-         call. = FALSE)
   }
   if (!isTRUE(refit) && !isFALSE(refit)) {
     stop("`refit` must be TRUE or FALSE.", call. = FALSE)
@@ -251,7 +264,7 @@ compare_models <- function(..., refit = TRUE, verified_prior = prior_beta(0.5, 2
 model_cells <- function(data) {
   J <- length(data@n_positive)
   cells <- data.frame(profile = rep(seq_len(J), each = 3L),
-                      cell = rep(c("diseased", "healthy", "unverified"), J),
+                      cell = rep(c("positive", "negative", "unverified"), J),
                       count = c(rbind(data@n_positive, data@n_negative, data@n_unverified)))
   never <- data@never_verified[cells$profile]
   cells <- cells[!never | cells$cell == "unverified", ]
@@ -270,9 +283,10 @@ cell_probs <- function(fit, cells, verified_prior, never = fit@data@never_verifi
   J <- length(never)
   if (S7::S7_inherits(fit@model, saturated)) {
     t <- transparent_draws(fit)
+    rho <- if (is.null(t$rho)) t$phi1 else t$rho
     v <- verified_draws(verified_prior, d, nrow(t$omega), never)
-    p1 <- t$omega * v * t$phi1
-    p0 <- t$omega * v * (1 - t$phi1)
+    p1 <- t$omega * v * rho
+    p0 <- t$omega * v * (1 - rho)
     pu <- t$omega * (1 - v)
   } else {
     core <- core_draws(fit)
@@ -293,11 +307,12 @@ cell_probs <- function(fit, cells, verified_prior, never = fit@data@never_verifi
     }
     l1[, never] <- 0
     l0[, never] <- 0
-    p1 <- j1 * l1
-    p0 <- j0 * l0
+    s <- reference_layer_draws(fit, S, J)
+    p1 <- j1 * l1 * s$s1 + j0 * l0 * s$s0
+    p0 <- j1 * l1 * (1 - s$s1) + j0 * l0 * (1 - s$s0)
     pu <- j1 * (1 - l1) + j0 * (1 - l0)
   }
-  type <- match(cells$cell, c("diseased", "healthy", "unverified"))
+  type <- match(cells$cell, c("positive", "negative", "unverified"))
   cbind(p1, p0, pu)[, (type - 1L) * J + cells$profile, drop = FALSE]
 }
 
@@ -330,7 +345,7 @@ evaluate_model <- function(fit, label, cells, refit, verified_prior, level) {
   lpd <- log(colMeans(exp(ll)))
   p_waic <- apply(ll, 2, stats::var)
   high_k <- NA_integer_
-  if (S7::S7_inherits(fit@model, saturated)) {
+  if (S7::S7_inherits(fit@model, saturated) && is_known_reference(fit@model@reference)) {
     elpd <- exact_loo(fit, cells[observed, ], verified_prior)
     method <- "exact"
   } else {
@@ -383,7 +398,7 @@ refit_loo <- function(fit, cell, verified_prior) {
             "subject the profile has no verified subject.", call. = FALSE)
     return(NA_real_)
   }
-  slot <- switch(cell$cell, diseased = "n_positive", healthy = "n_negative",
+  slot <- switch(cell$cell, positive = "n_positive", negative = "n_negative",
                  unverified = "n_unverified")
   counts <- S7::prop(d, slot)
   counts[j] <- counts[j] - 1L
@@ -407,33 +422,47 @@ exact_loo <- function(fit, cells, verified_prior) {
   a <- rep_len(model@frequency_prior@concentration, length(N))
   frequency <- log(a + N - 1) - log(sum(a) + sum(N) - 1)
   verified <- n1 + n0
+  # with fixed values of the reference accuracy, rho lies in [1 - Sp_R, Se_R]
+  ref <- model@reference
+  range <- if (S7::S7_inherits(ref, perfect)) c(0, 1) else
+    c(1 - ref@specificity, ref@sensitivity)
   # log predictive of one success (or failure) given the others
-  term <- function(prior, s, f, success) {
-    log_marginal(prior, s, f) - log_marginal(prior, s - success, f - (1 - success))
+  term <- function(prior, s, f, success, range = c(0, 1)) {
+    log_marginal(prior, s, f, range) -
+      log_marginal(prior, s - success, f - (1 - success), range)
   }
   vapply(seq_len(nrow(cells)), function(i) {
     j <- cells$profile[i]
     v <- verified_prior
     p <- model@positive_prior
     frequency[j] + switch(cells$cell[i],
-      diseased = term(v, verified[j], u[j], 1) + term(p, n1[j], n0[j], 1),
-      healthy = term(v, verified[j], u[j], 1) + term(p, n1[j], n0[j], 0),
+      positive = term(v, verified[j], u[j], 1) + term(p, n1[j], n0[j], 1, range),
+      negative = term(v, verified[j], u[j], 1) + term(p, n1[j], n0[j], 0, range),
       unverified = if (verified[j] > 0L) term(v, verified[j], u[j], 0) else 0)
   }, numeric(1))
 }
 
-# log of the integral of p^s (1 - p)^f under a prior on a probability: closed
-# form for a Beta prior, numerical integration on the logit scale otherwise.
-log_marginal <- function(prior, s, f) {
+# log of the integral of p^s (1 - p)^f over p in `range` under a prior on a
+# probability: closed form for a Beta prior, numerical integration on the logit
+# scale otherwise. The constant of the prior on `range` cancels in the ratios
+# used by exact_loo().
+log_marginal <- function(prior, s, f, range = c(0, 1)) {
   if (prior@family == "beta") {
-    return(lbeta(prior@shape1 + s, prior@shape2 + f) - lbeta(prior@shape1, prior@shape2))
+    a <- prior@shape1 + s
+    b <- prior@shape2 + f
+    out <- lbeta(a, b) - lbeta(prior@shape1, prior@shape2)
+    if (all(range == c(0, 1))) return(out)
+    return(out + log(stats::pbeta(range[2], a, b) - stats::pbeta(range[1], a, b)))
   }
-  if (s + f == 0) return(0)
+  if (s + f == 0 && all(range == c(0, 1))) return(0)
   p <- logit_posterior(prior, s, f)
   f_int <- function(x) exp(p$log_density(x) - p$top)
+  lo <- stats::qlogis(range[1])
+  hi <- stats::qlogis(range[2])
   # three pieces, so that a sharp peak is not missed
-  cuts <- c(-Inf, p$mode - 10 * p$sd, p$mode + 10 * p$sd, Inf)
+  cuts <- sort(c(lo, hi, pmin(pmax(p$mode + c(-10, 10) * p$sd, lo), hi)))
   total <- sum(vapply(1:3, function(i) {
+    if (cuts[i] >= cuts[i + 1L]) return(0)
     stats::integrate(f_int, cuts[i], cuts[i + 1L], rel.tol = 1e-10)$value
   }, numeric(1)))
   log(total) + p$top
@@ -499,8 +528,10 @@ same_likelihood_warning <- function(fits, labels) {
   for (k in unique(keys[!is.na(keys) & duplicated(keys)])) {
     warning("Models ", paste(labels[keys %in% k], collapse = ", "),
             " give the same probability to the observed data: they differ at most in ",
-            "the prior on the never-verified profiles, in the verification mechanism ",
-            "or in verified_prior, which do not change the comparison. The comparison ",
+            "the prior on the never-verified profiles, in the verification mechanism, ",
+            "in the accuracy of the reference standard or in verified_prior, which do ",
+            "not change the comparison (fixed values of the reference accuracy only ",
+            "restrict the values the data allow). The comparison ",
             "cannot tell them apart: use sensitivity_analysis() to see the effect of ",
             "these choices.", call. = FALSE)
   }
@@ -569,4 +600,27 @@ plot.model_comparison <- function(x, ...) {
                   title = "Posterior predictive check of the observed cells") +
     ggplot2::theme_bw() +
     ggplot2::theme(legend.position = "top")
+}
+
+# TRUE for a perfect reference or fixed values: the exact leave-one-out of the
+# saturated model applies.
+is_known_reference <- function(reference) {
+  S7::S7_inherits(reference, perfect) || !is.null(reference@sensitivity)
+}
+
+# Draws x profiles of s1 = P(R = 1 | D = 1, T = t) and s0 = P(R = 1 | D = 0, T = t)
+# for a structured model.
+reference_layer_draws <- function(fit, S, J) {
+  ref <- fit@model@reference
+  if (S7::S7_inherits(ref, perfect)) return(list(s1 = matrix(1, S, J), s0 = matrix(0, S, J)))
+  if (!is.null(ref@sensitivity)) {
+    return(list(s1 = matrix(ref@sensitivity, S, J), s0 = matrix(1 - ref@specificity, S, J)))
+  }
+  m <- unclass(posterior::as_draws_matrix(fit@draws))
+  if (ref@dependence == "none") {
+    return(list(s1 = matrix(m[, "reference_sensitivity"], S, J),
+                s0 = matrix(1 - m[, "reference_specificity"], S, J)))
+  }
+  list(s1 = unname(m[, paste0("reference_positive[2,", seq_len(J), "]"), drop = FALSE]),
+       s0 = unname(m[, paste0("reference_positive[1,", seq_len(J), "]"), drop = FALSE]))
 }

@@ -32,7 +32,8 @@ test_that("imperfect() rejects incomplete or inconsistent specifications", {
   expect_error(imperfect(sensitivity_prior = b), "no default")
   expect_error(imperfect(sensitivity = 0.9, specificity = 0.9, sensitivity_prior = b),
                "not both")
-  expect_error(imperfect(sensitivity = 1, specificity = 0.9), "in \\(0, 1\\)")
+  expect_error(imperfect(sensitivity = 1.1, specificity = 0.9), "in (0, 1]", fixed = TRUE)
+  expect_silent(imperfect(sensitivity = 0.9, specificity = 1))
   expect_error(imperfect(sensitivity = c(0.9, 0.8), specificity = 0.9), "single number")
   expect_error(imperfect(sensitivity = 0.4, specificity = 0.6), "greater than 1")
   expect_error(imperfect(sensitivity = 0.9, specificity = 0.9, dependence = "test"),

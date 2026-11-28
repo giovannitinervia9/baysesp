@@ -16,8 +16,9 @@ imperfect(
 }
 \arguments{
 \item{sensitivity, specificity}{Known sensitivity and specificity of the
-reference standard: two single numbers in (0, 1) with
-\code{sensitivity + specificity > 1}. Default \code{NULL}, meaning that they are not
+reference standard: two single numbers in (0, 1] with
+\code{sensitivity + specificity > 1}; with both equal to 1 the model is the
+same as with \code{reference = perfect()}. Default \code{NULL}, meaning that they are not
 given. Give both of them, or \code{sensitivity_prior} and \code{specificity_prior},
 but not both pairs. Fixed values are allowed only with
 \code{dependence = "none"}.}

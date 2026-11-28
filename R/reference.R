@@ -103,8 +103,9 @@ S7::method(print_generic, perfect) <- function(x, ...) {
 #' (Gustafson, 2015).
 #'
 #' @param sensitivity,specificity Known sensitivity and specificity of the
-#'   reference standard: two single numbers in (0, 1) with
-#'   `sensitivity + specificity > 1`. Default `NULL`, meaning that they are not
+#'   reference standard: two single numbers in (0, 1] with
+#'   `sensitivity + specificity > 1`; with both equal to 1 the model is the
+#'   same as with `reference = perfect()`. Default `NULL`, meaning that they are not
 #'   given. Give both of them, or `sensitivity_prior` and `specificity_prior`,
 #'   but not both pairs. Fixed values are allowed only with
 #'   `dependence = "none"`.
@@ -185,8 +186,8 @@ imperfect <- S7::new_class(
     if (all(values)) {
       for (name in c("sensitivity", "specificity")) {
         x <- S7::prop(self, name)
-        if (!is_scalar_number(x) || x <= 0 || x >= 1) {
-          return(sprintf("@%s must be a single number in (0, 1)", name))
+        if (!is_scalar_number(x) || x <= 0 || x > 1) {
+          return(sprintf("@%s must be a single number in (0, 1]", name))
         }
       }
       if (self@sensitivity + self@specificity <= 1) {
@@ -251,4 +252,28 @@ reference_label <- function(x) {
                    format_number(x@sensitivity), format_number(x@specificity)))
   }
   sprintf("imperfect, priors, dependence = \"%s\"", x@dependence)
+}
+
+#' Grid of reference standards of known accuracy
+#'
+#' Builds the reference standards for every pair of a sensitivity and a
+#' specificity, for a sensitivity analysis over the accuracy of the reference
+#' standard with `sensitivity_analysis(reference = )`.
+#'
+#' @param sensitivity,specificity Numeric vectors of values in (0, 1], the
+#'   sensitivities and specificities of the reference standard. Every pair
+#'   must have `sensitivity + specificity > 1`.
+#' @return A list of reference standards, one for each pair, with the
+#'   sensitivity varying fastest: `imperfect(sensitivity = , specificity = )`,
+#'   or `perfect()` for the pair (1, 1).
+#' @seealso [imperfect()], [sensitivity_analysis()]
+#' @examples
+#' reference_grid(sensitivity = c(0.9, 1), specificity = c(0.95, 1))
+#' @export
+reference_grid <- function(sensitivity, specificity) {
+  pairs <- expand.grid(se = sensitivity, sp = specificity)
+  lapply(seq_len(nrow(pairs)), function(i) {
+    if (isTRUE(pairs$se[i] == 1 && pairs$sp[i] == 1)) return(perfect())
+    imperfect(sensitivity = pairs$se[i], specificity = pairs$sp[i])
+  })
 }

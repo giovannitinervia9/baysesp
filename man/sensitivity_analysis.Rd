@@ -8,6 +8,7 @@ sensitivity_analysis(
   fit,
   odds_ratios = NULL,
   unverified_priors = NULL,
+  reference = NULL,
   rules = NULL,
   level = 0.95,
   ...
@@ -25,6 +26,13 @@ diseased in the never-verified profiles. Each element is a prior, or a list
 with one prior per never-verified profile. \code{NULL} keeps the prior of the
 fitted model.}
 
+\item{reference}{Alternative reference standards: one reference standard,
+such as \code{perfect()}, \code{imperfect(sensitivity = 0.9, specificity = 0.98)} or
+\code{imperfect(sensitivity_prior = , specificity_prior = )} with
+\code{dependence = "none"}, or a list of them, such as the result of
+\code{\link[=reference_grid]{reference_grid()}}. \code{NULL} (the default) keeps the reference standard of
+the fitted model. Available for the saturated model only.}
+
 \item{rules}{Rules, see \code{\link[=rule_accuracy]{rule_accuracy()}}. By default the individual tests,
 as in \code{\link[=test_accuracy]{test_accuracy()}}.}
 
@@ -36,7 +44,9 @@ the new fits, such as \code{chains} and \code{seed}.}
 \value{
 A data frame with the columns \code{odds_ratio} (\code{NA} when it follows the
 prior of a model with \code{verification = mnar()}) and \code{unverified_prior}, which describe the
-assumptions, followed by the columns of \code{\link[=test_accuracy]{test_accuracy()}} or
+assumptions; with \code{reference}, the columns \code{reference} (a description of the
+reference standard) and \code{discarded} (the proportion of posterior draws left
+out as not compatible with it); then the columns of \code{\link[=test_accuracy]{test_accuracy()}} or
 \code{\link[=rule_accuracy]{rule_accuracy()}}, without \code{identified}.
 }
 \description{
@@ -74,6 +84,25 @@ From these, \eqn{\pi = \sum_t \omega_t \psi_t},
 \eqn{\theta_{1,t} = \omega_t \psi_t / \pi} and
 \eqn{\theta_{0,t} = \omega_t (1 - \psi_t) / (1 - \pi)}, and the accuracy
 measures below.
+
+\strong{Reference standard.} With \code{reference}, the accuracy of the
+reference standard changes too, again without a new fit. Among the
+verified subjects of profile \eqn{t}, the data estimate the proportion of
+positive reference results, \eqn{\rho_t}; with a reference standard of
+sensitivity \eqn{Se_{Ref}} and specificity \eqn{Sp_{Ref}}, the same in
+every profile, the proportion of diseased among them is
+\deqn{\phi^{(1)}_t = \frac{\rho_t - (1 - Sp_{Ref})}{Se_{Ref} + Sp_{Ref} - 1}.}
+For a model fitted with \code{reference = perfect()}, \eqn{\rho_t} is the
+proportion of diseased of the fit. Each posterior draw of \eqn{\rho} is
+paired with the fixed values of the reference standard, or with values
+drawn from its priors, and the pairs that give some \eqn{\phi^{(1)}_t}
+outside 0 and 1 are left out: they are not compatible with the data. With
+priors, the result is a sample of the posterior that a fit with these
+priors would give, as long as \code{positive_prior} is the same (Gustafson,
+2015). When more than 90\% of the draws are left out, the priors contradict
+the data, and a warning suggests fitting the model with this reference
+standard instead. The priors are sampled with the random number generator
+of R: set the seed for reproducible results.
 
 The accuracy is defined for a \emph{rule} \eqn{R}, which declares a subject
 positive or negative from the response profile \eqn{t}, the vector of the

@@ -58,14 +58,40 @@ NULL
 #'   diseased in the never-verified profiles. Each element is a prior, or a list
 #'   with one prior per never-verified profile. `NULL` keeps the prior of the
 #'   fitted model.
+#' @param reference Alternative reference standards: one reference standard,
+#'   such as `perfect()`, `imperfect(sensitivity = 0.9, specificity = 0.98)` or
+#'   `imperfect(sensitivity_prior = , specificity_prior = )` with
+#'   `dependence = "none"`, or a list of them, such as the result of
+#'   [reference_grid()]. `NULL` (the default) keeps the reference standard of
+#'   the fitted model. Available for the saturated model only.
 #' @param rules Rules, see [rule_accuracy()]. By default the individual tests,
 #'   as in [test_accuracy()].
 #' @inheritParams test_accuracy
 #' @param ... For the structured models, arguments passed to [baysesp()] for
 #'   the new fits, such as `chains` and `seed`.
+#' @details **Reference standard.** With `reference`, the accuracy of the
+#'   reference standard changes too, again without a new fit. Among the
+#'   verified subjects of profile \eqn{t}, the data estimate the proportion of
+#'   positive reference results, \eqn{\rho_t}; with a reference standard of
+#'   sensitivity \eqn{Se_{Ref}} and specificity \eqn{Sp_{Ref}}, the same in
+#'   every profile, the proportion of diseased among them is
+#'   \deqn{\phi^{(1)}_t = \frac{\rho_t - (1 - Sp_{Ref})}{Se_{Ref} + Sp_{Ref} - 1}.}
+#'   For a model fitted with `reference = perfect()`, \eqn{\rho_t} is the
+#'   proportion of diseased of the fit. Each posterior draw of \eqn{\rho} is
+#'   paired with the fixed values of the reference standard, or with values
+#'   drawn from its priors, and the pairs that give some \eqn{\phi^{(1)}_t}
+#'   outside 0 and 1 are left out: they are not compatible with the data. With
+#'   priors, the result is a sample of the posterior that a fit with these
+#'   priors would give, as long as `positive_prior` is the same (Gustafson,
+#'   2015). When more than 90% of the draws are left out, the priors contradict
+#'   the data, and a warning suggests fitting the model with this reference
+#'   standard instead. The priors are sampled with the random number generator
+#'   of R: set the seed for reproducible results.
 #' @return A data frame with the columns `odds_ratio` (`NA` when it follows the
 #'   prior of a model with `verification = mnar()`) and `unverified_prior`, which describe the
-#'   assumptions, followed by the columns of [test_accuracy()] or
+#'   assumptions; with `reference`, the columns `reference` (a description of the
+#'   reference standard) and `discarded` (the proportion of posterior draws left
+#'   out as not compatible with it); then the columns of [test_accuracy()] or
 #'   [rule_accuracy()], without `identified`.
 #' @references
 #' Buzoianu, M. and Kadane, J. B. (2008). Adjusting for verification bias in diagnostic test evaluation: A Bayesian approach. *Statistics in Medicine*, 27(13), 2453–2473. \doi{10.1002/sim.3099}
@@ -92,7 +118,7 @@ NULL
 #' }
 #' @export
 sensitivity_analysis <- function(fit, odds_ratios = NULL, unverified_priors = NULL,
-                                 rules = NULL, level = 0.95, ...) {
+                                 reference = NULL, rules = NULL, level = 0.95, ...) {
   if (!S7::S7_inherits(fit, baysesp_fit)) {
     stop("`fit` must be a model fitted with baysesp().", call. = FALSE)
   }
@@ -102,6 +128,9 @@ sensitivity_analysis <- function(fit, odds_ratios = NULL, unverified_priors = NU
     stop("`odds_ratios` must contain positive finite numbers.", call. = FALSE)
   }
   if (!S7::S7_inherits(fit@model, saturated)) {
+    if (!is.null(reference)) {
+      stop("`reference` is available only for saturated() so far.", call. = FALSE)
+    }
     return(refit_sensitivity(fit, odds_ratios, unverified_priors, rules, level, ...))
   }
   check_saturated_fit(fit, "sensitivity_analysis()")
@@ -142,16 +171,78 @@ sensitivity_analysis <- function(fit, odds_ratios = NULL, unverified_priors = NU
     q_labels <- vapply(priors, prior_labels, character(1))
   }
 
-  grid <- expand.grid(q = seq_along(qs), beta = seq_along(betas))
+  refs <- reference_scenarios(fit, t, reference)
+  grid <- expand.grid(q = seq_along(qs), beta = seq_along(betas), ref = seq_along(refs))
   out <- lapply(seq_len(nrow(grid)), function(i) {
+    r <- refs[[grid$ref[i]]]
+    keep <- r$keep
+    if (!any(keep)) {
+      stop("No posterior draw is compatible with the reference standard ", r$label,
+           "; see reference_bounds().", call. = FALSE)
+    }
+    s <- lapply(t, function(x) if (is.matrix(x)) x[keep, , drop = FALSE] else x)
+    s$phi1 <- r$phi1
     scenario <- fit
-    scenario@draws <- core_from_transparent(t, betas[[grid$beta[i]]], qs[[grid$q[i]]], never)
+    scenario@draws <- core_from_transparent(s, betas[[grid$beta[i]]][keep, , drop = FALSE],
+                                            qs[[grid$q[i]]][keep, , drop = FALSE], never)
     acc <- if (is.null(rules)) test_accuracy(scenario, level) else
       rule_accuracy(scenario, rules, level)
     acc$identified <- NULL
-    cbind(odds_ratio = or_labels[grid$beta[i]], unverified_prior = q_labels[grid$q[i]], acc)
+    out <- data.frame(odds_ratio = or_labels[grid$beta[i]],
+                      unverified_prior = q_labels[grid$q[i]])
+    if (!is.null(reference)) out <- cbind(out, reference = r$label, discarded = mean(!keep))
+    cbind(out, acc)
   })
   do.call(rbind, out)
+}
+
+# Reference standards of sensitivity_analysis(), without a new fit
+# (specification, Proposition 10.1 and the analysis from the fit of model 1): the
+# draws of rho (of phi1 for a fit with a perfect reference) are paired with the
+# sensitivity and specificity of each reference standard, fixed or drawn from
+# its priors; incompatible pairs (some phi1 outside [0, 1]) are left out, and
+# phi1 = (rho - 1 + Sp) / (Se + Sp - 1). Without `reference`, the fitted model.
+reference_scenarios <- function(fit, t, reference) {
+  S <- nrow(t$omega)
+  if (is.null(reference)) return(list(list(keep = rep(TRUE, S), phi1 = t$phi1, label = NA)))
+  if (S7::S7_inherits(reference, reference_standard)) reference <- list(reference)
+  if (!is.list(reference) || length(reference) == 0L ||
+      !all(vapply(reference, S7::S7_inherits, logical(1), reference_standard))) {
+    stop("`reference` must be a reference standard, such as perfect() or imperfect(), ",
+         "or a list of them, such as reference_grid().", call. = FALSE)
+  }
+  never <- fit@data@never_verified
+  rho <- if (is.null(t$rho)) t$phi1 else t$rho
+  hi <- apply(rho[, !never, drop = FALSE], 1, max)
+  lo <- apply(rho[, !never, drop = FALSE], 1, min)
+  lapply(reference, function(r) {
+    if (S7::S7_inherits(r, perfect)) {
+      se <- sp <- rep(1, S)
+      label <- "perfect"
+    } else if (!is.null(r@sensitivity)) {
+      se <- rep(r@sensitivity, S)
+      sp <- rep(r@specificity, S)
+      label <- sprintf("Se = %s, Sp = %s", format_number(r@sensitivity),
+                       format_number(r@specificity))
+    } else if (r@dependence == "none") {
+      se <- prior_sample(r@sensitivity_prior, S)
+      sp <- prior_sample(r@specificity_prior, S)
+      label <- sprintf("Se: %s; Sp: %s", prior_label(r@sensitivity_prior),
+                       prior_label(r@specificity_prior))
+    } else {
+      stop("`imperfect(dependence = \"", r@dependence, "\")` needs a new fit, which ",
+           "is not available yet.", call. = FALSE)
+    }
+    keep <- se >= hi & sp >= 1 - lo & se + sp > 1
+    if (mean(!keep) > 0.9) {
+      warning(sprintf("%.0f%% of the draws are not compatible with the reference standard %s: ",
+                      100 * mean(!keep), label),
+              "fit the model with this reference standard instead.", call. = FALSE)
+    }
+    phi1 <- (rho[keep, , drop = FALSE] - 1 + sp[keep]) / (se[keep] + sp[keep] - 1)
+    phi1[, never] <- 0
+    list(keep = keep, phi1 = pmin(pmax(phi1, 0), 1), label = label)
+  })
 }
 
 # Structured models: one new fit per odds ratio, with beta fixed in Stan.

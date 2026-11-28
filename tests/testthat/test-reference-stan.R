@@ -277,3 +277,30 @@ test_that("accuracy_ratios() from a fit with a perfect reference, for a given sp
   # Sp_R = 0.95 is at the edge of the identified set: about half the draws drop out
   expect_warning(accuracy_ratios(fit, reference_specificity = 0.95), "not compatible")
 })
+
+test_that("sensitivity_analysis(reference =) from a perfect fit matches the direct fit", {
+  skip_on_cran()
+  set.seed(8)
+  s <- simulate_study(n = 4000, prevalence = 0.25, sensitivity = c(T1 = 0.85, T2 = 0.75),
+                      specificity = c(0.9, 0.95), verification_prob = c(0.3, 0.9, 0.9, 1),
+                      reference_sensitivity = 0.92, reference_specificity = 0.97)
+  d <- baysesp_data(s, c("T1", "T2"), "reference") |> suppressMessages()
+  priors <- imperfect(sensitivity_prior = prior_beta(0.92, 50),
+                      specificity_prior = prior_beta(0.97, 150))
+  fixed <- imperfect(sensitivity = 0.92, specificity = 0.97)
+  args <- list(data = d, seed = 9, chains = 4, iter_warmup = 1000, iter_sampling = 1000)
+  fit1 <- do.call(baysesp, args)
+  set.seed(10)
+  sa <- sensitivity_analysis(fit1, reference = list(priors, fixed))
+  for (i in 1:2) {
+    r <- list(priors, fixed)[[i]]
+    direct <- do.call(baysesp, c(args, list(model = saturated(reference = r)))) |>
+      suppressWarnings()
+    acc <- test_accuracy(direct)
+    acc <- acc[!startsWith(acc$quantity, "Se[reference]") &
+                 !startsWith(acc$quantity, "Sp[reference]"), ]
+    by_scenario <- sa[sa$reference == unique(sa$reference)[i], ]
+    expect_lt(max(abs(by_scenario$mean - acc$mean)), 0.01)
+    expect_lt(max(abs(by_scenario$lower - acc$lower)), 0.02)
+  }
+})

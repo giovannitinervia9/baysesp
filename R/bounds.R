@@ -66,14 +66,44 @@ NULL
 #'   medians and a credible region that contains the whole identification
 #'   interval with probability at least `level` (Gustafson, 2015). For rules that declare a
 #'   never-verified profile positive the bounds are `NA`.
+#' @details **Imperfect reference standard.** When the reference standard can
+#'   misclassify, with the same sensitivity \eqn{Se_{Ref}} and specificity
+#'   \eqn{Sp_{Ref}} in every profile, the data estimate the proportion
+#'   \eqn{\rho_t} of positive reference results among the verified subjects of
+#'   each profile, and the proportion of diseased among them is
+#'   \eqn{\phi_t = (\rho_t - 1 + Sp_{Ref}) / (Se_{Ref} + Sp_{Ref} - 1)}. The
+#'   bounds are then the smallest and largest value of each quantity when, at
+#'   the same time, the proportion of diseased in the never-verified profiles
+#'   ranges from 0 to 1, \eqn{(Se_{Ref}, Sp_{Ref})} ranges over the values
+#'   compatible with the data,
+#'   \eqn{Se_{Ref} \ge \max_t \rho_t} and \eqn{Sp_{Ref} \ge 1 - \min_t \rho_t}
+#'   (see [reference_bounds()]), restricted to the intervals
+#'   `reference_sensitivity` and `reference_specificity`, and the odds ratio
+#'   ranges over `odds_ratio`. Every quantity is monotone in the proportion of
+#'   diseased of each never-verified profile, so the extremes are at 0 or 1.
+#'   With `odds_ratio = 1` each quantity is a ratio of two linear functions of
+#'   \eqn{Se_{Ref}} and \eqn{1 - Sp_{Ref}}, so the extremes are at the four
+#'   corners of the rectangle of their values. With another odds ratio, or an
+#'   interval, the extremes can be inside the box: they are found, for every
+#'   posterior draw, by evaluating the quantity on a coarse grid of the box and
+#'   refining the best point with a local optimization (`stats::optim()`). This
+#'   takes about a minute for 4000 draws. Draws for which no value of the
+#'   reference accuracy within the intervals given is compatible with the data
+#'   are left out, with a warning.
 #' @inheritParams test_accuracy
+#' @param reference_sensitivity,reference_specificity Sensitivity and
+#'   specificity of the reference standard (`accuracy_bounds()` only): each a
+#'   single number in (0, 1], an interval `c(lower, upper)`, or `NULL`. `NULL`
+#'   means 1 (a perfect reference standard) for a model fitted with
+#'   `reference = perfect()`, and every value compatible with the data for a
+#'   model fitted with `reference = imperfect()`.
 #' @param fit A model fitted with [baysesp()] and [saturated()].
 #' @param rules Rules or test names, see [rule_accuracy()]. By default, the
 #'   individual tests.
 #' @param odds_ratio The odds ratio of verification between diseased and
 #'   healthy subjects with the same response profile, \eqn{\exp(\beta)}: a
-#'   single positive number (one value only; to compare several values, call
-#'   the function once for each). 1 means that verification does not depend on
+#'   single positive number, or, in `accuracy_bounds()` only, an interval
+#'   `c(lower, upper)` over which the bounds are taken. 1 means that verification does not depend on
 #'   the disease status (missing at random); values above 1 mean that the
 #'   diseased are verified more often. The default, `NULL`, uses 1 for a model
 #'   fitted with `verification = mar()`, and gives an error for a model fitted
@@ -106,7 +136,14 @@ NULL
 #' }
 #' @export
 accuracy_bounds <- function(fit, rules = fit@data@tests, odds_ratio = NULL,
-                                  level = 0.95) {
+                            reference_sensitivity = NULL, reference_specificity = NULL,
+                            level = 0.95) {
+  if (!is.null(reference_sensitivity) || !is.null(reference_specificity) ||
+      length(odds_ratio) == 2L ||
+      (S7::S7_inherits(fit, baysesp_fit) && !S7::S7_inherits(fit@model@reference, perfect))) {
+    return(imperfect_bounds(fit, rules, odds_ratio, reference_sensitivity,
+                            reference_specificity, level))
+  }
   x <- identification_draws(fit, rules, odds_ratio, level)
   ok <- x$avoids_never
   # Se = TPR; Sp = 1 - FPR, so its lower bound comes from the upper bound of FPR
@@ -431,4 +468,175 @@ reference_identification <- function(t, reference, beta, rmat, data) {
   if (!is.null(A)) colnames(A) <- colnames(rmat)
   if (!is.null(B)) colnames(B) <- colnames(rmat)
   list(A = A, B = B, avoids_never = avoids_never(rmat, data))
+}
+
+# Bounds with an imperfect reference standard ---------------------------------
+#
+# Specification, Proposition 10.5 (model 3). For each draw of the identified
+# parameters (omega, v, rho) the bounds of a quantity are its minimum and
+# maximum when q (never-verified profiles) ranges over [0, 1], (Se_R, Sp_R) over
+# the identified rectangle Se_R >= max rho, Sp_R >= 1 - min rho intersected
+# with the intervals given, and beta over an interval. The quantity is monotone
+# in every q_t (all in the same direction for rules that declare no
+# never-verified profile positive), so q is 0 or 1. Under MAR it is a ratio of
+# affine functions of (Se_R, 1 - Sp_R): the extremes are at the vertices of the
+# rectangle. Under MNAR they can be inside the box: coarse grid, then a local
+# search from the best grid point.
+
+# A value or an interval in (0, 1] for the reference accuracy, as c(lower, upper).
+reference_range <- function(x, argument, default) {
+  if (is.null(x)) return(default)
+  if (!is.numeric(x) || !length(x) %in% 1:2 || anyNA(x) || any(x <= 0 | x > 1) ||
+      is.unsorted(x)) {
+    stop("`", argument, "` must be a number in (0, 1] or an interval c(lower, upper).",
+         call. = FALSE)
+  }
+  range(x)
+}
+
+# The odds ratio as an interval of beta = log(odds ratio).
+beta_range <- function(fit, odds_ratio) {
+  if (length(odds_ratio) == 2L) {
+    if (!is.numeric(odds_ratio) || anyNA(odds_ratio) || any(odds_ratio <= 0) ||
+        any(!is.finite(odds_ratio)) || is.unsorted(odds_ratio)) {
+      stop("`odds_ratio` must be a positive number or an interval c(lower, upper).",
+           call. = FALSE)
+    }
+    return(log(odds_ratio))
+  }
+  rep(log(resolve_odds_ratio(fit, odds_ratio)), 2)
+}
+
+# Prevalence, Se and Sp of each rule (columns in the order of by_rule()) for
+# draws with identified parameters x and values se, sp, beta (one per draw) and
+# q (0 or 1) in the never-verified profiles.
+bounds_quantities <- function(x, se, sp, beta, q) {
+  c0 <- 1 - sp
+  phi1 <- pmin(pmax((x$rho - c0) / (se - c0), 0), 1)
+  e <- exp(-beta)
+  phi0 <- phi1 * e / (1 - phi1 + phi1 * e)
+  psi <- x$v * phi1 + (1 - x$v) * phi0
+  psi[, x$never] <- q
+  w <- x$omega * psi
+  prevalence <- rowSums(w)
+  out <- by_rule(list(Se = (w %*% x$rmat) / prevalence,
+                      Sp = 1 - ((x$omega - w) %*% x$rmat) / (1 - prevalence)),
+                 list(NULL, NULL))$draws
+  cbind(prevalence = prevalence, out)
+}
+
+imperfect_bounds <- function(fit, rules, odds_ratio, reference_sensitivity,
+                             reference_specificity, level) {
+  check_saturated_fit(fit, "accuracy_bounds()")
+  check_level(level)
+  perfect_fit <- S7::S7_inherits(fit@model@reference, perfect)
+  se <- reference_range(reference_sensitivity, "reference_sensitivity",
+                        if (perfect_fit) c(1, 1) else c(0, 1))
+  sp <- reference_range(reference_specificity, "reference_specificity",
+                        if (perfect_fit) c(1, 1) else c(0, 1))
+  beta <- beta_range(fit, odds_ratio)
+  rmat <- rule_matrix(as_rules(rules), fit@data)
+  never <- fit@data@never_verified
+  t <- transparent_draws(fit)
+  rho <- if (is.null(t$rho)) t$phi1 else t$rho
+  # identified rectangle, intersected with the intervals given
+  lS <- pmax(se[1], apply(rho[, !never, drop = FALSE], 1, max))
+  lP <- pmax(sp[1], 1 - apply(rho[, !never, drop = FALSE], 1, min))
+  keep <- lS <= se[2] & lP <= sp[2] & se[2] + sp[2] > 1
+  if (!any(keep)) {
+    stop("No posterior draw is compatible with the accuracy given for the reference ",
+         "standard; see reference_bounds().", call. = FALSE)
+  }
+  if (!all(keep)) {
+    warning(sprintf("%.1f%% of the draws are not compatible with the accuracy given ",
+                    100 * mean(!keep)), "for the reference standard and were left out.",
+            call. = FALSE)
+  }
+  x <- list(omega = t$omega[keep, , drop = FALSE], v = t$v[keep, , drop = FALSE],
+            rho = rho[keep, , drop = FALSE], never = never, rmat = rmat)
+  box <- cbind(se_lo = lS[keep], se_hi = se[2], sp_lo = lP[keep], sp_hi = sp[2],
+               b_lo = beta[1], b_hi = beta[2])
+  extremes <- if (beta[1] == 0 && beta[2] == 0) vertex_extremes(x, box) else
+    search_extremes(x, box)
+
+  usable <- c(TRUE, rep(avoids_never(rmat, fit@data), each = 2))
+  tail <- (1 - level) / 2
+  na_if <- function(v) ifelse(usable, v, NA_real_)
+  data.frame(
+    quantity = colnames(extremes$lower),
+    lower_bound = na_if(apply(extremes$lower, 2, stats::median)),
+    upper_bound = na_if(apply(extremes$upper, 2, stats::median)),
+    lower = na_if(apply(extremes$lower, 2, stats::quantile, probs = tail, names = FALSE)),
+    upper = na_if(apply(extremes$upper, 2, stats::quantile, probs = 1 - tail, names = FALSE)),
+    row.names = NULL
+  )
+}
+
+# MAR: the 4 vertices of the rectangle, with q = 0 and q = 1 (8 evaluations).
+vertex_extremes <- function(x, box) {
+  values <- list()
+  for (s in c("se_lo", "se_hi")) for (p in c("sp_lo", "sp_hi")) for (q in 0:1) {
+    values[[length(values) + 1L]] <- bounds_quantities(x, box[, s], box[, p], 0, q)
+  }
+  list(lower = Reduce(function(a, b) pmin(a, b, na.rm = TRUE), values),
+       upper = Reduce(function(a, b) pmax(a, b, na.rm = TRUE), values))
+}
+
+# MNAR: for each draw and quantity, a coarse grid on the box of (Se_R, Sp_R,
+# beta), then optim(L-BFGS-B) from the best grid point. q is at the vertex
+# given by the monotonicity in q: the prevalence is smallest with q = 0, the
+# sensitivity and specificity of a rule that declares no never-verified profile
+# positive with q = 1. ponytail: 5 points per side and one local search per
+# draw and quantity; a draw-wise loop, about 1 ms per search.
+search_extremes <- function(x, box, points = 5L) {
+  free <- c(se = box[1, "se_hi"] > min(box[, "se_lo"]), sp = box[1, "sp_hi"] > min(box[, "sp_lo"]),
+            b = box[1, "b_hi"] > box[1, "b_lo"])
+  # point on the box from coordinates u in [0, 1]^3
+  at <- function(u, rows) {
+    list(se = box[rows, "se_lo"] + u[1] * (box[rows, "se_hi"] - box[rows, "se_lo"]),
+         sp = box[rows, "sp_lo"] + u[2] * (box[rows, "sp_hi"] - box[rows, "sp_lo"]),
+         b = box[rows, "b_lo"] + u[3] * (box[rows, "b_hi"] - box[rows, "b_lo"]))
+  }
+  side <- function(f) if (f) seq(0, 1, length.out = points) else 0
+  grid <- as.matrix(expand.grid(side(free[1]), side(free[2]), side(free[3])))
+  n <- nrow(x$omega)
+  rows <- seq_len(n)
+  value <- function(u, rows, q) {
+    p <- at(u, rows)
+    xs <- lapply(x, function(m) if (is.matrix(m) && nrow(m) == n) m[rows, , drop = FALSE] else m)
+    xs$rmat <- x$rmat
+    bounds_quantities(xs, p$se, p$sp, p$b, q)
+  }
+  # values on the grid: a list over q = 0, 1 of arrays draws x quantities x points
+  on_grid <- lapply(0:1, function(q) {
+    simplify2array(lapply(seq_len(nrow(grid)), function(g) value(grid[g, ], rows, q)))
+  })
+  K <- dim(on_grid[[1]])[2]
+  names <- dimnames(on_grid[[1]])[[2]]
+  lower <- upper <- matrix(NA_real_, n, K, dimnames = list(NULL, names))
+  for (k in seq_len(K)) {
+    for (direction in c(-1, 1)) {           # -1 minimum, +1 maximum
+      q <- if (k == 1L) as.integer(direction > 0) else as.integer(direction < 0)
+      g <- on_grid[[q + 1L]][, k, , drop = FALSE]
+      best <- apply(matrix(g, n), 1, function(v) {
+        if (all(is.na(v))) NA_integer_ else which.max(direction * v)
+      })
+      result <- vapply(rows, function(i) {
+        if (is.na(best[i])) return(NA_real_)
+        start <- grid[best[i], ]
+        if (!any(free)) return(g[i, 1, best[i]])
+        f <- function(z) {
+          u <- start
+          u[free] <- z
+          -direction * value(u, i, q)[, k]
+        }
+        o <- stats::optim(start[free], f, method = "L-BFGS-B",
+                          lower = rep(0, sum(free)), upper = rep(1, sum(free)))
+        candidates <- c(-o$value * direction, g[i, 1, best[i]])
+        if (direction > 0) max(candidates) else min(candidates)
+      }, numeric(1))
+      if (direction < 0) lower[, k] <- result else upper[, k] <- result
+    }
+  }
+  list(lower = lower, upper = upper)
 }

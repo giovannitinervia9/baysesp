@@ -1,0 +1,109 @@
+# Bounds and sensitivity analysis with an imperfect reference standard
+# (specification, Propositions 10.1 and 10.5), on fits with constant draws.
+
+# A saturated fit with K = 2 and constant draws of omega, v and rho; profiles
+# with v = 0 are never verified. With `reference` an imperfect reference, rho is
+# saved as in a fit of saturated.stan.
+constant_fit <- function(omega, v, rho, reference = perfect(), n = 4) {
+  named <- function(x, name) {
+    if (length(x) == 0L) return(list())
+    stats::setNames(as.list(x), paste0(name, "[", seq_along(x), "]"))
+  }
+  verified <- v > 0
+  vars <- c(list(prevalence = 0.5), named(omega, "omega"), named(v, "v"),
+            named(ifelse(verified, rho, 0), "phi1"), named(rep(0.5, sum(!verified)), "q"),
+            if (!S7::S7_inherits(reference, perfect)) named(ifelse(verified, rho, 0), "rho"))
+  draws <- do.call(posterior::draws_array, lapply(vars, rep, n))
+  x <- data.frame(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1), R = ifelse(verified, 1, NA))
+  d <- baysesp_data(x, c("T1", "T2"), "R") |> suppressMessages()
+  baysesp_fit(model = saturated(reference = reference,
+                                unverified_prevalence_prior = prior_beta(0.5, 2)),
+              data = d, draws = draws, backend = "rstan", stan_fit = NULL)
+}
+
+# the screen-positive design of the specification, profile (0,0) never verified
+screen <- list(omega = c(0.70, 0.12, 0.10, 0.08), v = c(0, 1, 1, 1),
+               rho = c(0, 0.40, 0.30, 0.85))
+
+test_that("the quantities at the corners match the table of the specification (MAR)", {
+  x <- list(omega = matrix(screen$omega, 1), v = matrix(screen$v, 1),
+            rho = matrix(screen$rho, 1), never = screen$v == 0,
+            rmat = cbind(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1)))
+  se1 <- function(se, sp, q) unname(bounds_quantities(x, se, sp, 0, q)[, "Se[T1]"])
+  expect_equal(se1(0.90, 1.00, 0.00), 0.795, tolerance = 1e-3)
+  expect_equal(se1(0.90, 1.00, 0.01), 0.762, tolerance = 1e-3)
+  expect_equal(se1(1.00, 1.00, 0.01), 0.758, tolerance = 1e-3)
+  expect_equal(se1(0.90, 0.90, 0.00), 0.828, tolerance = 1e-3)
+  expect_equal(se1(0.90, 0.90, 0.01), 0.790, tolerance = 1e-3)
+  expect_equal(se1(1.00, 0.90, 0.01), 0.785, tolerance = 1e-3)
+})
+
+test_that("under MAR the bounds are at the corners: same as a fine grid", {
+  fit <- constant_fit(screen$omega, screen$v, screen$rho,
+                      imperfect(sensitivity = 0.9, specificity = 0.95))
+  b <- accuracy_bounds(fit, reference_sensitivity = c(0.9, 1),
+                       reference_specificity = c(0.9, 1))
+  x <- list(omega = matrix(screen$omega, 1), v = matrix(screen$v, 1),
+            rho = matrix(screen$rho, 1), never = screen$v == 0,
+            rmat = cbind(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1)))
+  g <- expand.grid(se = seq(0.9, 1, length.out = 21), sp = seq(0.9, 1, length.out = 21),
+                   q = seq(0, 1, length.out = 21))
+  values <- t(vapply(seq_len(nrow(g)), function(i)
+    bounds_quantities(x, g$se[i], g$sp[i], 0, g$q[i])[1, ], numeric(5)))
+  expect_equal(b$lower_bound, unname(apply(values, 2, min)), tolerance = 1e-8)
+  expect_equal(b$upper_bound, unname(apply(values, 2, max)), tolerance = 1e-8)
+  # with a perfect reference and no interval, the bounds of model 1
+  fit1 <- constant_fit(screen$omega, screen$v, screen$rho)
+  expect_equal(accuracy_bounds(fit1, reference_sensitivity = 1, reference_specificity = 1),
+               accuracy_bounds(fit1))
+})
+
+test_that("under MNAR an interior extreme is found (specification, MNAR example)", {
+  fit <- constant_fit(c(0.49, 0.19, 0.21, 0.11), c(0.9, 0.2, 0.2, 0.7),
+                      c(0.03, 0.17, 0.83, 0.84))
+  b <- accuracy_bounds(fit, odds_ratio = exp(c(-3, 3)))
+  se1 <- b[b$quantity == "Se[T1]", ]
+  expect_equal(se1$lower_bound, 0.3930347, tolerance = 1e-5)   # interior, beta about 0.4
+  expect_equal(se1$upper_bound, 0.4953144, tolerance = 1e-5)   # beta = 3
+  # three free dimensions: the search reaches the fine-grid extremes
+  b3 <- accuracy_bounds(fit, odds_ratio = exp(c(-1, 1)), reference_sensitivity = c(0.9, 1),
+                        reference_specificity = c(0.9, 1))
+  x <- list(omega = matrix(c(0.49, 0.19, 0.21, 0.11), 1), v = matrix(c(0.9, 0.2, 0.2, 0.7), 1),
+            rho = matrix(c(0.03, 0.17, 0.83, 0.84), 1), never = rep(FALSE, 4),
+            rmat = cbind(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1)))
+  # identified: Sp_R >= 1 - min rho = 0.97
+  g <- expand.grid(se = seq(0.9, 1, length.out = 26), sp = seq(0.97, 1, length.out = 26),
+                   b = seq(-1, 1, length.out = 51))
+  values <- t(vapply(seq_len(nrow(g)), function(i)
+    bounds_quantities(x, g$se[i], g$sp[i], g$b[i], 0)[1, ], numeric(5)))
+  expect_lte(max(b3$lower_bound - apply(values, 2, min)), 1e-6)
+  expect_gte(min(b3$upper_bound - apply(values, 2, max)), -1e-6)
+  expect_lt(max(abs(b3$lower_bound - apply(values, 2, min))), 2e-3)
+})
+
+test_that("incompatible intervals are reported", {
+  fit <- constant_fit(screen$omega, screen$v, screen$rho,
+                      imperfect(sensitivity = 0.9, specificity = 0.95))
+  # Se_R must be at least max rho = 0.85
+  expect_error(accuracy_bounds(fit, reference_sensitivity = c(0.7, 0.8)), "No posterior draw")
+  expect_error(accuracy_bounds(fit, reference_sensitivity = c(0.9, 0.8)), "interval")
+})
+
+test_that("sensitivity_analysis(reference =) applies the chain without a new fit", {
+  fit <- constant_fit(c(0.70, 0.12, 0.10, 0.08), rep(1, 4), c(0.05, 0.40, 0.30, 0.85))
+  grid <- reference_grid(sensitivity = c(0.85, 1), specificity = c(0.95, 1))
+  expect_true(S7::S7_inherits(grid[[4]], perfect))
+  sa <- sensitivity_analysis(fit, reference = grid)
+  se1 <- sa[sa$quantity == "Se[T1]", ]
+  # Example 9.6: Se[T1] depends only on Sp_R: 0.641 with Sp_R = 1, 0.809 with 0.95
+  expect_equal(se1$mean, c(0.809, 0.809, 0.641, 0.641), tolerance = 1e-3)
+  expect_identical(se1$reference, c("Se = 0.85, Sp = 0.95", "Se = 1, Sp = 0.95",
+                                    "Se = 0.85, Sp = 1", "perfect"))
+  expect_equal(se1$discarded, rep(0, 4))
+  # a pair outside the identified set: every draw left out
+  expect_error(sensitivity_analysis(fit, reference = imperfect(sensitivity = 0.8,
+                                                               specificity = 0.95)) |>
+                 suppressWarnings(),
+               "No posterior draw")
+  expect_error(sensitivity_analysis(fit, reference = "perfect"), "reference standard")
+})

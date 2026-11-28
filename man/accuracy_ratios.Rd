@@ -4,7 +4,14 @@
 \alias{accuracy_ratios}
 \title{Ratios between the accuracy of tests when some profiles are never verified}
 \usage{
-accuracy_ratios(fit, rules = fit@data@tests, odds_ratio = NULL, level = 0.95)
+accuracy_ratios(
+  fit,
+  rules = fit@data@tests,
+  odds_ratio = NULL,
+  reference_sensitivity = NULL,
+  reference_specificity = NULL,
+  level = 0.95
+)
 }
 \arguments{
 \item{fit}{A model fitted with \code{\link[=baysesp]{baysesp()}} and \code{\link[=saturated]{saturated()}}.}
@@ -14,14 +21,12 @@ individual tests.}
 
 \item{odds_ratio}{The odds ratio of verification between diseased and
 healthy subjects with the same response profile, \eqn{\exp(\beta)}: a
-single positive number (one value only; to compare several values, call
-the function once for each). 1 means that verification does not depend on
+single positive number, or, in \code{accuracy_bounds()} only, an interval
+\code{c(lower, upper)} over which the bounds are taken. 1 means that verification does not depend on
 the disease status (missing at random); values above 1 mean that the
 diseased are verified more often. The default, \code{NULL}, uses 1 for a model
 fitted with \code{verification = mar()}, and gives an error for a model fitted
 with \code{verification = mnar()}, for which a value must be given.}
-
-\item{level}{Probability of the credible intervals.}
 
 \item{reference_sensitivity, reference_specificity}{Sensitivity and
 specificity of the reference standard: each a single number in (0, 1], or
@@ -33,6 +38,8 @@ of the false positive rates (rFPR), and with \code{odds_ratio} different from 1
 both are required. They can also be given for a model fitted with
 \code{reference = perfect()}, to see how the ratios change if the reference
 standard is not perfect.}
+
+\item{level}{Probability of the credible intervals.}
 }
 \value{
 A data frame with one row per ratio and pair of rules and columns

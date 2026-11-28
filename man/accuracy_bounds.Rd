@@ -4,7 +4,14 @@
 \alias{accuracy_bounds}
 \title{Bounds for the absolute accuracy when some profiles are never verified}
 \usage{
-accuracy_bounds(fit, rules = fit@data@tests, odds_ratio = NULL, level = 0.95)
+accuracy_bounds(
+  fit,
+  rules = fit@data@tests,
+  odds_ratio = NULL,
+  reference_sensitivity = NULL,
+  reference_specificity = NULL,
+  level = 0.95
+)
 }
 \arguments{
 \item{fit}{A model fitted with \code{\link[=baysesp]{baysesp()}} and \code{\link[=saturated]{saturated()}}.}
@@ -14,12 +21,19 @@ individual tests.}
 
 \item{odds_ratio}{The odds ratio of verification between diseased and
 healthy subjects with the same response profile, \eqn{\exp(\beta)}: a
-single positive number (one value only; to compare several values, call
-the function once for each). 1 means that verification does not depend on
+single positive number, or, in \code{accuracy_bounds()} only, an interval
+\code{c(lower, upper)} over which the bounds are taken. 1 means that verification does not depend on
 the disease status (missing at random); values above 1 mean that the
 diseased are verified more often. The default, \code{NULL}, uses 1 for a model
 fitted with \code{verification = mar()}, and gives an error for a model fitted
 with \code{verification = mnar()}, for which a value must be given.}
+
+\item{reference_sensitivity, reference_specificity}{Sensitivity and
+specificity of the reference standard (\code{accuracy_bounds()} only): each a
+single number in (0, 1], an interval \code{c(lower, upper)}, or \code{NULL}. \code{NULL}
+means 1 (a perfect reference standard) for a model fitted with
+\code{reference = perfect()}, and every value compatible with the data for a
+model fitted with \code{reference = imperfect()}.}
 
 \item{level}{Probability of the credible intervals.}
 }
@@ -79,6 +93,31 @@ so they have a posterior distribution: the result gives their posterior
 medians and a credible region that contains the whole identification
 interval with probability at least \code{level} (Gustafson, 2015). For rules that declare a
 never-verified profile positive the bounds are \code{NA}.
+
+\strong{Imperfect reference standard.} When the reference standard can
+misclassify, with the same sensitivity \eqn{Se_{Ref}} and specificity
+\eqn{Sp_{Ref}} in every profile, the data estimate the proportion
+\eqn{\rho_t} of positive reference results among the verified subjects of
+each profile, and the proportion of diseased among them is
+\eqn{\phi_t = (\rho_t - 1 + Sp_{Ref}) / (Se_{Ref} + Sp_{Ref} - 1)}. The
+bounds are then the smallest and largest value of each quantity when, at
+the same time, the proportion of diseased in the never-verified profiles
+ranges from 0 to 1, \eqn{(Se_{Ref}, Sp_{Ref})} ranges over the values
+compatible with the data,
+\eqn{Se_{Ref} \ge \max_t \rho_t} and \eqn{Sp_{Ref} \ge 1 - \min_t \rho_t}
+(see \code{\link[=reference_bounds]{reference_bounds()}}), restricted to the intervals
+\code{reference_sensitivity} and \code{reference_specificity}, and the odds ratio
+ranges over \code{odds_ratio}. Every quantity is monotone in the proportion of
+diseased of each never-verified profile, so the extremes are at 0 or 1.
+With \code{odds_ratio = 1} each quantity is a ratio of two linear functions of
+\eqn{Se_{Ref}} and \eqn{1 - Sp_{Ref}}, so the extremes are at the four
+corners of the rectangle of their values. With another odds ratio, or an
+interval, the extremes can be inside the box: they are found, for every
+posterior draw, by evaluating the quantity on a coarse grid of the box and
+refining the best point with a local optimization (\code{stats::optim()}). This
+takes about a minute for 4000 draws. Draws for which no value of the
+reference accuracy within the intervals given is compatible with the data
+are left out, with a warning.
 
 The accuracy is defined for a \emph{rule} \eqn{R}, which declares a subject
 positive or negative from the response profile \eqn{t}, the vector of the

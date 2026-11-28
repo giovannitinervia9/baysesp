@@ -75,12 +75,16 @@ data {
   vector[3] alpha_params;
   int beta_family;                               // prior on beta (used only if n_beta > 0)
   vector[3] beta_params;
+
+#include include/reference_data.stan
 }
 
 transformed data {
   array[J] int verified_pos = verified_positions(n1, n0);
   int J1 = max(verified_pos);
   if (n_beta > 1 && n_beta != J1) reject("n_beta must be 0, 1 or the number of verified profiles");
+  if (reference == 1 && sens_value + spec_value <= 1) reject("Se_R + Sp_R must be greater than 1");
+#include include/reference_sizes.stan
 }
 
 parameters {
@@ -92,6 +96,7 @@ parameters {
   array[2] vector[positive_loadings ? 0 : K - 1] b_tail;       // free loadings
   vector[mnar ? J1 : 0] alpha;
   vector[n_beta] beta;
+#include include/reference_parameters.stan
 }
 
 transformed parameters {
@@ -101,6 +106,9 @@ transformed parameters {
     b[d] = append_row(b_head[d], b_tail[d]);
     a[d] = m[d] .* sqrt(1 + square(b[d]));
   }
+  // the reference depends on the latent variable Z only through the tests
+  // (design, section 3.6)
+#include include/reference_layer.stan
 }
 
 model {
@@ -113,11 +121,21 @@ model {
   for (i in 1:num_elements(alpha)) alpha[i] ~ prior(alpha_family, alpha_params);
   for (i in 1:n_beta) beta[i] ~ prior(beta_family, beta_params);
 
+#include include/reference_prior.stan
+
   if (!prior_only) {
-    target += cells_lp(logit_prevalence,
-                       log_profiles(profiles, a[1], b[1], nodes, log_weights),
-                       log_profiles(profiles, a[2], b[2], nodes, log_weights),
-                       n1, n0, u, verified_pos, mnar, n_beta, beta_value, alpha, beta);
+    if (reference == 0) {
+      target += cells_lp(logit_prevalence,
+                         log_profiles(profiles, a[1], b[1], nodes, log_weights),
+                         log_profiles(profiles, a[2], b[2], nodes, log_weights),
+                         n1, n0, u, verified_pos, mnar, n_beta, beta_value, alpha, beta);
+    } else {
+      target += cells_ref_lp(logit_prevalence,
+                             log_profiles(profiles, a[1], b[1], nodes, log_weights),
+                             log_profiles(profiles, a[2], b[2], nodes, log_weights),
+                             n1, n0, u, verified_pos, mnar, n_beta, beta_value, alpha, beta,
+                             s0, s1);
+    }
   }
 }
 
@@ -125,4 +143,5 @@ generated quantities {
   real prevalence = inv_logit(logit_prevalence);
   vector[J] theta_healthy = exp(log_profiles(profiles, a[1], b[1], nodes, log_weights));
   vector[J] theta_diseased = exp(log_profiles(profiles, a[2], b[2], nodes, log_weights));
+#include include/reference_outputs.stan
 }

@@ -103,3 +103,35 @@ test_that("loglinear() with levels B and C and partial verification", {
     expect_lt(rstan::get_num_divergent(fit@stan_fit), 10L)
   }
 })
+
+test_that("random_effects(): the reference at level A, and levels B and C", {
+  skip_on_cran()
+  d <- baysesp_data(three_tests(10000), c("T1", "T2"), "reference") |> suppressMessages()
+  m <- random_effects(reference = imperfect(sensitivity_prior = prior_beta(0.8, 5),
+                                            specificity_prior = prior_beta(0.8, 5)))
+  fit <- baysesp(d, m, seed = 1, chains = 2, iter_warmup = 500, iter_sampling = 500) |>
+    suppressMessages() |> suppressWarnings()
+  acc <- test_accuracy(fit)
+  value <- function(q) acc$mean[acc$quantity == q]
+  expect_equal(value("Se[reference]"), 0.90, tolerance = 0.03)
+  expect_equal(value("Sp[reference]"), 0.95, tolerance = 0.03)
+  # the data have no dependence between the tests, but the loadings are
+  # positive: some dependence remains, which lowers the sensitivities a little
+  expect_equal(value("Se[T1]"), 0.85, tolerance = 0.05)
+  expect_equal(value("prevalence"), 0.30, tolerance = 0.05)
+  expect_lt(max(posterior::rhat(posterior::extract_variable_matrix(fit@draws, "prevalence"))),
+            1.05)
+
+  d <- baysesp_data(three_tests(3000, c(0.3, 0.9, 0.9, 1)), c("T1", "T2"), "reference") |>
+    suppressMessages()
+  for (dep in c("test", "profile")) {
+    r <- imperfect(sensitivity_prior = prior_beta(0.9, 50),
+                   specificity_prior = prior_beta(0.95, 100), dependence = dep,
+                   dependence_prior = if (dep == "test") prior_normal(0, 0.5),
+                   heterogeneity_prior = if (dep == "profile") prior_normal(0, 0.5))
+    fit <- baysesp(d, random_effects(reference = r), seed = 3, chains = 2,
+                   iter_warmup = 500, iter_sampling = 500) |> suppressWarnings()
+    expect_identical(nrow(reference_accuracy(fit)), 8L)
+    expect_lt(rstan::get_num_divergent(fit@stan_fit), 10L)
+  }
+})

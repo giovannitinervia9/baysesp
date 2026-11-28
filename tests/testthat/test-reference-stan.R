@@ -89,14 +89,6 @@ test_that("the saturated model inverts rho with a known reference (Example 9.2)"
                tolerance = 0.01)
 })
 
-test_that("baysesp() still stops for the cases not yet available", {
-  d <- baysesp_data(data.frame(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1), R = c(0, 1, 0, 1)),
-                    c("T1", "T2"), "R") |> suppressMessages()
-  expect_error(baysesp(d, random_effects(reference = imperfect(sensitivity = 0.9,
-                                                               specificity = 0.9))),
-               "not available for random_effects")
-})
-
 test_that("complete verification fixes v = 1 and rejects mnar()", {
   set.seed(7)
   s <- simulate_study(n = 2000, prevalence = 0.3, sensitivity = c(T1 = 0.85, T2 = 0.7),

@@ -72,10 +72,6 @@ reference_fields <- function(code, data, sens_value = 1, spec_value = 1,
        heterogeneity_params = heterogeneity$params)
 }
 
-S7::method(reference_data, list(random_effects, imperfect)) <- function(model, reference, data) {
-  stop("`reference = imperfect()` is not available for random_effects() yet.",
-       call. = FALSE)
-}
 
 S7::method(stan_program, saturated) <- function(model) "saturated"
 

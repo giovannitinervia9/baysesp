@@ -190,3 +190,9 @@ test_that("P12: level B stays finite when s1 and s0 both round to 1", {
   expect_true(is.finite(out$lp))
   expect_true(all(is.finite(out$grad)))
 })
+
+test_that("accuracy_bounds() accepts c(0, 1) for every compatible value", {
+  expect_identical(reference_range(c(0, 1), "x", c(1, 1)), c(0, 1))
+  expect_error(reference_range(0, "x", c(1, 1)), "(0, 1]", fixed = TRUE)
+  expect_error(reference_range(c(0.9, 0.8), "x", c(1, 1)), "interval")
+})

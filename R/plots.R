@@ -42,6 +42,7 @@ colours <- c(posterior = "#2a78d6", prior = "#eb6834")
 #' with the data.
 #'
 #' @template accuracy
+#' @template summary
 #' @inheritParams sensitivity_analysis
 #' @param ... Arguments passed to [baysesp()] for the prior fit, such as
 #'   `chains` and `seed`.

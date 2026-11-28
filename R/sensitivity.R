@@ -14,15 +14,17 @@ NULL
 #   psi_t = q_t                                                 (never verified)
 #   prevalence = sum(omega * psi), theta_1 = omega * psi / prevalence, ...
 
-#' Sensitivity analysis for the assumptions the data cannot check
+#' Sensitivity analysis for the parameters that are not identified
 #'
-#' Shows how the accuracy of the tests changes with the two assumptions of the
-#' saturated model that the data cannot check: the odds ratio of verification
-#' between diseased and healthy subjects (set with `verification = mnar()` in the model) and the prior on the
-#' proportion of diseased in the never-verified profiles (Buzoianu and Kadane, 2008). For the saturated
-#' model no new fit is needed: these parameters do not enter the likelihood (Gustafson, 2015),
-#' so the draws of the identified parameters are reused and only the
-#' assumptions are changed.
+#' Shows how the accuracy of the tests changes with the parameters of the
+#' saturated model that are not identified: the odds ratio of verification
+#' between diseased and healthy subjects (set with `verification = mnar()` in
+#' the model), the prior on the proportion of diseased in the never-verified
+#' profiles (Buzoianu and Kadane, 2008) and the accuracy of the reference
+#' standard. For the saturated model no new fit is needed: these parameters do
+#' not enter the likelihood (Gustafson, 2015), so the draws of the identified
+#' parameters are reused and only the values of the parameters that are not
+#' identified are changed.
 #'
 #' For the structured models ([loglinear()], [random_effects()]) the odds ratio enters the
 #' likelihood, so the model is fitted again for each value, with the odds ratio
@@ -36,6 +38,7 @@ NULL
 #' of R: set the seed for reproducible results.
 #'
 #' @template accuracy
+#' @template summary
 #' @details **Recomputation for the saturated model**. The saturated model estimates, for each profile \eqn{t}, its
 #'   frequency \eqn{\omega_t}, the fraction of verified subjects \eqn{v_t} and
 #'   the proportion of diseased among them \eqn{\phi^{(1)}_t}. With odds ratio
@@ -52,12 +55,16 @@ NULL
 #'   measures below.
 #' @param fit A model fitted with [baysesp()].
 #' @param odds_ratios Values of the odds ratio of verification between diseased
-#'   and healthy subjects, \eqn{\exp(\beta)}; 1 is MAR. `NULL` keeps the
-#'   assumption of the fitted model.
-#' @param unverified_priors List of alternative priors on the proportion of
-#'   diseased in the never-verified profiles. Each element is a prior, or a list
-#'   with one prior per never-verified profile. `NULL` keeps the prior of the
-#'   fitted model.
+#'   and healthy subjects with the same profile, \eqn{\exp(\beta)}: a numeric
+#'   vector of one or more positive finite numbers, each giving one scenario; 1
+#'   means that verification does not depend on the disease (missing at
+#'   random). `NULL` (the default) keeps the assumption of the fitted model.
+#' @param unverified_priors Alternative priors on the proportion of diseased in
+#'   the never-verified profiles: a single prior on a probability, or a
+#'   non-empty list whose elements are each a prior, or a list with one prior
+#'   per never-verified profile, each giving one scenario. Allowed only when
+#'   some profile is never verified. `NULL` (the default) keeps the prior of
+#'   the fitted model.
 #' @param reference Alternative reference standards: one reference standard,
 #'   such as `perfect()`, `imperfect(sensitivity = 0.9, specificity = 0.98)` or
 #'   `imperfect(sensitivity_prior = , specificity_prior = )` with
@@ -84,9 +91,9 @@ NULL
 #'   paired with the fixed values of the reference standard, or with values
 #'   drawn from its priors, and the pairs that give some \eqn{\phi^{(1)}_t}
 #'   outside 0 and 1 are left out: they are not compatible with the data. With
-#'   priors, the result is a sample of the posterior that a fit with these
-#'   priors would give, as long as `positive_prior` is the same (Gustafson,
-#'   2015). When more than 90% of the draws are left out, the priors contradict
+#'   priors, the result is a sample of the posterior that a fit with
+#'   `reference = imperfect()` and these priors would give, as long as
+#'   `positive_prior` is the same (Gustafson, 2015). When more than 90% of the draws are left out, the priors contradict
 #'   the data, and a warning suggests fitting the model with this reference
 #'   standard instead. The priors are sampled with the random number generator
 #'   of R: set the seed for reproducible results.

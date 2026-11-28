@@ -20,11 +20,15 @@ of the models; otherwise the expressions are used. Models fitted to
 different data give an error.}
 
 \item{refit}{\code{TRUE} or \code{FALSE}, a single value. With \code{TRUE} (default), for
-the log-linear and random effects models, each cell with Pareto
+the models whose leave-one-out is estimated by PSIS (the log-linear and
+random effects models, and the saturated model with priors on the
+accuracy of the reference standard), each cell with Pareto
 \eqn{k > 0.7} is estimated exactly with a new fit; with \code{FALSE}, no new
 fit is run and a warning lists the models with unreliable cells. A new
-fit is also skipped, with a warning, when with \code{verification = mnar()}
-leaving out the subject would leave its profile with no verified subject.}
+fit is also skipped, with a warning, when leaving out the subject would
+leave its profile with no verified subject (with \code{verification = mnar()}
+or in the saturated model) or, with \code{verification = mnar()}, every subject
+verified.}
 
 \item{verified_prior}{Prior on the probability of verification of each
 profile, used for the part of verification of every model where it can be
@@ -49,8 +53,9 @@ standard error \code{se_diff}, \code{p_loo} (effective number of parameters, the
 log predictive density of the data minus \code{elpd_loo}), \code{elpd_waic} and
 \code{p_waic}, \code{loo_method} (\code{"exact"}, \code{"psis"} or \code{"psis"} followed by the
 number of new fits), \code{high_k} (number of cells with Pareto
-\eqn{k > 0.7}; \code{NA} for the saturated model, whose leave-one-out is
-exact and has no Pareto \eqn{k}, printed as \code{-}) and \code{ppc_pvalue} (the
+\eqn{k > 0.7}; \code{NA} when the leave-one-out is exact and has no Pareto
+\eqn{k}, printed as \code{-}: the saturated model with a perfect reference
+standard or with fixed values of its accuracy) and \code{ppc_pvalue} (the
 p-value of the chi-square discrepancy).
 \item \code{checks}: one row per model and cell, with \code{model}, \code{profile} (written
 as \code{"(0,1)"}), \code{cell} (\code{"positive"} or \code{"negative"}, the verified
@@ -184,7 +189,10 @@ proportion of diseased in the never-verified profiles
 (\code{verification = mar()} or \code{verification = mnar()}) or in their own
 \code{verified_prior}, replaced here by the common one, give the same
 probability to the observed data: the comparison cannot tell them apart, and
-a warning says so. The effect of these choices is shown by varying them,
+a warning says so. The accuracy of the reference standard is not
+identified either: saturated models that differ only in it give nearly the
+same probability to the data, unless an assumed accuracy excludes the
+proportions of positive reference results that the data show. The effect of these choices is shown by varying them,
 as \code{sensitivity_analysis()} does. In the same way, a structured model that
 predicts the observed cells well is not confirmed in what it assumes about
 the unobserved disease status of the unverified subjects.

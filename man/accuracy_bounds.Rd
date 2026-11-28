@@ -38,7 +38,8 @@ single number in (0, 1], an interval \code{c(lower, upper)}, or \code{NULL} (the
 default), which means 1, a reference standard without errors. Use
 \code{c(0, 1)} for every value compatible with the data.}
 
-\item{level}{Probability of the credible intervals.}
+\item{level}{Probability of the equal-tailed credible intervals, a single
+number in (0, 1). Default \code{0.95}.}
 }
 \value{
 A data frame with columns \code{quantity}, \code{lower_bound}, \code{upper_bound}
@@ -62,9 +63,12 @@ is mostly determined by the assumption on the never-verified profiles.
 
 The bounds also depend on the odds ratio of verification between diseased
 and healthy subjects with the same profile, which the data cannot estimate
-either: they are computed for one fixed value, \code{odds_ratio} (by default 1,
-verification that does not depend on the disease). Call the function again
-with other values to see how the bounds move.
+either: they are computed for one fixed value of \code{odds_ratio} (by default 1,
+verification that does not depend on the disease), or over an interval of
+values. They can also take into account a reference standard that
+misclassifies, with \code{reference_sensitivity} and \code{reference_specificity}.
+The result gives, for each quantity, the posterior medians of its two
+bounds and a credible region for the interval between them.
 
 \strong{Bounds}. Let
 \eqn{\psi_t = P(D = 1 \mid T = t)} be the proportion of diseased in profile
@@ -152,10 +156,6 @@ subject, and change with the prevalence of the population. For combined
 rules, such as \code{\link[=any_positive]{any_positive()}}, the accuracy depends on the joint
 distribution of the tests, not only on their individual sensitivities and
 specificities (Torrance-Rynard and Walter, 1997; Vacek, 1985).
-
-Each quantity is computed from every posterior draw of \eqn{\pi},
-\eqn{\theta_0} and \eqn{\theta_1}. The results report its posterior mean
-and median and an equal-tailed credible interval with probability \code{level}.
 }
 \examples{
 \donttest{

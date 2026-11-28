@@ -11,7 +11,8 @@ reference_accuracy(fit, level = 0.95)
 \code{reference = imperfect(dependence = "test")} or
 \code{reference = imperfect(dependence = "profile")}.}
 
-\item{level}{Probability of the credible intervals.}
+\item{level}{Probability of the equal-tailed credible intervals, a single
+number in (0, 1). Default \code{0.95}.}
 }
 \value{
 A data frame with two rows per response profile,

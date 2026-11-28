@@ -31,10 +31,10 @@ below them are excluded by the data.
 \details{
 Let \eqn{Se_R} and \eqn{Sp_R} be the sensitivity and the specificity of
 the reference standard, the same in every response profile \eqn{t}, and
-\eqn{\psi_t = P(D = 1 \mid T = t)} the proportion of diseased in profile
-\eqn{t}. Among the subjects with profile \eqn{t}, the proportion of positive
-reference results is
-\deqn{\rho_t = Se_R\, \psi_t + (1 - Sp_R)(1 - \psi_t),}
+\eqn{\phi^{(1)}_t = P(D = 1 \mid T = t, V = 1)} the proportion of
+diseased among the verified subjects with profile \eqn{t}. Among these
+subjects, the proportion of positive reference results is
+\deqn{\rho_t = Se_R\, \phi^{(1)}_t + (1 - Sp_R)(1 - \phi^{(1)}_t),}
 a weighted mean of \eqn{Se_R} and \eqn{1 - Sp_R}, so it lies between them.
 The data estimate \eqn{\rho_t} for every profile with verified subjects,
 and a pair \eqn{(Se_R, Sp_R)} gives proportions of diseased between 0 and 1
@@ -63,9 +63,9 @@ d <- simulate_study(n = 2000, prevalence = 0.2,
                     verification_prob = c(0.2, 0.9, 0.9, 1),
                     reference_sensitivity = 0.95, reference_specificity = 0.98)
 d <- baysesp_data(d, tests = c("A", "B"), reference = "reference")
-m <- saturated(reference = imperfect(sensitivity_prior = prior_beta(0.95, 50),
-                                     specificity_prior = prior_beta(0.98, 100)))
-fit <- baysesp(d, m, seed = 1)
+# the proportions of positive reference results, from a fit with a perfect
+# reference standard
+fit <- baysesp(d, seed = 1)
 reference_bounds(fit)
 }
 }

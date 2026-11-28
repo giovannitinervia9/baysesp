@@ -2,7 +2,7 @@
 % Please edit documentation in R/sensitivity.R
 \name{sensitivity_analysis}
 \alias{sensitivity_analysis}
-\title{Sensitivity analysis for the assumptions the data cannot check}
+\title{Sensitivity analysis for the parameters that are not identified}
 \usage{
 sensitivity_analysis(
   fit,
@@ -18,13 +18,17 @@ sensitivity_analysis(
 \item{fit}{A model fitted with \code{\link[=baysesp]{baysesp()}}.}
 
 \item{odds_ratios}{Values of the odds ratio of verification between diseased
-and healthy subjects, \eqn{\exp(\beta)}; 1 is MAR. \code{NULL} keeps the
-assumption of the fitted model.}
+and healthy subjects with the same profile, \eqn{\exp(\beta)}: a numeric
+vector of one or more positive finite numbers, each giving one scenario; 1
+means that verification does not depend on the disease (missing at
+random). \code{NULL} (the default) keeps the assumption of the fitted model.}
 
-\item{unverified_priors}{List of alternative priors on the proportion of
-diseased in the never-verified profiles. Each element is a prior, or a list
-with one prior per never-verified profile. \code{NULL} keeps the prior of the
-fitted model.}
+\item{unverified_priors}{Alternative priors on the proportion of diseased in
+the never-verified profiles: a single prior on a probability, or a
+non-empty list whose elements are each a prior, or a list with one prior
+per never-verified profile, each giving one scenario. Allowed only when
+some profile is never verified. \code{NULL} (the default) keeps the prior of
+the fitted model.}
 
 \item{reference}{Alternative reference standards: one reference standard,
 such as \code{perfect()}, \code{imperfect(sensitivity = 0.9, specificity = 0.98)} or
@@ -37,7 +41,8 @@ the fitted model. Available for the saturated model fitted with
 \item{rules}{Rules, see \code{\link[=rule_accuracy]{rule_accuracy()}}. By default the individual tests,
 as in \code{\link[=test_accuracy]{test_accuracy()}}.}
 
-\item{level}{Probability of the credible intervals.}
+\item{level}{Probability of the equal-tailed credible intervals, a single
+number in (0, 1). Default \code{0.95}.}
 
 \item{...}{For the structured models, arguments passed to \code{\link[=baysesp]{baysesp()}} for
 the new fits, such as \code{chains} and \code{seed}.}
@@ -51,13 +56,15 @@ out as not compatible with it); then the columns of \code{\link[=test_accuracy]{
 \code{\link[=rule_accuracy]{rule_accuracy()}}, without \code{identified}.
 }
 \description{
-Shows how the accuracy of the tests changes with the two assumptions of the
-saturated model that the data cannot check: the odds ratio of verification
-between diseased and healthy subjects (set with \code{verification = mnar()} in the model) and the prior on the
-proportion of diseased in the never-verified profiles (Buzoianu and Kadane, 2008). For the saturated
-model no new fit is needed: these parameters do not enter the likelihood (Gustafson, 2015),
-so the draws of the identified parameters are reused and only the
-assumptions are changed.
+Shows how the accuracy of the tests changes with the parameters of the
+saturated model that are not identified: the odds ratio of verification
+between diseased and healthy subjects (set with \code{verification = mnar()} in
+the model), the prior on the proportion of diseased in the never-verified
+profiles (Buzoianu and Kadane, 2008) and the accuracy of the reference
+standard. For the saturated model no new fit is needed: these parameters do
+not enter the likelihood (Gustafson, 2015), so the draws of the identified
+parameters are reused and only the values of the parameters that are not
+identified are changed.
 }
 \details{
 For the structured models (\code{\link[=loglinear]{loglinear()}}, \code{\link[=random_effects]{random_effects()}}) the odds ratio enters the
@@ -100,9 +107,9 @@ with its reference standard, and is not accepted. Each posterior draw of \eqn{\r
 paired with the fixed values of the reference standard, or with values
 drawn from its priors, and the pairs that give some \eqn{\phi^{(1)}_t}
 outside 0 and 1 are left out: they are not compatible with the data. With
-priors, the result is a sample of the posterior that a fit with these
-priors would give, as long as \code{positive_prior} is the same (Gustafson,
-2015). When more than 90\% of the draws are left out, the priors contradict
+priors, the result is a sample of the posterior that a fit with
+\code{reference = imperfect()} and these priors would give, as long as
+\code{positive_prior} is the same (Gustafson, 2015). When more than 90\% of the draws are left out, the priors contradict
 the data, and a warning suggests fitting the model with this reference
 standard instead. The priors are sampled with the random number generator
 of R: set the seed for reproducible results.

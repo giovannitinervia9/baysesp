@@ -18,14 +18,16 @@ baysesp(
 }
 \arguments{
 \item{data}{A \code{baysesp_data} object, created by \code{\link[=baysesp_data]{baysesp_data()}}, with the
-results of the tests, the verification indicator and the disease status of
-each subject. Any other object gives an error.}
+results of the tests and the verification and result of the reference
+standard of each subject. Any other object gives an error.}
 
 \item{model}{An accuracy model: an object created by one of the model
 constructors \code{\link[=saturated]{saturated()}}, \code{\link[=loglinear]{loglinear()}} or \code{\link[=random_effects]{random_effects()}}. It holds
-the priors on the model parameters and the verification mechanism, which is
-\code{verification = mar()} or \code{verification = mnar()} given to the constructor. Default
-\code{saturated()}, with MAR verification. Any other object gives an error.}
+the priors on the model parameters, the verification mechanism
+(\code{verification = mar()} or \code{verification = mnar()}) and the reference
+standard (\code{reference = perfect()} or \code{reference = imperfect()}) given to
+the constructor. Default \code{saturated()}, with MAR verification and a
+reference standard without errors. Any other object gives an error.}
 
 \item{backend}{Stan interface, a single value: \code{"rstan"} (default) or
 \code{"cmdstanr"}. With \code{"rstan"} (Stan Development Team, 2025), the Stan programs are the ones compiled when
@@ -107,12 +109,35 @@ binary order.
 verification: the log odds of verification of the healthy subjects with
 the \eqn{i}-th profile that has verified subjects, in binary order.
 }
+
+With \code{reference = imperfect()}, where \eqn{s_{d,t} = P(R = 1 \mid D = d, T = t)}
+is the probability of a positive result of the reference standard \eqn{R}:
+\itemize{
+\item \code{rho[j]}, only for the saturated model: the proportion of positive
+reference results among the verified subjects with profile \eqn{j}, 0 for
+profiles with no verified subjects.
+\item \code{reference_sensitivity} and \code{reference_specificity}, with priors on the
+accuracy of the reference standard: its sensitivity
+\eqn{\sum_j \theta_{1,j} s_{1,j}} and specificity
+\eqn{1 - \sum_j \theta_{0,j} s_{0,j}} over all subjects.
+\item \code{reference_positive[d, j]}, with \code{dependence = "test"} or \code{"profile"}:
+\eqn{s_{0,j}} (row 1) and \eqn{s_{1,j}} (row 2) for each profile.
+\item \code{reference_intercepts[d]} and \code{reference_dependence[d, k]}, with
+\code{dependence = "test"}: the intercepts \eqn{\mu_0}, \eqn{\mu_1} and the log
+odds ratios \eqn{\gamma_{d,k}} between the reference standard and test
+\eqn{k}, row 1 for the healthy and row 2 for the diseased.
+\item \code{reference_location[d]} and \code{reference_heterogeneity[d]}, with
+\code{dependence = "profile"}: \eqn{m_0}, \eqn{m_1} (the logit of the typical
+specificity and sensitivity) and \eqn{\tau_0}, \eqn{\tau_1} (their standard
+deviations across profiles).
+}
 }
 \description{
 Fits a Bayesian model for the sensitivity and specificity of one or more
 binary tests when not all subjects have been verified with the reference
 standard (Baker, 1995; Buzoianu and Kadane, 2008; Martinez et al., 2006). The objects of the model classes passed to \code{model} contain the
-specification of the priors and of the verification mechanism.
+specification of the priors, of the verification mechanism and of the
+accuracy of the reference standard.
 }
 \details{
 The posterior distribution of the parameters of \code{model}, given \code{data}, is

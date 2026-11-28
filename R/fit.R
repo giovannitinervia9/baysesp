@@ -6,7 +6,8 @@ NULL
 #' Fits a Bayesian model for the sensitivity and specificity of one or more
 #' binary tests when not all subjects have been verified with the reference
 #' standard (Baker, 1995; Buzoianu and Kadane, 2008; Martinez et al., 2006). The objects of the model classes passed to `model` contain the
-#' specification of the priors and of the verification mechanism.
+#' specification of the priors, of the verification mechanism and of the
+#' accuracy of the reference standard.
 #'
 #' @details
 #' The posterior distribution of the parameters of `model`, given `data`, is
@@ -20,13 +21,15 @@ NULL
 #' the model, and every quantity reported by the package is computed from them.
 #'
 #' @param data A `baysesp_data` object, created by [baysesp_data()], with the
-#'   results of the tests, the verification indicator and the disease status of
-#'   each subject. Any other object gives an error.
+#'   results of the tests and the verification and result of the reference
+#'   standard of each subject. Any other object gives an error.
 #' @param model An accuracy model: an object created by one of the model
 #'   constructors [saturated()], [loglinear()] or [random_effects()]. It holds
-#'   the priors on the model parameters and the verification mechanism, which is
-#'   `verification = mar()` or `verification = mnar()` given to the constructor. Default
-#'   `saturated()`, with MAR verification. Any other object gives an error.
+#'   the priors on the model parameters, the verification mechanism
+#'   (`verification = mar()` or `verification = mnar()`) and the reference
+#'   standard (`reference = perfect()` or `reference = imperfect()`) given to
+#'   the constructor. Default `saturated()`, with MAR verification and a
+#'   reference standard without errors. Any other object gives an error.
 #' @param backend Stan interface, a single value: `"rstan"` (default) or
 #'   `"cmdstanr"`. With `"rstan"` (Stan Development Team, 2025), the Stan programs are the ones compiled when
 #'   the package is installed, so nothing is compiled at run time. With
@@ -99,6 +102,26 @@ NULL
 #' * `alpha[i]`, only for [loglinear()] and [random_effects()] with MNAR
 #'   verification: the log odds of verification of the healthy subjects with
 #'   the \eqn{i}-th profile that has verified subjects, in binary order.
+#'
+#' With `reference = imperfect()`, where \eqn{s_{d,t} = P(R = 1 \mid D = d, T = t)}
+#' is the probability of a positive result of the reference standard \eqn{R}:
+#' * `rho[j]`, only for the saturated model: the proportion of positive
+#'   reference results among the verified subjects with profile \eqn{j}, 0 for
+#'   profiles with no verified subjects.
+#' * `reference_sensitivity` and `reference_specificity`, with priors on the
+#'   accuracy of the reference standard: its sensitivity
+#'   \eqn{\sum_j \theta_{1,j} s_{1,j}} and specificity
+#'   \eqn{1 - \sum_j \theta_{0,j} s_{0,j}} over all subjects.
+#' * `reference_positive[d, j]`, with `dependence = "test"` or `"profile"`:
+#'   \eqn{s_{0,j}} (row 1) and \eqn{s_{1,j}} (row 2) for each profile.
+#' * `reference_intercepts[d]` and `reference_dependence[d, k]`, with
+#'   `dependence = "test"`: the intercepts \eqn{\mu_0}, \eqn{\mu_1} and the log
+#'   odds ratios \eqn{\gamma_{d,k}} between the reference standard and test
+#'   \eqn{k}, row 1 for the healthy and row 2 for the diseased.
+#' * `reference_location[d]` and `reference_heterogeneity[d]`, with
+#'   `dependence = "profile"`: \eqn{m_0}, \eqn{m_1} (the logit of the typical
+#'   specificity and sensitivity) and \eqn{\tau_0}, \eqn{\tau_1} (their standard
+#'   deviations across profiles).
 #' @references
 #' Baker, S. G. (1995). Evaluating multiple diagnostic tests with partial verification. *Biometrics*, 51(1), 330–337. \doi{10.2307/2533339}
 #'
@@ -272,8 +295,9 @@ convergence <- function(fit) {
 #'
 #' @param object A model fitted with [baysesp()].
 #' @param model The new model: an object created by [saturated()],
-#'   [loglinear()] or [random_effects()], with its priors and its verification
-#'   mechanism (`verification = mar()` or `verification = mnar()`). Default
+#'   [loglinear()] or [random_effects()], with its priors, its verification
+#'   mechanism (`verification = mar()` or `verification = mnar()`) and its
+#'   reference standard (`reference = perfect()` or `reference = imperfect()`). Default
 #'   `object@model`, the model of `object`, which fits the same model again.
 #' @param ... Sampling settings that replace those of `object`, with the names
 #'   of the arguments of [baysesp()]: `backend`, `chains`, `iter_warmup`,

@@ -12,7 +12,8 @@ prior_posterior(fit, rules = NULL, level = 0.95, ...)
 \item{rules}{Rules, see \code{\link[=rule_accuracy]{rule_accuracy()}}. By default the individual tests,
 as in \code{\link[=test_accuracy]{test_accuracy()}}.}
 
-\item{level}{Probability of the credible intervals.}
+\item{level}{Probability of the equal-tailed credible intervals, a single
+number in (0, 1). Default \code{0.95}.}
 
 \item{...}{Arguments passed to \code{\link[=baysesp]{baysesp()}} for the prior fit, such as
 \code{chains} and \code{seed}.}

@@ -11,7 +11,8 @@ compare_tests(fit, first, second, level = 0.95)
 
 \item{first, second}{Two tests (by name) or two rules, see \link{test_rule}.}
 
-\item{level}{Probability of the credible intervals.}
+\item{level}{Probability of the equal-tailed credible intervals, a single
+number in (0, 1). Default \code{0.95}.}
 }
 \value{
 A data frame as in \code{\link[=test_accuracy]{test_accuracy()}}, with the additional column
@@ -78,6 +79,10 @@ means that it gives fewer false positives.
 The column \code{probability} is the posterior probability that a difference is
 positive, or that a ratio is greater than 1. \eqn{P(rTPR > 1)} equals
 \eqn{P(\Delta Se > 0)}, and \eqn{P(rFPR > 1)} equals \eqn{P(\Delta Sp < 0)}.
+
+What follows holds with \code{verification = mar()} and \code{reference = perfect()};
+otherwise every difference and ratio depends on a parameter that is not
+identified, and \code{identified} is \code{FALSE}.
 
 When some profile is never verified, the differences depend on the prior of
 its proportion of diseased (Gustafson, 2015), but the ratios do not, as long as

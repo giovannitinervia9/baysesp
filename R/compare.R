@@ -138,7 +138,10 @@ NULL
 #' (`verification = mar()` or `verification = mnar()`) or in their own
 #' `verified_prior`, replaced here by the common one, give the same
 #' probability to the observed data: the comparison cannot tell them apart, and
-#' a warning says so. The effect of these choices is shown by varying them,
+#' a warning says so. The accuracy of the reference standard is not
+#' identified either: saturated models that differ only in it give nearly the
+#' same probability to the data, unless an assumed accuracy excludes the
+#' proportions of positive reference results that the data show. The effect of these choices is shown by varying them,
 #' as `sensitivity_analysis()` does. In the same way, a structured model that
 #' predicts the observed cells well is not confirmed in what it assumes about
 #' the unobserved disease status of the unverified subjects.
@@ -150,11 +153,15 @@ NULL
 #'   of the models; otherwise the expressions are used. Models fitted to
 #'   different data give an error.
 #' @param refit `TRUE` or `FALSE`, a single value. With `TRUE` (default), for
-#'   the log-linear and random effects models, each cell with Pareto
+#'   the models whose leave-one-out is estimated by PSIS (the log-linear and
+#'   random effects models, and the saturated model with priors on the
+#'   accuracy of the reference standard), each cell with Pareto
 #'   \eqn{k > 0.7} is estimated exactly with a new fit; with `FALSE`, no new
 #'   fit is run and a warning lists the models with unreliable cells. A new
-#'   fit is also skipped, with a warning, when with `verification = mnar()`
-#'   leaving out the subject would leave its profile with no verified subject.
+#'   fit is also skipped, with a warning, when leaving out the subject would
+#'   leave its profile with no verified subject (with `verification = mnar()`
+#'   or in the saturated model) or, with `verification = mnar()`, every subject
+#'   verified.
 #' @param verified_prior Prior on the probability of verification of each
 #'   profile, used for the part of verification of every model where it can be
 #'   separated: the saturated models and the log-linear and random effects
@@ -174,8 +181,9 @@ NULL
 #'     log predictive density of the data minus `elpd_loo`), `elpd_waic` and
 #'     `p_waic`, `loo_method` (`"exact"`, `"psis"` or `"psis"` followed by the
 #'     number of new fits), `high_k` (number of cells with Pareto
-#'     \eqn{k > 0.7}; `NA` for the saturated model, whose leave-one-out is
-#'     exact and has no Pareto \eqn{k}, printed as `-`) and `ppc_pvalue` (the
+#'     \eqn{k > 0.7}; `NA` when the leave-one-out is exact and has no Pareto
+#'     \eqn{k}, printed as `-`: the saturated model with a perfect reference
+#'     standard or with fixed values of its accuracy) and `ppc_pvalue` (the
 #'     p-value of the chi-square discrepancy).
 #'   * `checks`: one row per model and cell, with `model`, `profile` (written
 #'     as `"(0,1)"`), `cell` (`"positive"` or `"negative"`, the verified
@@ -593,8 +601,9 @@ print.model_comparison <- function(x, ...) {
 #' Plot the posterior predictive checks of a model comparison
 #'
 #' For each model, the observed count of each cell of the table (verified
-#' diseased, verified healthy and unverified subjects of each response profile
-#' of the tests) is shown with the interval of its replicated counts under the
+#' subjects with a positive and with a negative result of the reference
+#' standard, `positive` and `negative`, and unverified subjects, of each
+#' response profile of the tests) is shown with the interval of its replicated counts under the
 #' posterior predictive distribution. Observed counts outside their intervals
 #' are cells that the model does not reproduce. The counts are on a square root
 #' scale, so that small and large cells are both visible. The label of each model

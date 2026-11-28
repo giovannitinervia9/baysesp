@@ -31,9 +31,12 @@ NULL
 #'
 #' The bounds also depend on the odds ratio of verification between diseased
 #' and healthy subjects with the same profile, which the data cannot estimate
-#' either: they are computed for one fixed value, `odds_ratio` (by default 1,
-#' verification that does not depend on the disease). Call the function again
-#' with other values to see how the bounds move.
+#' either: they are computed for one fixed value of `odds_ratio` (by default 1,
+#' verification that does not depend on the disease), or over an interval of
+#' values. They can also take into account a reference standard that
+#' misclassifies, with `reference_sensitivity` and `reference_specificity`.
+#' The result gives, for each quantity, the posterior medians of its two
+#' bounds and a credible region for the interval between them.
 #'
 #' @template accuracy
 #' @details **Bounds**. Let
@@ -196,6 +199,7 @@ accuracy_bounds <- function(fit, rules = fit@data@tests, odds_ratio = NULL,
 #' verification that does not depend on the disease).
 #'
 #' @template accuracy
+#' @template summary
 #' @details **Why the ratios are estimated by the data.** Let
 #'   \eqn{\omega_t} be the frequency of profile \eqn{t}, \eqn{\psi_t} the
 #'   proportion of diseased in it, known from the data for the profiles with
@@ -217,8 +221,8 @@ accuracy_bounds <- function(fit, rules = fit@data@tests, odds_ratio = NULL,
 #'   can misclassify, with the same sensitivity \eqn{Se_{Ref}} and specificity
 #'   \eqn{Sp_{Ref}} in every profile, the data estimate the proportion
 #'   \eqn{\rho_t} of positive reference results among the verified subjects
-#'   with profile \eqn{t}, and
-#'   \eqn{\psi_t = (\rho_t - 1 + Sp_{Ref}) / (Se_{Ref} + Sp_{Ref} - 1)}.
+#'   with profile \eqn{t}, and the proportion of diseased among them is
+#'   \eqn{\phi_t = (\rho_t - 1 + Sp_{Ref}) / (Se_{Ref} + Sp_{Ref} - 1)}.
 #'   With verification that does not depend on the disease (`odds_ratio = 1`)
 #'   the common factor \eqn{Se_{Ref} + Sp_{Ref} - 1} cancels out, and
 #'   \deqn{rTPR = \frac{\sum_{t: r_R(t) = 1} \omega_t (\rho_t - 1 + Sp_{Ref})}{\sum_{t: r_{R'}(t) = 1} \omega_t (\rho_t - 1 + Sp_{Ref})}, \qquad
@@ -348,10 +352,10 @@ resolve_odds_ratio <- function(fit, odds_ratio) {
 #' @details
 #' Let \eqn{Se_R} and \eqn{Sp_R} be the sensitivity and the specificity of
 #' the reference standard, the same in every response profile \eqn{t}, and
-#' \eqn{\psi_t = P(D = 1 \mid T = t)} the proportion of diseased in profile
-#' \eqn{t}. Among the subjects with profile \eqn{t}, the proportion of positive
-#' reference results is
-#' \deqn{\rho_t = Se_R\, \psi_t + (1 - Sp_R)(1 - \psi_t),}
+#' \eqn{\phi^{(1)}_t = P(D = 1 \mid T = t, V = 1)} the proportion of
+#' diseased among the verified subjects with profile \eqn{t}. Among these
+#' subjects, the proportion of positive reference results is
+#' \deqn{\rho_t = Se_R\, \phi^{(1)}_t + (1 - Sp_R)(1 - \phi^{(1)}_t),}
 #' a weighted mean of \eqn{Se_R} and \eqn{1 - Sp_R}, so it lies between them.
 #' The data estimate \eqn{\rho_t} for every profile with verified subjects,
 #' and a pair \eqn{(Se_R, Sp_R)} gives proportions of diseased between 0 and 1
@@ -393,9 +397,9 @@ resolve_odds_ratio <- function(fit, odds_ratio) {
 #'                     verification_prob = c(0.2, 0.9, 0.9, 1),
 #'                     reference_sensitivity = 0.95, reference_specificity = 0.98)
 #' d <- baysesp_data(d, tests = c("A", "B"), reference = "reference")
-#' m <- saturated(reference = imperfect(sensitivity_prior = prior_beta(0.95, 50),
-#'                                      specificity_prior = prior_beta(0.98, 100)))
-#' fit <- baysesp(d, m, seed = 1)
+#' # the proportions of positive reference results, from a fit with a perfect
+#' # reference standard
+#' fit <- baysesp(d, seed = 1)
 #' reference_bounds(fit)
 #' }
 #' @export
@@ -487,10 +491,11 @@ reference_identification <- function(t, reference, beta, rmat, data) {
 # A value or an interval in (0, 1] for the reference accuracy, as c(lower, upper).
 reference_range <- function(x, argument, default) {
   if (is.null(x)) return(default)
-  if (!is.numeric(x) || !length(x) %in% 1:2 || anyNA(x) || any(x <= 0 | x > 1) ||
-      is.unsorted(x)) {
-    stop("`", argument, "` must be a number in (0, 1] or an interval c(lower, upper).",
-         call. = FALSE)
+  # a single value in (0, 1]; the ends of an interval in [0, 1]
+  if (!is.numeric(x) || !length(x) %in% 1:2 || anyNA(x) || any(x < 0 | x > 1) ||
+      max(x) == 0 || is.unsorted(x)) {
+    stop("`", argument, "` must be a number in (0, 1] or an interval c(lower, upper) ",
+         "within [0, 1].", call. = FALSE)
   }
   range(x)
 }

@@ -44,7 +44,8 @@ model must be fitted with \code{reference = perfect()}: a model fitted with
 results to the values compatible with its reference standard, so it is
 not accepted.}
 
-\item{level}{Probability of the credible intervals.}
+\item{level}{Probability of the equal-tailed credible intervals, a single
+number in (0, 1). Default \code{0.95}.}
 }
 \value{
 A data frame with one row per ratio and pair of rules and columns
@@ -101,8 +102,8 @@ profiles.
 can misclassify, with the same sensitivity \eqn{Se_{Ref}} and specificity
 \eqn{Sp_{Ref}} in every profile, the data estimate the proportion
 \eqn{\rho_t} of positive reference results among the verified subjects
-with profile \eqn{t}, and
-\eqn{\psi_t = (\rho_t - 1 + Sp_{Ref}) / (Se_{Ref} + Sp_{Ref} - 1)}.
+with profile \eqn{t}, and the proportion of diseased among them is
+\eqn{\phi_t = (\rho_t - 1 + Sp_{Ref}) / (Se_{Ref} + Sp_{Ref} - 1)}.
 With verification that does not depend on the disease (\code{odds_ratio = 1})
 the common factor \eqn{Se_{Ref} + Sp_{Ref} - 1} cancels out, and
 \deqn{rTPR = \frac{\sum_{t: r_R(t) = 1} \omega_t (\rho_t - 1 + Sp_{Ref})}{\sum_{t: r_{R'}(t) = 1} \omega_t (\rho_t - 1 + Sp_{Ref})}, \qquad

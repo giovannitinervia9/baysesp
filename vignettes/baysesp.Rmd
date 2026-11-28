@@ -179,7 +179,7 @@ fit
 
 Four parts appear in the output. First, the header line summarizes the fit: a `saturated` model, `MAR` verification, 4 chains of 1000 draws each, and the `"rstan"` backend.
 
-Second, because `baysesp()` uses Markov chain Monte Carlo (MCMC) to draw samples from the posterior distribution, the `Convergence:` line checks whether the chains converged, reporting the worst diagnostic across all parameters: largest R-hat 1.003 (measuring agreement across chains; values below 1.01 indicate good mixing), smallest bulk and tail effective sample sizes 3368 and 1822 (effectively independent draws in the center and tails of the posterior; values above a few hundred are desirable), and 0 divergent transitions (a nonzero count warns of numerical sampling trouble). All four checks look healthy; [Section 4](#sampler) shows how to check a fit with `summary()`, inspect diagnostics per parameter, and tune the sampler if needed.
+Second, because `baysesp()` uses Markov chain Monte Carlo (MCMC) to draw samples from the posterior distribution, the `Convergence:` line checks whether the chains converged, reporting the worst diagnostic across all parameters: largest R-hat 1.002 (measuring agreement across chains; values below 1.01 indicate good mixing), smallest bulk and tail effective sample sizes 3681 and 1799 (effectively independent draws in the center and tails of the posterior; values above a few hundred are desirable), and 0 divergent transitions (a nonzero count warns of numerical sampling trouble). All four checks look healthy; [Section 4](#sampler) shows how to check a fit with `summary()`, inspect diagnostics per parameter, and tune the sampler if needed.
 
 Third, the table gives one row per accuracy quantity:
 
@@ -223,7 +223,7 @@ summary(object = fit, level = 0.95)
 - `object`: the fitted model returned by `baysesp()`;
 - `level`: probability of the credible intervals (default 0.95).
 
-The summary confirms that `fit` is a saturated model (transparent parametrization) under `MAR` verification with no never-verified profiles, using the three default priors of `saturated()` (`Dirichlet(concentration = 1)` for `frequency_prior`, and `Beta(mean = 0.5, precision = 2)` for `verified_prior` and `Beta(mean = 0.5, precision = 1)` for `positive_prior`). Under `Sampling:`, the 4 chains of 1000 draws each converged cleanly: the largest R-hat is 1.003 (below the 1.01 threshold), the smallest effective sample sizes are 3368 in the bulk and 1822 in the tails (well above the usual target of at least 100 per chain), and there are 0 divergent transitions [@vehtari2021]. Below the diagnostics, `Accuracy` repeats the 95% credible interval table of `test_accuracy()`, such as `prevalence` 0.149 (0.135 to 0.165), `Se[A]` 0.855 (0.790 to 0.899), and `Sp[A]` 0.903 (0.891 to 0.914). The returned object is also a list: `summary(fit)$diagnostics` extracts the sampler diagnostics as a one-row data frame, and `summary(fit)$priors` returns the priors as a data frame.
+The summary confirms that `fit` is a saturated model (transparent parametrization) under `MAR` verification with no never-verified profiles, using the three default priors of `saturated()` (`Dirichlet(concentration = 1)` for `frequency_prior`, and `Beta(mean = 0.5, precision = 2)` for `verified_prior` and `Beta(mean = 0.5, precision = 1)` for `positive_prior`). Under `Sampling:`, the 4 chains of 1000 draws each converged cleanly: the largest R-hat is 1.002 (below the 1.01 threshold), the smallest effective sample sizes are 3681 in the bulk and 1799 in the tails (well above the usual target of at least 100 per chain), and there are 0 divergent transitions [@vehtari2021]. Below the diagnostics, `Accuracy` repeats the 95% credible interval table of `test_accuracy()`, such as `prevalence` 0.149 (0.134 to 0.165), `Se[A]` 0.855 (0.790 to 0.899), and `Sp[A]` 0.903 (0.890 to 0.914). The returned object is also a list: `summary(fit)$diagnostics` extracts the sampler diagnostics as a one-row data frame, and `summary(fit)$priors` returns the priors as a data frame.
 
 For a detailed check across individual parameters, `posterior::summarise_draws()` computes the same diagnostics for every parameter in the `{posterior}` object `fit@draws`:
 
@@ -242,7 +242,7 @@ The rows are not the accuracy measures of [Section 3](#fitting) but the paramete
 
 The model is written in terms of `omega`, `v` and `phi1`, the three quantities the data estimate directly. Everything else is computed from them. Under MAR the proportion of diseased among all subjects with profile `j` equals `phi1[j]`, so the prevalence is the sum of `omega[j] * phi1[j]` over the profiles, and `theta_diseased[j]` is `omega[j] * phi1[j] / prevalence`. The accuracy measures then add up the profiles in which a test is positive or negative: `Se[A]` is `theta_diseased[2] + theta_diseased[4]`, the probability that a diseased subject falls in a profile where `A` is positive, and `Sp[A]` is `theta_healthy[1] + theta_healthy[3]`. The predictive values follow from sensitivity, specificity and prevalence by Bayes' theorem. A convergence problem in any of these parameters would carry over to the measures computed from it, which is why the diagnostics are checked on all of them.
 
-Across all 21 parameters, `rhat` (agreement across chains, ideally below 1.01) is at most 1.003, while `ess_bulk` and `ess_tail` (effective independent draws in the center and in the tails of the posterior, ideally above a few hundred) are at least 3368 and 1822, matching the values reported by `summary()`.
+Across all 21 parameters, `rhat` (agreement across chains, ideally below 1.01) is at most 1.002, while `ess_bulk` and `ess_tail` (effective independent draws in the center and in the tails of the posterior, ideally above a few hundred) are at least 3681 and 1799, matching the values reported by `summary()`.
 
 If divergent transitions occur, pass a higher target acceptance rate to `baysesp()` for a smaller step size, for example `control = list(adapt_delta = 0.99)` (`saturated()` already uses 0.95, the other models the Stan default 0.8); if effective sample sizes are small, increase `iter_sampling`. `cores = 4` runs the four chains in parallel, and `fit@stan_fit` holds the Stan object for other diagnostics. Having checked the sampler, [Section 5](#priors) turns to the priors.
 
@@ -266,7 +266,8 @@ saturated(
   verified_prior = prior_beta(mean = 0.5, precision = 2),
   positive_prior = prior_beta(mean = 0.5, precision = 1),
   unverified_prevalence_prior = NULL,
-  verification = mar()
+  verification = mar(),
+  reference = perfect()
 )
 ```
 
@@ -274,6 +275,7 @@ saturated(
 - `verified_prior`: the prior on the fraction verified in each profile, `v`. Under `verification = mar()` the accuracy measures do not depend on `v` at all, so this prior does not change them; it matters only with `verification = mnar()` ([Section 8](#mnar)).
 - `positive_prior`: the prior on the proportion of diseased among the verified subjects of each profile, `phi1`. `prior_beta(mean, precision)` works like adding `mean * precision` diseased and `(1 - mean) * precision` healthy subjects to the verified subjects of every profile: the default, the Jeffreys prior, adds half of each. This is the prior that can move the accuracy, as shown below.
 - `unverified_prevalence_prior`: the prior on the proportion of diseased in profiles that are never verified. It is `NULL` by default and needed only when such profiles exist ([Section 7](#never-verified)).
+- `verification` and `reference`: the verification assumption ([Section 8](#mnar)) and the reference standard, without errors by default ([Section 11](#imperfect)).
 - `verification`: the assumption on verification, `verification = mar()` by default ([Section 8](#mnar)).
 
 A first check of how much the data update the priors is `prior_posterior()`. It fits the same model again without the data, so that the draws come from the prior alone, and puts the prior and posterior intervals of each accuracy measure side by side:
@@ -350,7 +352,7 @@ rule_accuracy(
 - `rules`: a rule, a test name, or a list of them;
 - `level`: credible interval probability.
 
-Each rule has four rows (`Se`, `Sp`, `PPV`, `NPV`), all with `identified` equal to `TRUE`. `any_positive()` lifts sensitivity to 0.966 while lowering specificity (0.857) and `PPV` (0.541); `all_positive()` raises specificity to 0.996 and `PPV` to 0.966 at the cost of sensitivity (0.599).
+Each rule has four rows (`Se`, `Sp`, `PPV`, `NPV`), all with `identified` equal to `TRUE`. `any_positive()` lifts sensitivity to 0.966 while lowering specificity (0.857) and `PPV` (0.541); `all_positive()` raises specificity to 0.996 and `PPV` to 0.966 at the cost of sensitivity (0.600).
 
 ### Comparing two tests
 
@@ -369,9 +371,9 @@ Each row is computed draw by draw: for every posterior draw the difference or th
 
 Reading the rows in turn:
 
-- `Se[A] - Se[B]`: `A` detects on average 0.144 more of the diseased subjects than `B`, with a 95% interval from 0.085 to 0.202. The posterior probability is 100%: in every draw `A` is the more sensitive test. This agrees with the sensitivities of [Section 3](#fitting), 0.855 for `A` and 0.711 for `B`.
-- `Sp[A] - Sp[B]`: the difference is negative, -0.048 on average, with an interval from -0.062 to -0.034 that does not include 0. The posterior probability is 0%: in no draw is `A` more specific, so `B` is the more specific test with posterior probability 100%. Again this agrees with Section 3, where the specificities are 0.903 for `A` and 0.951 for `B`.
-- `Youden[A] - Youden[B]`: the Youden index weighs a missed diseased subject and a false alarm equally. The difference is 0.096 (interval 0.034 to 0.157) with posterior probability 99.95%, so under this weighting the sensitivity that `A` gains outweighs the specificity it loses.
+- `Se[A] - Se[B]`: `A` detects on average 0.144 more of the diseased subjects than `B`, with a 95% interval from 0.085 to 0.203. The posterior probability is 100%: in every draw `A` is the more sensitive test. This agrees with the sensitivities of [Section 3](#fitting), 0.855 for `A` and 0.711 for `B`.
+- `Sp[A] - Sp[B]`: the difference is negative, -0.048 on average, with an interval from -0.063 to -0.033 that does not include 0. The posterior probability is 0%: in no draw is `A` more specific, so `B` is the more specific test with posterior probability 100%. Again this agrees with Section 3, where the specificities are 0.903 for `A` and 0.951 for `B`.
+- `Youden[A] - Youden[B]`: the Youden index weighs a missed diseased subject and a false alarm equally. The difference is 0.096 (interval 0.035 to 0.159) with posterior probability 99.95%, so under this weighting the sensitivity that `A` gains outweighs the specificity it loses.
 - `TPR[A] / TPR[B]`: `A` declares positive about 1.20 times as many diseased subjects as `B`.
 - `FPR[A] / FPR[B]`: `A` declares positive about 1.99 times as many healthy subjects as `B`. The ratio shows what the difference in specificity hides: a difference of less than 0.05 looks small, but it means that `A` wrongly flags about 10% of the healthy subjects and `B` about 5%, twice as many false alarms.
 
@@ -456,7 +458,7 @@ and look at the accuracy with `test_accuracy()`:
 test_accuracy(fit = fit_never)
 ```
 
-Now `identified` is `FALSE` for `prevalence` (0.150), `Se[A]` (0.859), `Se[B]` (0.718), both specificities, and both negative predictive values: they depend on `q`, so more data would not shrink their intervals to a point. Only `PPV[A]` (0.579) and `PPV[B]` (0.689) have `identified` equal to `TRUE`, since test-positive subjects never have `(0,0)`.
+Now `identified` is `FALSE` for `prevalence` (0.149), `Se[A]` (0.859), `Se[B]` (0.718), both specificities, and both negative predictive values: they depend on `q`, so more data would not shrink their intervals to a point. Only `PPV[A]` (0.579) and `PPV[B]` (0.688) have `identified` equal to `TRUE`, since test-positive subjects never have `(0,0)`.
 
 ### Results that do not depend on the prior
 
@@ -476,7 +478,7 @@ accuracy_ratios(
 - `odds_ratio`: the odds ratio of verification between diseased and healthy subjects ([Section 8](#mnar)); `NULL` takes 1 from a model with `verification = mar()`;
 - `level`: the probability of the credible intervals.
 
-`TPR[A] / TPR[B]` has mean 1.197 (1.135 to 1.265): `A` detects about `r round(100 * (accuracy_ratios(fit_never)$mean[1] - 1))`% more diseased subjects than `B` (posterior probability 100%). Likewise, `FPR[A] / FPR[B]` (1.933, posterior probability 100%) shows `B` is more specific. Regardless of the prior on `q`, the data identify which test is more sensitive and which more specific.
+`TPR[A] / TPR[B]` has mean 1.198 (1.134 to 1.266): `A` detects about `r round(100 * (accuracy_ratios(fit_never)$mean[1] - 1))`% more diseased subjects than `B` (posterior probability 100%). Likewise, `FPR[A] / FPR[B]` (1.931, posterior probability 100%) shows `B` is more specific. Regardless of the prior on `q`, the data identify which test is more sensitive and which more specific.
 
 Absolute accuracy is only bounded without a prior on `q`. Letting `q` vary from 0 to 1 yields bounds that hold under any prior via `accuracy_bounds()`:
 
@@ -513,7 +515,7 @@ sens[sens$quantity %in% c("prevalence", "Se[A]", "Se[B]"),
 - `rules`: the tests or rules; `NULL` means the individual tests;
 - `level`: the probability of the credible intervals.
 
-From `Beta(mean = 0.005, precision = 197.8)` to `Beta(mean = 0.03, precision = 44.65)`, placing more diseased subjects in `(0,0)` raises `prevalence` (0.146 to 0.164) and lowers `Se[A]` (0.880 to 0.790) and `Se[B]` (0.735 to 0.661).
+From `Beta(mean = 0.005, precision = 197.8)` to `Beta(mean = 0.03, precision = 44.65)`, placing more diseased subjects in `(0,0)` raises `prevalence` (0.146 to 0.164) and lowers `Se[A]` (0.880 to 0.791) and `Se[B]` (0.735 to 0.660).
 
 To see this graphically, we call `prior_posterior()` on `fit = fit_never` (`rules = NULL`, `level = 0.95`, `seed = 1`):
 
@@ -718,21 +720,23 @@ fit3_re <- baysesp(
 )
 ```
 
-For `loglinear()`, the six arguments are:
+For `loglinear()`, the seven arguments are:
 
 - `interaction_order`: largest number of tests in an interaction, from 1 up to the number of tests;
 - `prevalence_prior`: prior on the prevalence;
 - `sensitivity_prior` and `specificity_prior`: priors on the sensitivity and on the specificity, a beta prior (`prior_beta()` or `elicit_beta()`) for all tests or a list with one per test (default uniform). With `interaction_order = 1` they are the priors of $\mathrm{Se}_k$ and $\mathrm{Sp}_k$. With order 2 or more they act on the sensitivity and specificity of test $k$ among the subjects negative on all the other tests, $P(T_k = 1 \mid D = 1, T_j = 0\ (j \neq k))$ and $P(T_k = 0 \mid D = 0, T_j = 0\ (j \neq k))$; the priors implied on the marginal $\mathrm{Se}_k$ and $\mathrm{Sp}_k$ also depend on `interactions_prior`;
 - `interactions_prior`: prior on the interactions (log odds ratios between tests); unused with order 1;
-- `verification`: verification assumption (`verification = mar()` or `verification = mnar()`), as in `saturated()`.
+- `verification`: verification assumption (`verification = mar()` or `verification = mnar()`), as in `saturated()`;
+- `reference`: the reference standard, `reference = perfect()` (default) or `reference = imperfect()` ([Section 11](#imperfect)), as in `saturated()`.
 
-For `random_effects()`, the six arguments are:
+For `random_effects()`, the seven arguments are:
 
 - `prevalence_prior`: prior on the prevalence;
 - `sensitivity_prior` and `specificity_prior`: priors on the sensitivity and on the specificity, as in `loglinear()`. Here they are exactly the priors of $\mathrm{Se}_k$ and $\mathrm{Sp}_k$, whatever the loadings;
 - `loadings_prior`: prior on the loadings;
 - `positive_loadings`: `TRUE` (default) keeps loadings positive so tests correlate positively, as usual when measuring one condition; `FALSE` allows negative dependence but can make the MCMC sampler unreliable;
-- `verification`: verification assumption (`verification = mar()` or `verification = mnar()`).
+- `verification`: verification assumption (`verification = mar()` or `verification = mnar()`);
+- `reference`: the reference standard, as in `loglinear()`.
 
 To compare the four fits, a small helper `sensitivities()` calls `test_accuracy()` and extracts `prevalence`, `Se[A]`, `Se[B]`, and `Se[C]`:
 
@@ -749,7 +753,7 @@ sensitivities(list(saturated = fit3_sat, independence = fit3_ci,
                    order_2 = fit3_ll2, random_effects = fit3_re))
 ```
 
-Look at how each model compares with the true values (0.2, 0.9, 0.8, 0.7): `saturated` (0.197, 0.910, 0.809, 0.708), `order_2` (0.197, 0.911, 0.811, 0.709), and `random_effects` (0.197, 0.912, 0.811, 0.709) recover them well. `independence` (`interaction_order = 1`) overestimates `Se[A]` (0.929, 0.917 to 0.941) and `Se[B]` (0.829, 0.811 to 0.847), excluding 0.9 and 0.8, because treating dependent tests as independent makes shared errors look like accuracy. With every profile verified, `saturated()` needs no dependence assumption, so structured models add little here.
+Look at how each model compares with the true values (0.2, 0.9, 0.8, 0.7): `saturated` (0.198, 0.910, 0.809, 0.708), `order_2` (0.197, 0.911, 0.811, 0.709), and `random_effects` (0.197, 0.912, 0.811, 0.709) recover them well. `independence` (`interaction_order = 1`) overestimates `Se[A]` (0.929, 0.917 to 0.941) and `Se[B]` (0.829, 0.811 to 0.847), excluding 0.9 and 0.8, because treating dependent tests as independent makes shared errors look like accuracy. With every profile verified, `saturated()` needs no dependence assumption, so structured models add little here.
 
 Dependence also matters for rules combining tests. With `test_rule()`, a rule is a function taking the profile matrix (one row per profile, columns named by test) and returning whether each is positive. We define `confirmed` ("positive if `A` is positive and `B` or `C` confirms it") and compare `"A"` with `confirmed` via `rule_accuracy()`:
 
@@ -768,7 +772,7 @@ In `test_rule()`, the two arguments are:
 - `name`: label of the rule in the output table;
 - `positive`: function returning `TRUE` for positive profiles and `FALSE` otherwise.
 
-In the output, confirmation lowers sensitivity (`Se[A]` 0.910 to `Se[A confirmed]` 0.855) while raising specificity (`Sp[A]` 0.850 to 0.969) and `PPV` (0.599 to 0.872, with `NPV` moving from 0.975 to 0.964), and `identified` is `TRUE` throughout. Combined rules must use a model allowing dependence (`model = saturated()`, `model = loglinear(interaction_order = 2)` or higher, or `model = random_effects()`).
+In the output, confirmation lowers sensitivity (`Se[A]` 0.910 to `Se[A confirmed]` 0.854) while raising specificity (`Sp[A]` 0.850 to 0.969) and `PPV` (0.599 to 0.872, with `NPV` moving from 0.975 to 0.964), and `identified` is `TRUE` throughout. Combined rules must use a model allowing dependence (`model = saturated()`, `model = loglinear(interaction_order = 2)` or higher, or `model = random_effects()`).
 
 ### When some profiles are never verified
 
@@ -850,7 +854,7 @@ The table below summarizes which model and tools fit each setting:
 
 ### Predictive accuracy and posterior predictive checks
 
-When several models are fitted to the same study, `compare_models()` evaluates how well each one predicts the observed data. Every model assigns probabilities to the cells of the observed table—for each profile, the counts of verified subjects with a positive and with a negative reference result (`positive` and `negative`; with a perfect reference standard, the verified diseased and healthy), and of unverified subjects. Predictive performance is measured by the *expected log predictive density* (elpd) of a new subject, estimated by leave-one-out cross-validation: each subject is predicted from all the others, and the log predictive probabilities are summed [@vehtari2017], with higher values indicating better predictions. For `model = saturated()`, leave-one-out is computed in closed form; for structured models, it is estimated by Pareto smoothed importance sampling [@vehtari2024], refitting exactly for any cell where the importance-sampling estimate is unreliable. The widely applicable information criterion (WAIC) [@watanabe2010] is reported alongside as a second estimate. Each model is also evaluated with *posterior predictive checks* [@gelman1996]: replicated tables of the same size are simulated from the posterior draws and compared with the observed counts.
+When several models are fitted to the same study, `compare_models()` evaluates how well each one predicts the observed data. Every model assigns probabilities to the cells of the observed table—for each profile, the counts of verified subjects with a positive and with a negative reference result (`positive` and `negative`; with a perfect reference standard, the verified diseased and healthy), and of unverified subjects. Predictive performance is measured by the *expected log predictive density* (elpd) of a new subject, estimated by leave-one-out cross-validation: each subject is predicted from all the others, and the log predictive probabilities are summed [@vehtari2017], with higher values indicating better predictions. For `model = saturated()` with a perfect reference standard, or with fixed values of its accuracy, leave-one-out is computed in closed form; for structured models, and for the saturated model with priors on the reference accuracy, it is estimated by Pareto smoothed importance sampling [@vehtari2024], refitting exactly for any cell where the importance-sampling estimate is unreliable. The widely applicable information criterion (WAIC) [@watanabe2010] is reported alongside as a second estimate. Each model is also evaluated with *posterior predictive checks* [@gelman1996]: replicated tables of the same size are simulated from the posterior draws and compared with the observed counts.
 
 Alongside the four MAR fits to `d3` from [Section 9](#fitting-structured), we also fit a log-linear model of order 2 where verification may depend on the disease (`verification = mnar()`):
 
@@ -888,7 +892,7 @@ Setting `set.seed(1)` makes the output reproducible, because the replicated tabl
 
 Printing `comparison` produces two tables with one row per model, ranked from best to worst predictive accuracy. The first table compares out-of-sample predictive performance:
 
-- `elpd_loo`: expected log predictive density from leave-one-out cross-validation—the sum over all subjects of the log predictive probability assigned to each subject's observed cell (for instance, verified diseased with profile `(1,1,0)`) when that subject is left out. Because `elpd_loo` is always negative and scales with sample size, its absolute value carries little meaning on its own; only differences between models matter, with higher (less negative) values being better;
+- `elpd_loo`: expected log predictive density from leave-one-out cross-validation—the sum over all subjects of the log predictive probability assigned to each subject's observed cell (for instance, verified `positive` with profile `(1,1,0)`) when that subject is left out. Because `elpd_loo` is always negative and scales with sample size, its absolute value carries little meaning on its own; only differences between models matter, with higher (less negative) values being better;
 - `se_loo`: standard error of `elpd_loo`, reflecting subject-to-subject variability shared by all models; do not use it to compare models;
 - `elpd_diff`: difference in `elpd_loo` relative to the top-ranked model (0 for the first row, negative for the rest);
 - `se_diff`: standard error of `elpd_diff`, computed subject by subject so the shared variability cancels; a difference smaller than about twice `se_diff` is not clear evidence in favor of either model;
@@ -901,7 +905,7 @@ The second table reports the reliability of these estimates and how well each mo
 - `elpd_waic`, `p_waic`: the same two quantities estimated by WAIC, an approximation to leave-one-out; they should stay close to `elpd_loo` and `p_loo`, and a difference larger than 1 triggers a warning to trust `elpd_loo`;
 - `ppc_pvalue`: posterior predictive p-value for the whole table. For each posterior draw, a table of the same size is simulated and its chi-square discrepancy from the expected counts is compared with the observed table's; `ppc_pvalue` is the proportion of simulated tables at least as extreme as the observed one. Values near 0 indicate that the model fails to reproduce the data, whereas values away from 0 (such as 0.3 or 0.6) indicate no detectable misfit rather than the probability that a model is true.
 
-In the output, `random_effects`—the model that simulated `d3`—ranks first (`elpd_loo` -18138.68). Both `order_2` (`elpd_diff` -1.66, `se_diff` 1.19) and `order_2_mnar` (-2.54, `se_diff` 1.37) predict essentially as well. `saturated` is 3.70 lower (`se_diff` 1.19), more than twice `se_diff`: it reproduces the table just as well but uses more parameters (`p_loo` 21.98 versus 17.78), and here the extra parameters cost some predictive accuracy. The difference is still small on the scale of `elpd_loo` (about 4 units over 10000 subjects), so it is a preference for the structured models, not a sign that `saturated` misfits. `independence` is clearly worse, trailing by 49.30 (`se_diff` 10.95). Across the structured models, `high_k` is 0 so no refits were needed, `elpd_waic` agrees with `elpd_loo` within 0.2 for all five models, and `ppc_pvalue` lies between 0.48 and 0.63 for four models but drops to 0.00 for `independence`: conditional independence fails to reproduce the observed table. Allowing verification to depend on the disease (`order_2_mnar`) does not improve predictions, though this does not confirm MAR because in structured models the verification odds ratio is driven by the assumed dependence structure rather than directly by the data.
+In the output, `random_effects`—the model that simulated `d3`—ranks first (`elpd_loo` -18138.80). Both `order_2` (`elpd_diff` -1.50, `se_diff` 1.19) and `order_2_mnar` (-2.43, `se_diff` 1.37) predict essentially as well. `saturated` is 3.59 lower (`se_diff` 1.19), more than twice `se_diff`: it reproduces the table just as well but uses more parameters (`p_loo` 21.98 versus 17.87), and here the extra parameters cost some predictive accuracy. The difference is still small on the scale of `elpd_loo` (about 4 units over 10000 subjects), so it is a preference for the structured models, not a sign that `saturated` misfits. `independence` is clearly worse, trailing by 49.20 (`se_diff` 10.95). Across the structured models, `high_k` is 0 so no refits were needed, `elpd_waic` agrees with `elpd_loo` within 0.2 for all five models, and `ppc_pvalue` lies between 0.49 and 0.61 for four models but drops to 0.00 for `independence`: conditional independence fails to reproduce the observed table. Allowing verification to depend on the disease (`order_2_mnar`) does not improve predictions, though this does not confirm MAR because in structured models the verification odds ratio is driven by the assumed dependence structure rather than directly by the data.
 
 To see which cells `independence` misses, we inspect the `checks` data frame inside `comparison` (one row per model and cell) and filter for `p_value < 0.05`:
 
@@ -910,7 +914,7 @@ checks <- comparison$checks
 checks[checks$model == "independence" & checks$p_value < 0.05, ]
 ```
 
-Each row reports the `observed` count, the `expected` count under the model, the 95% interval of replicated counts (`lower` and `upper`), and the two-sided cell `p_value`. Five cells fall outside their intervals. The largest discrepancies are in `(1,1,0)` `negative` (verified healthy)—149 observed against 87.2 expected (68 to 108), because `A` and `B` err together among healthy subjects—and `(0,0,1)` `positive` (verified diseased)—34 observed against 13.1 expected (6 to 21). In `(0,0,0)` `positive`, 4 observed subjects also exceed what conditional independence allows (0 to 3): when tests are dependent, a diseased subject missed by one test is more likely to be missed by the others too.
+Each row reports the `observed` count, the `expected` count under the model, the 95% interval of replicated counts (`lower` and `upper`), and the two-sided cell `p_value`. Five cells fall outside their intervals. The largest discrepancies are in `(1,1,0)` `negative` (verified healthy)—149 observed against 87.5 expected (68 to 108), because `A` and `B` err together among healthy subjects—and `(0,0,1)` `positive` (verified diseased)—34 observed against 13.1 expected (6 to 21). In `(0,0,0)` `positive`, 4 observed subjects also exceed what conditional independence allows (0 to 3): when tests are dependent, a diseased subject missed by one test is more likely to be missed by the others too.
 
 Calling `plot(comparison)` displays these posterior predictive checks graphically, showing each cell's observed count (orange) alongside the 95% interval of replicated counts (blue):
 

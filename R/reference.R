@@ -104,8 +104,11 @@ S7::method(print_generic, perfect) <- function(x, ...) {
 #'
 #' @param sensitivity,specificity Known sensitivity and specificity of the
 #'   reference standard: two single numbers in (0, 1] with
-#'   `sensitivity + specificity > 1`; with both equal to 1 the model is the
-#'   same as with `reference = perfect()`. Default `NULL`, meaning that they are not
+#'   `sensitivity + specificity > 1`. With both equal to 1 the model fitted
+#'   is the same as with `reference = perfect()`, but the results are still
+#'   those of a reference standard with assumed accuracy (for example, no
+#'   quantity is marked as identified): use `reference = perfect()` for a
+#'   reference standard without errors. Default `NULL`, meaning that they are not
 #'   given. Give both of them, or `sensitivity_prior` and `specificity_prior`,
 #'   but not both pairs. Fixed values are allowed only with
 #'   `dependence = "none"`.
@@ -122,8 +125,9 @@ S7::method(print_generic, perfect) <- function(x, ...) {
 #'   line, such as [prior_normal()] or [prior_student()]. It has no default: it
 #'   is required with `dependence = "test"` and not allowed otherwise.
 #'   `prior_normal(0, 0.5)` is a possible starting point: with a sensitivity of
-#'   0.90 in the subjects with all tests negative, it puts 95% of the
-#'   sensitivity with one positive test between about 0.77 and 0.96.
+#'   0.90 in the subjects with all tests negative, and the constraint
+#'   \eqn{\gamma_{1,k} \ge \gamma_{0,k}}, it puts 95% of the sensitivity with
+#'   one positive test between about 0.84 and 0.97.
 #' @param heterogeneity_prior Prior on \eqn{\tau_1} and \eqn{\tau_0}, the
 #'   standard deviations across profiles of the logit sensitivity and of the
 #'   logit specificity of the reference standard. It must act on the real line,

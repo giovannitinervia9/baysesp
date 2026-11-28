@@ -21,10 +21,12 @@ NULL
 #' predictive value (`NPV`) of each test (Begg and Greenes, 1983; Zhou, 1993; Zhou, 1994).
 #'
 #' @template accuracy
+#' @template summary
 #' @details The first row is the prevalence \eqn{\pi}, the proportion of
 #'   diseased subjects in the population.
 #' @param fit A fitted model, from [baysesp()].
-#' @param level Probability of the credible intervals.
+#' @param level Probability of the equal-tailed credible intervals, a single
+#'   number in (0, 1). Default `0.95`.
 #' @return A data frame with one row per quantity and columns `quantity`,
 #'   `mean`, `median`, `lower` and `upper` (equal-tailed credible interval) and
 #'   `identified`: `TRUE` if the quantity is estimated from the data alone,
@@ -97,11 +99,12 @@ reference_accuracy_draws <- function(fit) {
 #' in [test_accuracy()].
 #'
 #' @template accuracy
+#' @template summary
 #' @inheritParams test_accuracy
 #' @param rules A rule, such as [any_positive()], the name of a test, or a list
 #'   of them.
 #' @return A data frame as in [test_accuracy()], without the row of the
-#'   prevalence.
+#'   prevalence and without the rows of the reference standard.
 #' @references
 #' Begg, C. B. and Greenes, R. A. (1983). Assessment of diagnostic tests when disease verification is subject to selection bias. *Biometrics*, 39(1), 207–215. \doi{10.2307/2530820}
 #'
@@ -139,6 +142,7 @@ rule_accuracy <- function(fit, rules, level = 0.95) {
 #' Schatzkin et al., 1987).
 #'
 #' @template accuracy
+#' @template summary
 #' @details For two rules \eqn{R} (`first`) and \eqn{R'} (`second`):
 #'
 #' - **differences**: \eqn{\Delta Se = Se_R - Se_{R'}},
@@ -156,6 +160,10 @@ rule_accuracy <- function(fit, rules, level = 0.95) {
 #' The column `probability` is the posterior probability that a difference is
 #' positive, or that a ratio is greater than 1. \eqn{P(rTPR > 1)} equals
 #' \eqn{P(\Delta Se > 0)}, and \eqn{P(rFPR > 1)} equals \eqn{P(\Delta Sp < 0)}.
+#'
+#' What follows holds with `verification = mar()` and `reference = perfect()`;
+#' otherwise every difference and ratio depends on a parameter that is not
+#' identified, and `identified` is `FALSE`.
 #'
 #' When some profile is never verified, the differences depend on the prior of
 #' its proportion of diseased (Gustafson, 2015), but the ratios do not, as long as

@@ -104,6 +104,17 @@ accuracy_model <- S7::new_class(
 #' profiles with a negative result. Under both mechanisms the never-verified
 #' profiles enter \eqn{\pi} through \eqn{q_t}, whose posterior equals its prior.
 #'
+#' **Reference standard and complete verification.** With
+#' `reference = imperfect()` the result of the reference standard \eqn{R} on a
+#' verified subject may differ from the disease status: the data estimate, for
+#' each profile with verified subjects, the proportion of positive reference
+#' results \eqn{\rho_t = s_{0,t} + (s_{1,t} - s_{0,t})\, \phi^{(1)}_t}, with
+#' \eqn{s_{d,t} = P(R = 1 \mid D = d, T = t)}, and `positive_prior` is the prior
+#' on \eqn{\rho_t} (Joseph et al., 1995). The accuracy of the reference
+#' standard is not identified: it has fixed values or priors. When every
+#' subject is verified, \eqn{v_t = 1} has no parameter, and
+#' `verification = mnar()` is not allowed.
+#'
 #' @param frequency_prior [prior_dirichlet()] on the vector of profile
 #'   frequencies \eqn{\omega = (\omega_1, \dots, \omega_J)}. Its
 #'   `concentration` is a single positive number, the same for every profile,
@@ -159,6 +170,8 @@ accuracy_model <- S7::new_class(
 #' Begg, C. B. and Greenes, R. A. (1983). Assessment of diagnostic tests when disease verification is subject to selection bias. *Biometrics*, 39(1), 207–215. \doi{10.2307/2530820}
 #'
 #' Gustafson, P. (2015). *Bayesian Inference for Partially Identified Models: Exploring the Limits of Limited Data*. Chapman & Hall/CRC, Boca Raton, FL.
+#'
+#' Joseph, L., Gyorkos, T. W. and Coupal, L. (1995). Bayesian estimation of disease prevalence and the parameters of diagnostic tests in the absence of a gold standard. *American Journal of Epidemiology*, 141(3), 263–272. \doi{10.1093/oxfordjournals.aje.a117428}
 #'
 #' Kosinski, A. S. and Barnhart, H. X. (2003a). Accounting for nonignorable verification bias in assessment of diagnostic tests. *Biometrics*, 59(1), 163–171. \doi{10.1111/1541-0420.00019}
 #'

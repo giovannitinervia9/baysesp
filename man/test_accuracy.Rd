@@ -9,7 +9,8 @@ test_accuracy(fit, level = 0.95)
 \arguments{
 \item{fit}{A fitted model, from \code{\link[=baysesp]{baysesp()}}.}
 
-\item{level}{Probability of the credible intervals.}
+\item{level}{Probability of the equal-tailed credible intervals, a single
+number in (0, 1). Default \code{0.95}.}
 }
 \value{
 A data frame with one row per quantity and columns \code{quantity},

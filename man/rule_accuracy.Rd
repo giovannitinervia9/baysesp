@@ -12,11 +12,12 @@ rule_accuracy(fit, rules, level = 0.95)
 \item{rules}{A rule, such as \code{\link[=any_positive]{any_positive()}}, the name of a test, or a list
 of them.}
 
-\item{level}{Probability of the credible intervals.}
+\item{level}{Probability of the equal-tailed credible intervals, a single
+number in (0, 1). Default \code{0.95}.}
 }
 \value{
 A data frame as in \code{\link[=test_accuracy]{test_accuracy()}}, without the row of the
-prevalence.
+prevalence and without the rows of the reference standard.
 }
 \description{
 Posterior summaries of the sensitivity (\code{Se}), specificity (\code{Sp}),

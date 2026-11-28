@@ -10,8 +10,9 @@
 \item{object}{A model fitted with \code{\link[=baysesp]{baysesp()}}.}
 
 \item{model}{The new model: an object created by \code{\link[=saturated]{saturated()}},
-\code{\link[=loglinear]{loglinear()}} or \code{\link[=random_effects]{random_effects()}}, with its priors and its verification
-mechanism (\code{verification = mar()} or \code{verification = mnar()}). Default
+\code{\link[=loglinear]{loglinear()}} or \code{\link[=random_effects]{random_effects()}}, with its priors, its verification
+mechanism (\code{verification = mar()} or \code{verification = mnar()}) and its
+reference standard (\code{reference = perfect()} or \code{reference = imperfect()}). Default
 \code{object@model}, the model of \code{object}, which fits the same model again.}
 
 \item{...}{Sampling settings that replace those of \code{object}, with the names

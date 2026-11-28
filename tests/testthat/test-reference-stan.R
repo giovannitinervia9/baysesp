@@ -99,3 +99,37 @@ test_that("baysesp() still stops for the cases not yet available", {
                                                           specificity = 0.9))),
                "only for saturated")
 })
+
+test_that("complete verification fixes v = 1 and rejects mnar()", {
+  set.seed(7)
+  s <- simulate_study(n = 2000, prevalence = 0.3, sensitivity = c(T1 = 0.85, T2 = 0.7),
+                      specificity = c(0.9, 0.95), verification_prob = 1)
+  d <- baysesp_data(s, c("T1", "T2"), "reference") |> suppressMessages()
+  expect_true(d@complete_verification)
+  expect_identical(model_data(saturated(), d)$complete, 1L)
+  expect_error(model_data(saturated(verification = mnar()), d), "use `verification = mar", fixed = TRUE)
+  expect_error(model_data(loglinear(verification = mnar()), d), "use `verification = mar", fixed = TRUE)
+  partial <- baysesp_data(transform(s, reference = replace(reference, 1, NA)),
+                          c("T1", "T2"), "reference") |> suppressMessages()
+  expect_identical(model_data(saturated(), partial)$complete, 0L)
+
+  skip_on_cran()
+  # model 0 (perfect reference) and model 2 (known imperfect reference)
+  for (r in list(perfect(), imperfect(sensitivity = 0.95, specificity = 0.99))) {
+    expect_message(fit <- baysesp(d, saturated(reference = r), seed = 1, chains = 2,
+                                  iter_warmup = 500, iter_sampling = 500),
+                   "Every subject is verified")
+    # omega (3 free values) and logit_phi1 (4): no verification parameters
+    expect_identical(rstan::get_num_upars(fit@stan_fit), 7L)
+    v <- posterior::as_draws_matrix(posterior::subset_draws(fit@draws, "v"))
+    expect_true(all(v == 1))
+  }
+  # with a perfect reference the sensitivity is the observed proportion
+  acc <- test_accuracy(fit = baysesp(d, saturated(), seed = 1, chains = 2, iter_warmup = 500,
+                                     iter_sampling = 500) |> suppressMessages())
+  sick <- s$disease == 1
+  expect_equal(acc$mean[acc$quantity == "Se[T1]"], mean(s$T1[sick]), tolerance = 0.02)
+  # structured models need no change: under MAR they have no verification parameters
+  expect_message(baysesp(d, loglinear(), seed = 1, chains = 1, iter_warmup = 200,
+                         iter_sampling = 200), "Every subject is verified")
+})

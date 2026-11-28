@@ -43,6 +43,8 @@ data {
   int<lower=0, upper=1> reference;
   real<lower=0, upper=1> sens_value;             // fixed Se_R (reference == 1)
   real<lower=0, upper=1> spec_value;             // fixed Sp_R (reference == 1)
+
+  int<lower=0, upper=1> complete;                // 1 = every subject verified: v = 1, no logit_v
 }
 
 transformed data {
@@ -68,12 +70,13 @@ transformed data {
     if (b != J0) reject("J0 does not match the number of never-verified profiles");
   }
   if (n_beta > 1 && n_beta != J1) reject("n_beta must be 0, 1 or the number of verified profiles");
+  if (complete && (sum(u) > 0 || n_beta > 0)) reject("complete = 1 needs u = 0 and MAR");
   if (reference == 1 && sens_value + spec_value <= 1) reject("Se_R + Sp_R must be greater than 1");
 }
 
 parameters {
   simplex[J] omega;
-  vector[J1] logit_v;
+  vector[complete ? 0 : J1] logit_v;
   vector[J1] logit_phi1;
   vector[J0] logit_q;
   vector[n_beta] beta;
@@ -82,7 +85,7 @@ parameters {
 model {
   omega ~ dirichlet(frequency_concentration);
   for (a in 1:J1) {
-    logit_v[a] ~ prior(verified_family, verified_params);
+    if (!complete) logit_v[a] ~ prior(verified_family, verified_params);
     if (reference == 0) {
       logit_phi1[a] ~ prior(prevalence_family, prevalence_params);
     } else {
@@ -98,7 +101,7 @@ model {
     N_profile ~ multinomial(omega);
     for (a in 1:J1) {
       int j = verified_idx[a];
-      n1[j] + n0[j] ~ binomial_logit(N_profile[j], logit_v[a]);
+      if (!complete) n1[j] + n0[j] ~ binomial_logit(N_profile[j], logit_v[a]);
       if (reference == 0) {
         n1[j] ~ binomial_logit(n1[j] + n0[j], logit_phi1[a]);
       } else {
@@ -125,7 +128,7 @@ generated quantities {
       // proportion of diseased among the unverified (specification, Proposition 7.2)
       real logit_phi0 = logit_phi1[a];
       if (n_beta > 0) logit_phi0 -= beta[n_beta == 1 ? 1 : a];
-      v[j] = inv_logit(logit_v[a]);
+      v[j] = complete ? 1.0 : inv_logit(logit_v[a]);
       phi1[j] = inv_logit(logit_phi1[a]);
       rho[j] = reference == 0 ? phi1[j] : s0 + (s1 - s0) * phi1[j];
       psi[j] = v[j] * phi1[j] + (1 - v[j]) * inv_logit(logit_phi0);

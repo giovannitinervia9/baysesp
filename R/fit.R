@@ -135,6 +135,9 @@ baysesp <- function(data, model = saturated(), backend = c("rstan", "cmdstanr"),
   }
   backend <- resolve_backend(backend)
   sdata <- model_data(model, data)
+  if (data@complete_verification) {
+    message("Every subject is verified: the verification probabilities are 1.")
+  }
   fit_stan(model, data, sdata, backend, chains, iter_warmup, iter_sampling, seed, ...)
 }
 

@@ -18,9 +18,19 @@ stan_program <- S7::new_generic("stan_program", "model")
 reference_data <- S7::new_generic("reference_data", c("model", "reference"),
                                   function(model, reference, data) S7::S7_dispatch())
 
+# With every subject verified the verification probabilities are 1 and have no
+# parameters (`complete`, used by saturated.stan; the structured models have no
+# verification parameters under MAR). Under MNAR the intercepts of verification
+# would have no information, so the combination is an error.
 model_data <- function(model, data) {
+  complete <- data@complete_verification
+  if (complete && S7::S7_inherits(model@verification, mnar)) {
+    stop("Every subject is verified, so verification cannot depend on the disease: ",
+         "use `verification = mar()`.", call. = FALSE)
+  }
   utils::modifyList(stan_data(model, model@verification, data),
-                    reference_data(model, model@reference, data))
+                    c(reference_data(model, model@reference, data),
+                      list(complete = as.integer(complete))))
 }
 
 S7::method(reference_data, list(accuracy_model, perfect)) <- function(model, reference, data) {

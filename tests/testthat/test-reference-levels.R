@@ -102,6 +102,24 @@ test_that("levels B and C fit simulated data and report the accuracy by profile"
     expect_error(accuracy_ratios(fit, reference_specificity = 0.95), "reference = perfect()",
                  fixed = TRUE)
     expect_lt(rstan::get_num_divergent(fit@stan_fit), 10L)
+    # (R4) in every profile and draw, and the marginal accuracy of the reference
+    # is the average of s_{d,t} over the profiles (review P29)
+    m <- unclass(posterior::as_draws_matrix(fit@draws))
+    s1 <- m[, paste0("reference_positive[2,", 1:4, "]")]
+    s0 <- m[, paste0("reference_positive[1,", 1:4, "]")]
+    expect_true(all(s1 > s0))
+    expect_equal(unname(m[, "reference_sensitivity"]),
+                 unname(rowSums(m[, paste0("theta_diseased[", 1:4, "]")] * s1)), tolerance = 1e-6)
+    expect_equal(unname(m[, "reference_specificity"]),
+                 unname(1 - rowSums(m[, paste0("theta_healthy[", 1:4, "]")] * s0)), tolerance = 1e-6)
+    rhat <- posterior::summarise_draws(posterior::subset_draws(
+      fit@draws, c("prevalence", "reference_sensitivity", "reference_specificity")),
+      rhat = posterior::rhat)$rhat
+    expect_lt(max(rhat), 1.05)
+    # the true sensitivity of T1 is within the 95% credible interval
+    acc <- test_accuracy(fit)
+    row <- acc[acc$quantity == "Se[T1]", ]
+    expect_true(row$lower <= 0.85 && 0.85 <= row$upper)
   }
   # level A: reference_accuracy() points to test_accuracy()
   fit_a <- baysesp(d, saturated(reference = imperfect(sensitivity_prior = prior_beta(0.9, 50),

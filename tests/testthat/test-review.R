@@ -196,3 +196,66 @@ test_that("accuracy_bounds() accepts c(0, 1) for every compatible value", {
   expect_error(reference_range(0, "x", c(1, 1)), "(0, 1]", fixed = TRUE)
   expect_error(reference_range(c(0.9, 0.8), "x", c(1, 1)), "interval")
 })
+
+test_that("P32: accuracy_ratios() under MNAR with a given reference accuracy", {
+  fit <- constant_fit2(c(0.4, 0.2, 0.2, 0.2), c(0.5, 0.6, 0.5, 0.9), c(0.05, 0.4, 0.3, 0.85))
+  r <- accuracy_ratios(fit, odds_ratio = 2, reference_sensitivity = 0.95,
+                       reference_specificity = 0.97)
+  # by hand: phi1 from rho, then psi under MNAR with beta = log 2
+  rho <- c(0.05, 0.4, 0.3, 0.85)
+  v <- c(0.5, 0.6, 0.5, 0.9)
+  omega <- c(0.4, 0.2, 0.2, 0.2)
+  phi1 <- (rho - 0.03) / (0.95 + 0.97 - 1)
+  psi <- v * phi1 + (1 - v) * stats::plogis(stats::qlogis(phi1) - log(2))
+  tpr <- c(sum(omega[c(2, 4)] * psi[c(2, 4)]), sum(omega[c(3, 4)] * psi[c(3, 4)]))
+  fpr <- c(sum(omega[c(2, 4)] * (1 - psi[c(2, 4)])), sum(omega[c(3, 4)] * (1 - psi[c(3, 4)])))
+  expect_equal(r$median, c(tpr[1] / tpr[2], fpr[1] / fpr[2]), tolerance = 1e-8)
+})
+
+test_that("P32: the reference fields of the Stan data", {
+  d <- baysesp_data(data.frame(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1), R = c(0, 1, 0, 1)),
+                    c("T1", "T2"), "R") |> suppressMessages()
+  fields <- c("reference", "sens_value", "spec_value", "sens_params", "spec_params", "K",
+              "profiles", "dependence_family", "dependence_params", "heterogeneity_family",
+              "heterogeneity_params")
+  b <- prior_beta(0.9, 50)
+  cases <- list(
+    list(perfect(), 0L), list(imperfect(sensitivity = 0.9, specificity = 1), 1L),
+    list(imperfect(sensitivity_prior = b, specificity_prior = b), 2L),
+    list(imperfect(sensitivity_prior = b, specificity_prior = b, dependence = "test",
+                   dependence_prior = prior_student(3, 0, 1)), 3L),
+    list(imperfect(sensitivity_prior = b, specificity_prior = b, dependence = "profile",
+                   heterogeneity_prior = prior_normal(0, 0.5)), 4L))
+  for (m in list(saturated, loglinear, random_effects)) {
+    for (x in cases) {
+      sdata <- model_data(m(reference = x[[1]]), d)
+      expect_true(all(fields %in% names(sdata)))
+      expect_identical(sdata$reference, x[[2]])
+      expect_identical(dim(sdata$profiles), c(4L, 2L))
+    }
+  }
+  sdata <- model_data(saturated(reference = cases[[4]][[1]]), d)
+  expect_identical(sdata$dependence_family, 2L)
+  expect_equal(sdata$sens_params, c(45, 5, 0))
+})
+
+test_that("P32: more than 90% of the draws discarded gives a warning", {
+  fit <- constant_fit2(c(0.4, 0.2, 0.2, 0.2), c(0.5, 0.9, 0.9, 1), c(0.05, 0.4, 0.3, 0.85),
+                       n = 4000)
+  set.seed(1)
+  # Se_R ~ Beta(mean 0.75, precision 40): rarely above max rho = 0.85
+  expect_warning(sa <- sensitivity_analysis(fit, reference = imperfect(
+    sensitivity_prior = prior_beta(0.75, 40), specificity_prior = prior_beta(0.98, 100))),
+    "not compatible")
+  expect_gt(min(sa$discarded), 0.9)
+})
+
+test_that("P50: the reference of an unverified subject is missing", {
+  set.seed(9)
+  d <- simulate_study(n = 2000, prevalence = 0.3, sensitivity = 0.8, specificity = 0.9,
+                      verification_prob = 0.5, reference_sensitivity = 0.9,
+                      reference_specificity = 0.95)
+  expect_true(any(d$verified == 0L))
+  expect_identical(is.na(d$reference), d$verified == 0L)
+  expect_identical(is.na(d$disease), d$verified == 0L)
+})

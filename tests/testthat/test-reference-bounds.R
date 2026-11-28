@@ -80,6 +80,7 @@ test_that("under MNAR an interior extreme is found (specification, MNAR example)
   expect_lte(max(b3$lower_bound - apply(values, 2, min)), 1e-6)
   expect_gte(min(b3$upper_bound - apply(values, 2, max)), -1e-6)
   expect_lt(max(abs(b3$lower_bound - apply(values, 2, min))), 2e-3)
+  expect_lt(max(abs(b3$upper_bound - apply(values, 2, max))), 2e-3)   # review P30
 })
 
 test_that("incompatible intervals are reported", {
@@ -112,4 +113,32 @@ test_that("sensitivity_analysis(reference =) applies the chain without a new fit
                  suppressWarnings(),
                "No posterior draw")
   expect_error(sensitivity_analysis(fit, reference = "perfect"), "reference standard")
+})
+
+test_that("bounds under MNAR with a never-verified profile, and unusable rules (review P30)", {
+  fit <- constant_fit(screen$omega, c(0, 0.6, 0.5, 0.9), screen$rho)
+  b <- accuracy_bounds(fit, rules = list("T1", any_positive()), odds_ratio = exp(c(-1, 1)),
+                       reference_specificity = c(0.9, 1))
+  # any_positive() declares the never-verified profile (0,0) negative: usable;
+  # a rule positive on (0,0) is not, and its bounds are NA
+  expect_true(all(is.finite(b$lower_bound)))
+  b_all <- accuracy_bounds(fit, rules = test_rule("all", function(p) rep(c(TRUE, FALSE), 2)),
+                           odds_ratio = 2)
+  expect_true(all(is.na(b_all$lower_bound[-1])))
+  # independent check on a grid: q in {0, 1} (the extremes are monotone in q),
+  # Sp_R in [0.9, 1], beta in [-1, 1]
+  x <- list(omega = matrix(screen$omega, 1), v = matrix(c(0, 0.6, 0.5, 0.9), 1),
+            rho = matrix(screen$rho, 1), never = c(TRUE, FALSE, FALSE, FALSE),
+            rmat = cbind(T1 = c(0, 1, 0, 1), `any positive` = c(0, 1, 1, 1)))
+  g <- expand.grid(sp = seq(0.9, 1, length.out = 41), b = seq(-1, 1, length.out = 41), q = 0:1)
+  values <- t(vapply(seq_len(nrow(g)), function(i) {
+    phi1 <- pmin(pmax((x$rho - 1 + g$sp[i]) / g$sp[i], 0), 1)
+    e <- exp(-g$b[i])
+    psi <- x$v * phi1 + (1 - x$v) * phi1 * e / (1 - phi1 + phi1 * e)
+    psi[x$never] <- g$q[i]
+    w <- x$omega * psi
+    c(prevalence = sum(w), (w %*% x$rmat) / sum(w))
+  }, numeric(3)))
+  expect_lt(max(abs(b$lower_bound[c(1, 2, 4)] - apply(values, 2, min))), 2e-3)
+  expect_lt(max(abs(b$upper_bound[c(1, 2, 4)] - apply(values, 2, max))), 2e-3)
 })

@@ -50,14 +50,24 @@ test_that("rho_prior_lpdf is the prior on rho written as a density of logit(phi1
                stats::dnorm(stats::qlogis(rho), -1, 2, log = TRUE) -
                  log(rho) - log(1 - rho) + log_jacobian,
                tolerance = 1e-6)
-  # total mass: the prior probability that rho lies in (s0, s1)
-  lp <- function(x) exp(stats::dbeta(s0 + (s1 - s0) * stats::plogis(x), p@shape1, p@shape2,
-                                     log = TRUE) +
-                          log(s1 - s0) + stats::plogis(x, log.p = TRUE) +
-                          stats::plogis(-x, log.p = TRUE))
-  expect_equal(stats::integrate(lp, -Inf, Inf)$value,
-               stats::pbeta(s1, p@shape1, p@shape2) - stats::pbeta(s0, p@shape1, p@shape2),
-               tolerance = 1e-6)
+  # total mass of the Stan density: the prior probability that rho lies in
+  # (s0, s1) (review P31: integrate the Stan function, not an R copy of it)
+  grid <- seq(-30, 30, by = 0.01)
+  mass <- sum(exp(rho_prior_stan(grid, s0, s1, p))) * 0.01
+  expect_equal(mass, stats::pbeta(s1, p@shape1, p@shape2) - stats::pbeta(s0, p@shape1, p@shape2),
+               tolerance = 1e-4)
+  # a Student-t prior acts on logit(rho)
+  st <- prior_student(df = 3, location = -1, scale = 1.5)
+  expect_equal(rho_prior_stan(x, s0, s1, st),
+               stats::dt((stats::qlogis(rho) + 1) / 1.5, 3, log = TRUE) - log(1.5) -
+                 log(rho) - log(1 - rho) + log_jacobian, tolerance = 1e-6)
+  # one edge at a time: s0 = 0 (specificity 1) and s1 = 1 (sensitivity 1)
+  for (edges in list(c(0, 0.9), c(0.05, 1))) {
+    r <- edges[1] + (edges[2] - edges[1]) * phi
+    expect_equal(rho_prior_stan(x, edges[1], edges[2], p),
+                 stats::dbeta(r, p@shape1, p@shape2, log = TRUE) + log(edges[2] - edges[1]) +
+                   log(phi) + log(1 - phi), tolerance = 1e-6)
+  }
   # finite when s0 = 0 and s1 = 1, where rho = phi1
   expect_equal(rho_prior_stan(x, 0, 1, p),
                stats::dbeta(phi, p@shape1, p@shape2, log = TRUE) + log(phi) + log(1 - phi),

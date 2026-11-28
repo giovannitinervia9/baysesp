@@ -122,3 +122,32 @@ test_that("P41, P42, P45, P47: validators", {
                               reference_specificity = 0.9), "greater than 1")
   expect_error(simulate_study(10, 0.5, c(A = 0.9, A = 0.8), c(0.9, 0.9), 1), "distinct")
 })
+
+test_that("P10: the beta prior on the logit scale stays finite far in the tails", {
+  skip_on_cran()
+  skip_if_not(baysesp:::cmdstan_available(), "cmdstanr and CmdStan are not available")
+  model_file <- tempfile(fileext = ".stan")
+  writeLines(c("functions {", "#include priors.stan", "}",
+               "data { vector[4] x; }",
+               "generated quantities {",
+               "  vector[4] lp;",
+               "  for (i in 1:4) lp[i] = prior_lpdf(x[i] | 3, [0.5, 0.5, 0]');",
+               "}"), model_file)
+  model <- cmdstanr::cmdstan_model(model_file, quiet = TRUE,
+    include_paths = system.file("stan", "include", package = "baysesp"))
+  x <- c(-800, -2, 1, 40)
+  fit <- model$sample(data = list(x = x), fixed_param = TRUE, chains = 1,
+                      iter_sampling = 1, refresh = 0, show_messages = FALSE)
+  lp <- as.numeric(fit$draws("lp"))
+  expect_true(all(is.finite(lp)))
+  # where inv_logit does not saturate, the beta density with its Jacobian
+  p <- stats::plogis(x[2:3])
+  expect_equal(lp[2:3], stats::dbeta(p, 0.5, 0.5, log = TRUE) + log(p) + log(1 - p),
+               tolerance = 1e-8)
+})
+
+test_that("P18: the prior of the reference accuracy is truncated to Se + Sp > 1", {
+  # uniform priors: the marginal of Se_R under Se_R + Sp_R > 1 is Beta(2, 1)
+  expect_equal(truncated_summary(prior_beta(0.5, 2), prior_beta(0.5, 2), 0.95),
+               c(2 / 3, sqrt(0.5), sqrt(0.025), sqrt(0.975)), tolerance = 1e-6)
+})

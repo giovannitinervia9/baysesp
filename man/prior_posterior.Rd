@@ -36,9 +36,13 @@ accuracy.
 }
 \details{
 With \code{reference = imperfect()} and priors on the sensitivity and
-specificity of the reference standard, the rows \code{Se[reference]} and
-\code{Sp[reference]} compare the posterior with these priors, not with the draws
-of the prior fit. The prior on the proportion of positive reference results
+specificity of the reference standard, the same in every profile
+(\code{dependence = "none"}), the rows \code{Se[reference]} and \code{Sp[reference]} of the
+saturated model compare the posterior with these priors, restricted to
+\eqn{Se_R + Sp_R > 1}, not with the draws of the prior fit. In the
+log-linear and random effects models, and with \code{dependence = "test"} or
+\code{"profile"}, the prior rows are the draws of the prior fit. In the saturated
+model the prior on the proportion of positive reference results
 among the verified subjects of each profile, \code{positive_prior}, restricts the
 joint prior to the values compatible with it: with \eqn{J_v} profiles with
 verified subjects and uniform \code{positive_prior}, the joint prior of the

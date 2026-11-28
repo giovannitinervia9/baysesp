@@ -19,8 +19,10 @@
     } else if (family == 2) {
       return student_t_lpdf(x | params[1], params[2], params[3]);
     } else if (family == 3) {
-      return beta_lpdf(inv_logit(x) | params[1], params[2])
-             + log_inv_logit(x) + log1m_inv_logit(x);
+      // beta_lpdf(inv_logit(x) | a, b) + log_inv_logit(x) + log1m_inv_logit(x),
+      // written on the log scale: inv_logit(x) rounds to 1 for x >= 37
+      return params[1] * log_inv_logit(x) + params[2] * log1m_inv_logit(x)
+             - lbeta(params[1], params[2]);
     } else if (family == 4) {
       // log Phi on both tails: finite where Phi(x) rounds to 0 or 1
       return (params[1] - 1) * std_normal_lcdf(x) + (params[2] - 1) * std_normal_lcdf(-x)

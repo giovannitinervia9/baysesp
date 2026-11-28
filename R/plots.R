@@ -24,9 +24,13 @@ colours <- c(posterior = "#2a78d6", prior = "#eb6834")
 #' accuracy.
 #'
 #' With `reference = imperfect()` and priors on the sensitivity and
-#' specificity of the reference standard, the rows `Se[reference]` and
-#' `Sp[reference]` compare the posterior with these priors, not with the draws
-#' of the prior fit. The prior on the proportion of positive reference results
+#' specificity of the reference standard, the same in every profile
+#' (`dependence = "none"`), the rows `Se[reference]` and `Sp[reference]` of the
+#' saturated model compare the posterior with these priors, restricted to
+#' \eqn{Se_R + Sp_R > 1}, not with the draws of the prior fit. In the
+#' log-linear and random effects models, and with `dependence = "test"` or
+#' `"profile"`, the prior rows are the draws of the prior fit. In the saturated
+#' model the prior on the proportion of positive reference results
 #' among the verified subjects of each profile, `positive_prior`, restricts the
 #' joint prior to the values compatible with it: with \eqn{J_v} profiles with
 #' verified subjects and uniform `positive_prior`, the joint prior of the
@@ -92,18 +96,20 @@ prior_posterior <- function(fit, rules = NULL, level = 0.95, ...) {
   }
   prior <- summarise(prior_fit)
   post <- summarise(fit)
-  # the joint prior of parametrization (a) contains (Se_R + Sp_R - 1)^J, so the
-  # prior draws of the reference accuracy are not the elicited priors: compare
-  # the posterior with these instead (specification, Proposition 9.9)
+  # saturated model, level A: the joint prior of parametrization (a) contains
+  # (Se_R + Sp_R - 1)^J, so the prior draws of the reference accuracy are not
+  # the elicited priors: compare the posterior with these instead, restricted
+  # to Se_R + Sp_R > 1 (specification, Proposition 9.9). The structured models
+  # have no such factor, and their prior draws are kept.
   ref <- fit@model@reference
-  if (S7::S7_inherits(ref, imperfect) && is.null(ref@sensitivity) && ref@dependence == "none") {
-    tail <- (1 - level) / 2
-    for (x in list(c("Se[reference]", "sensitivity_prior"),
-                   c("Sp[reference]", "specificity_prior"))) {
-      p <- S7::prop(ref, x[2])
-      q <- stats::qbeta(c(0.5, tail, 1 - tail), p@shape1, p@shape2)
-      prior[prior$quantity == x[1], c("mean", "median", "lower", "upper")] <- c(p@mean, q)
-    }
+  if (S7::S7_inherits(fit@model, saturated) && S7::S7_inherits(ref, imperfect) &&
+      is.null(ref@sensitivity) && ref@dependence == "none") {
+    se <- ref@sensitivity_prior
+    sp <- ref@specificity_prior
+    prior[prior$quantity == "Se[reference]", c("mean", "median", "lower", "upper")] <-
+      truncated_summary(se, sp, level)
+    prior[prior$quantity == "Sp[reference]", c("mean", "median", "lower", "upper")] <-
+      truncated_summary(sp, se, level)
   }
   out <- rbind(cbind(post[, 1, drop = FALSE], distribution = "prior", prior[, -1]),
                cbind(post[, 1, drop = FALSE], distribution = "posterior", post[, -1]))
@@ -196,4 +202,19 @@ interval_plot <- function(x, group = NULL) {
     ggplot2::labs(x = NULL, y = NULL) +
     ggplot2::theme_bw() +
     ggplot2::theme(legend.position = "top")
+}
+
+# Mean, median and equal-tailed interval of the prior of the reference accuracy
+# x, with beta prior `p`, when the other one has beta prior `other` and
+# x + other > 1: the density of x is p(x) P(other > 1 - x).
+truncated_summary <- function(p, other, level) {
+  density <- function(x) stats::dbeta(x, p@shape1, p@shape2) *
+    stats::pbeta(1 - x, other@shape1, other@shape2, lower.tail = FALSE)
+  total <- stats::integrate(density, 0, 1)$value
+  mean <- stats::integrate(function(x) x * density(x), 0, 1)$value / total
+  cdf <- function(q) stats::integrate(density, 0, q)$value / total
+  quantile <- function(prob) stats::uniroot(function(q) cdf(q) - prob, c(0, 1),
+                                            tol = 1e-10)$root
+  tail <- (1 - level) / 2
+  c(mean, quantile(0.5), quantile(tail), quantile(1 - tail))
 }

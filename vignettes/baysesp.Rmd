@@ -40,6 +40,7 @@ The rest of the vignette explains each step, its choices, and how to read the re
 - [Section 8](#mnar): verification that depends on the disease;
 - [Section 9](#structured): models assuming how the tests depend on each other;
 - [Section 10](#comparison): comparing models;
+- [Section 11](#imperfect): a reference standard that can misclassify;
 
 First, we load `{baysesp}` for the walkthrough:
 
@@ -849,7 +850,7 @@ The table below summarizes which model and tools fit each setting:
 
 ### Predictive accuracy and posterior predictive checks
 
-When several models are fitted to the same study, `compare_models()` evaluates how well each one predicts the observed data. Every model assigns probabilities to the cells of the observed table—for each profile, the counts of verified diseased, verified healthy, and unverified subjects. Predictive performance is measured by the *expected log predictive density* (elpd) of a new subject, estimated by leave-one-out cross-validation: each subject is predicted from all the others, and the log predictive probabilities are summed [@vehtari2017], with higher values indicating better predictions. For `model = saturated()`, leave-one-out is computed in closed form; for structured models, it is estimated by Pareto smoothed importance sampling [@vehtari2024], refitting exactly for any cell where the importance-sampling estimate is unreliable. The widely applicable information criterion (WAIC) [@watanabe2010] is reported alongside as a second estimate. Each model is also evaluated with *posterior predictive checks* [@gelman1996]: replicated tables of the same size are simulated from the posterior draws and compared with the observed counts.
+When several models are fitted to the same study, `compare_models()` evaluates how well each one predicts the observed data. Every model assigns probabilities to the cells of the observed table—for each profile, the counts of verified subjects with a positive and with a negative reference result (`positive` and `negative`; with a perfect reference standard, the verified diseased and healthy), and of unverified subjects. Predictive performance is measured by the *expected log predictive density* (elpd) of a new subject, estimated by leave-one-out cross-validation: each subject is predicted from all the others, and the log predictive probabilities are summed [@vehtari2017], with higher values indicating better predictions. For `model = saturated()`, leave-one-out is computed in closed form; for structured models, it is estimated by Pareto smoothed importance sampling [@vehtari2024], refitting exactly for any cell where the importance-sampling estimate is unreliable. The widely applicable information criterion (WAIC) [@watanabe2010] is reported alongside as a second estimate. Each model is also evaluated with *posterior predictive checks* [@gelman1996]: replicated tables of the same size are simulated from the posterior draws and compared with the observed counts.
 
 Alongside the four MAR fits to `d3` from [Section 9](#fitting-structured), we also fit a log-linear model of order 2 where verification may depend on the disease (`verification = mnar()`):
 
@@ -909,7 +910,7 @@ checks <- comparison$checks
 checks[checks$model == "independence" & checks$p_value < 0.05, ]
 ```
 
-Each row reports the `observed` count, the `expected` count under the model, the 95% interval of replicated counts (`lower` and `upper`), and the two-sided cell `p_value`. Five cells fall outside their intervals. The largest discrepancies are in `(1,1,0)` verified healthy—149 observed against 87.2 expected (68 to 108), because `A` and `B` err together among healthy subjects—and `(0,0,1)` verified diseased—34 observed against 13.1 expected (6 to 21). In `(0,0,0)` verified diseased, 4 observed subjects also exceed what conditional independence allows (0 to 3): when tests are dependent, a diseased subject missed by one test is more likely to be missed by the others too.
+Each row reports the `observed` count, the `expected` count under the model, the 95% interval of replicated counts (`lower` and `upper`), and the two-sided cell `p_value`. Five cells fall outside their intervals. The largest discrepancies are in `(1,1,0)` `negative` (verified healthy)—149 observed against 87.2 expected (68 to 108), because `A` and `B` err together among healthy subjects—and `(0,0,1)` `positive` (verified diseased)—34 observed against 13.1 expected (6 to 21). In `(0,0,0)` `positive`, 4 observed subjects also exceed what conditional independence allows (0 to 3): when tests are dependent, a diseased subject missed by one test is more likely to be missed by the others too.
 
 Calling `plot(comparison)` displays these posterior predictive checks graphically, showing each cell's observed count (orange) alongside the 95% interval of replicated counts (blue):
 
@@ -944,5 +945,121 @@ compare_models(
 Both models share the exact same `elpd_loo` (-16167.90) and `elpd_diff` (0.00), and the warning explains why: the proportion of diseased subjects in the never-verified profile `(0,0,0)` is *not identified*—its prior never enters the likelihood of the observed counts—so the data cannot choose between the two priors even though they yield different accuracy estimates.
 
 For quantities that are *not identified*, use `accuracy_bounds()` and `sensitivity_analysis()` ([Section 7](#never-verified) and [Section 8](#mnar)). For the same reason, strong predictive accuracy on the observed cells does not confirm what a structured model implies about never-verified profiles or about `odds_ratio` under `verification = mnar()`.
+
+## 11. An imperfect reference standard {#imperfect}
+
+### Why it matters
+
+So far the reference standard was assumed to have no errors: a verified subject with a positive reference result was diseased, and one with a negative result was healthy. Many reference standards misclassify some subjects, and treating them as perfect biases the accuracy of the tests [@joseph1995]. The verified subjects of a profile then show only the proportion of *positive reference results*, which mixes the diseased detected by the reference standard with the healthy it wrongly calls positive. To separate the two, the sensitivity and specificity of the reference standard are needed, and the data alone cannot estimate them [@gustafson2015]: they enter as known values or as priors.
+
+We simulate the population of [Section 2](#data) once more, now with a reference standard of sensitivity 0.95 and specificity 0.98. `simulate_study()` returns both `disease`, the true status that a real study does not observe, and `reference`, the result of the reference standard. We build the data without `verified`: a missing `reference` then means that the subject was not verified, and `baysesp_data()` reports how many were.
+
+```{r}
+set.seed(2027)
+study_ref <- simulate_study(
+  n = 3000,
+  prevalence = 0.15,
+  sensitivity = c(A = 0.85, B = 0.70),
+  specificity = c(A = 0.90, B = 0.95),
+  verification_prob = c(0.1, 0.8, 0.8, 1),
+  reference_sensitivity = 0.95,
+  reference_specificity = 0.98
+)
+d_ref <- baysesp_data(data = study_ref, tests = c("A", "B"), reference = "reference")
+```
+
+### Known accuracy
+
+If the accuracy of the reference standard is known, for example from a validation study, `imperfect(sensitivity = , specificity = )` fixes it. We fit the model that treats the reference standard as perfect and the one that uses its accuracy:
+
+```{r, results = "hide", message = FALSE}
+fit_naive <- baysesp(data = d_ref, seed = 1)
+fit_known <- baysesp(
+  data = d_ref,
+  model = saturated(reference = imperfect(sensitivity = 0.95, specificity = 0.98)),
+  seed = 1
+)
+```
+
+```{r}
+acc_naive <- test_accuracy(fit = fit_naive)
+acc_known <- test_accuracy(fit = fit_known)
+fit_known
+```
+
+```{r, include = FALSE}
+value <- function(acc, q) round(acc$mean[acc$quantity == q], 3)
+```
+
+Treating the reference standard as perfect gives a sensitivity of `A` of `r value(acc_naive, "Se[A]")` and a prevalence of `r value(acc_naive, "prevalence")`; with its accuracy, `r value(acc_known, "Se[A]")` and `r value(acc_known, "prevalence")`, against the true 0.85 and 0.15. The false positives of the reference standard fall mostly in the profile `(0,0)`, the most frequent, where they add diseased subjects that both tests miss and lower the sensitivities. The printout ends with a note: the column `identified` is now `FALSE` everywhere, because every result depends on the values assumed for the reference standard, as it depends on a fixed odds ratio in [Section 8](#mnar).
+
+### Uncertain accuracy
+
+More often the accuracy of the reference standard is known only approximately. `imperfect(sensitivity_prior = , specificity_prior = )` gives it priors, which are required and have no default; `elicit_beta()` turns a plausible value and a bound into one:
+
+```{r, results = "hide", message = FALSE}
+fit_prior <- baysesp(
+  data = d_ref,
+  model = saturated(reference = imperfect(
+    sensitivity_prior = prior_beta(mean = 0.95, precision = 100),
+    specificity_prior = prior_beta(mean = 0.98, precision = 300)
+  )),
+  seed = 1
+)
+```
+
+```{r}
+acc_prior <- test_accuracy(fit = fit_prior)
+acc_prior[acc_prior$quantity %in% c("prevalence", "Se[A]", "Sp[A]", "Se[reference]",
+                                    "Sp[reference]"), ]
+```
+
+The intervals are wider than with known values: the uncertainty on the reference standard carries over to the tests. The last two rows are the posterior of the sensitivity and specificity of the reference standard. The data cannot estimate them, but they exclude some values. Among the verified subjects with profile `(1,1)` most results are positive, and a reference standard less sensitive than that proportion could not produce them, even among diseased subjects only; likewise the profile `(0,0)` bounds the specificity from below. `reference_bounds()` gives these limits, which are estimated from the data:
+
+```{r}
+reference_bounds(fit = fit_prior)
+```
+
+Any pair of values above both limits explains the data equally well; the priors decide among them.
+
+### How much the results depend on the reference standard
+
+`sensitivity_analysis()` recomputes the accuracy for other reference standards without a new fit. The proportions of positive reference results estimated by `fit_naive` are paired with each sensitivity and specificity of the reference standard; `reference_grid()` builds the pairs:
+
+```{r}
+sa <- sensitivity_analysis(
+  fit = fit_naive,
+  reference = reference_grid(sensitivity = c(0.95, 1), specificity = c(0.97, 0.98, 1))
+)
+sa[sa$quantity == "Se[A]", c("reference", "discarded", "mean", "lower", "upper")]
+```
+
+The sensitivity of `A` depends mostly on the specificity of the reference standard and hardly on its sensitivity: a few false positives of the reference standard in the large profile `(0,0)` move it far. The column `discarded` gives the proportion of posterior draws that a pair of values does not fit; a large proportion means that the data contradict that reference standard.
+
+`accuracy_bounds()` gives the range of each quantity over all the values compatible with the data, optionally restricted to intervals:
+
+```{r}
+accuracy_bounds(fit = fit_prior, reference_specificity = c(0.95, 1))
+```
+
+### Dependence between the reference standard and the tests
+
+The models above assume that, given the disease, the errors of the reference standard do not depend on the test results. When the cases that the tests miss are also harder for the reference standard, `imperfect(dependence = "test")` lets its accuracy change with each test result, and `imperfect(dependence = "profile")` lets each profile have its own accuracy around a typical value [@dendukuri2001]. Both need a further prior, with no default, and `reference_accuracy()` shows the accuracy of the reference standard by profile:
+
+```{r, eval = FALSE}
+fit_dep <- baysesp(
+  data = d_ref,
+  model = saturated(reference = imperfect(
+    sensitivity_prior = prior_beta(mean = 0.95, precision = 100),
+    specificity_prior = prior_beta(mean = 0.98, precision = 300),
+    dependence = "test",
+    dependence_prior = prior_normal(mean = 0, sd = 0.5)
+  )),
+  seed = 1
+)
+reference_accuracy(fit = fit_dep)
+```
+
+Every option of this section is available for `loglinear()` and `random_effects()` too. There, the structure assumed for the tests can make the accuracy of the reference standard estimable, as a further test of a latent class model; as in [Section 9](#structured), this information comes from the assumed structure, not from the data alone [@albert2004].
 
 ## References

@@ -27,6 +27,14 @@ reference:
   - mar
   - mnar
   - verification_mechanism
+- title: Reference standard
+  contents:
+  - perfect
+  - imperfect
+  - reference_standard
+  - reference_grid
+  - reference_bounds
+  - reference_accuracy
 - title: Priors
   contents:
   - prior_beta

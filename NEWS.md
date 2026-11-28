@@ -3,8 +3,10 @@
 First release.
 
 * `baysesp_data()` prepares individual or aggregated data on one or more binary
-  tests, verification status and disease status; `simulate_study()` simulates
-  partially verified studies with known accuracy.
+  tests, the result of the reference standard and, optionally, the verification
+  status (a missing reference result means not verified); `simulate_study()`
+  simulates partially verified studies with known accuracy of the tests and of
+  the reference standard.
 * `baysesp()` fits the models in Stan, with the precompiled `{rstan}` models by
   default or with `{cmdstanr}` (`compile_models()`); `update()` refits with
   other settings.
@@ -12,7 +14,17 @@ First release.
   tests and separates identified and non-identified parameters;
   `loglinear()` and `random_effects()` assume a structure for the conditional
   dependence between tests.
-* Verification at random (`mar()`) or depending on the disease (`mnar()`).
+* Verification at random (`mar()`) or depending on the disease (`mnar()`);
+  complete verification is recognised from the data.
+* Reference standard without errors (`perfect()`, the default) or with errors
+  (`imperfect()`), in all three models: known sensitivity and specificity, or
+  priors on them, the same in every profile, depending on each test
+  (`dependence = "test"`) or varying across profiles with a hierarchical prior
+  (`dependence = "profile"`). `reference_bounds()` gives the values of the
+  reference accuracy compatible with the data, `reference_accuracy()` its
+  values by profile, and `sensitivity_analysis(reference = )` with
+  `reference_grid()` and `accuracy_bounds()` show how the results change with
+  it.
 * Priors: `prior_beta()`, `elicit_beta()`, `prior_normal()`, `prior_student()`
   and `prior_dirichlet()`; profiles that are never verified require an explicit
   prior.

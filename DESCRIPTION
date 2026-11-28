@@ -15,8 +15,9 @@ Description: Bayesian estimation of the sensitivity, specificity and predictive
     comparisons between tests, structured models for conditional dependence
     (Dendukuri and Joseph (2001) <doi:10.1111/j.0006-341X.2001.00158.x>),
     non-ignorable verification (Kosinski and Barnhart (2003)
-    <doi:10.1111/1541-0420.00019>) and explicit sensitivity analyses for
-    quantities that the data cannot identify. Models are written in 'Stan'
+    <doi:10.1111/1541-0420.00019>), an imperfect reference standard (Joseph et
+    al. (1995) <doi:10.1093/oxfordjournals.aje.a117428>) and explicit
+    sensitivity analyses for quantities that the data cannot identify. Models are written in 'Stan'
     (Carpenter et al. (2017) <doi:10.18637/jss.v076.i01>) and fitted with the
     'rstan' interface or, optionally, with 'cmdstanr'.
 License: GPL (>= 3)

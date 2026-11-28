@@ -12,15 +12,15 @@ example_data <- function() {
     cbind(profiles, V = 1, D = 0, n = c(49, 22, 25, 15)),
     cbind(profiles, V = 0, D = NA, n = c(750, 70, 20, 5))
   )
-  baysesp_data(agg, c("T1", "T2"), "V", "D", counts = "n")
+  baysesp_data(agg, c("T1", "T2"), "D", "V", counts = "n")
 }
 
 # exact posterior draws of the prevalence and of Se[T1]
 conjugate_draws <- function(d, n = 1e5) {
-  N <- d@n_diseased + d@n_healthy + d@n_unverified
+  N <- d@n_positive + d@n_negative + d@n_unverified
   g <- matrix(stats::rgamma(n * 4, shape = 1 + N), n, 4, byrow = TRUE)
   omega <- g / rowSums(g)
-  phi1 <- matrix(stats::rbeta(n * 4, 0.5 + d@n_diseased, 0.5 + d@n_healthy), n, 4,
+  phi1 <- matrix(stats::rbeta(n * 4, 0.5 + d@n_positive, 0.5 + d@n_negative), n, 4,
                  byrow = TRUE)
   prevalence <- rowSums(omega * phi1)
   se1 <- rowSums((omega * phi1)[, c(2, 4)]) / prevalence
@@ -102,7 +102,7 @@ test_that("in never-verified profiles the posterior equals the prior", {
   set.seed(3)
   s <- simulate_study(n = 2000, prevalence = 0.2, sensitivity = c(0.9, 0.7),
                       specificity = c(0.85, 0.95), verification_prob = c(0, 0.5, 0, 0.5))
-  d <- baysesp_data(s, c("T1", "T2"), "verified", "disease")
+  d <- baysesp_data(s, c("T1", "T2"), "reference", "verified")
   expect_error(baysesp(d), "No subject is verified in the profiles \\(0,0\\) \\(0,1\\)")
 
   # a Beta prior on the first profile, a normal prior on the logit for the second
@@ -126,7 +126,7 @@ test_that("with MNAR the posterior of beta equals its prior and matches the R an
   s <- simulate_study(n = 5000, prevalence = 0.2, sensitivity = c(0.85, 0.7),
                       specificity = c(0.9, 0.95), verification_prob = c(0.2, 0.7, 0.7, 0.9),
                       odds_ratio = exp(1))
-  d <- baysesp_data(s, c("T1", "T2"), "verified", "disease")
+  d <- baysesp_data(s, c("T1", "T2"), "reference", "verified")
 
   # beta ~ N(0, 1) is not updated by the data
   fit <- baysesp(d, saturated(verification = mnar()), seed = 6, iter_sampling = 2000)

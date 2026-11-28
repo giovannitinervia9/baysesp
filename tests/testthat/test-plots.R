@@ -14,7 +14,7 @@ test_that("prior_posterior() shows that q is not learned from the data", {
   set.seed(51)
   s <- simulate_study(n = 2000, prevalence = 0.2, sensitivity = c(0.9, 0.7),
                       specificity = c(0.85, 0.95), verification_prob = c(0, 0.5, 0.5, 1))
-  d <- baysesp_data(s, c("T1", "T2"), "verified", "disease")
+  d <- baysesp_data(s, c("T1", "T2"), "reference", "verified")
   fit <- baysesp(d, saturated(unverified_prevalence_prior = prior_beta(0.05, 50)), seed = 52)
   pp <- prior_posterior(fit, seed = 53)
   expect_s3_class(pp, "prior_posterior")

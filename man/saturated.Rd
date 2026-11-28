@@ -7,7 +7,7 @@
 saturated(
   frequency_prior = prior_dirichlet(1),
   verified_prior = prior_beta(0.5, 2),
-  profile_prevalence_prior = prior_beta(0.5, 1),
+  positive_prior = prior_beta(0.5, 1),
   unverified_prevalence_prior = NULL,
   verification = mar(),
   reference = perfect()
@@ -30,9 +30,11 @@ real line, such as \code{\link[=prior_normal]{prior_normal()}} or \code{\link[=p
 \eqn{\mathrm{logit}\,v_t}. Default \code{prior_beta(0.5, 2)}, the uniform
 distribution on (0, 1). Never-verified profiles have no such parameter.}
 
-\item{profile_prevalence_prior}{Prior on \eqn{\phi^{(1)}_t}, the proportion of
-diseased among the verified subjects of each profile with at least one
-verified subject. The same prior is used, independently, for each such
+\item{positive_prior}{Prior on \eqn{\rho_t = P(R = 1 \mid T = t, V = 1)},
+the proportion of positive results of the reference standard among the
+verified subjects of each profile with at least one verified subject. With
+\code{reference = perfect()} the result is the disease status, so
+\eqn{\rho_t = \phi^{(1)}_t}, the proportion of diseased among them. The same prior is used, independently, for each such
 profile, with the same rules as \code{verified_prior}: a prior on a probability
 acts on the proportion, a prior on the real line on its logit. Default
 \code{prior_beta(0.5, 1)}, the Jeffreys prior Beta(1/2, 1/2). It matters in

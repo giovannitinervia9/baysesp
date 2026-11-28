@@ -25,7 +25,7 @@ The shortest analysis takes three steps—preparing data, fitting the model, and
 ```{r, eval = FALSE}
 library(baysesp)
 d <- baysesp_data(data = study, tests = c("A", "B"), verified = "verified",
-                  disease = "disease")
+                  reference = "reference")
 fit <- baysesp(data = d)
 test_accuracy(fit = fit)
 ```
@@ -77,7 +77,7 @@ head(study)
 - `odds_ratio`: ratio of verification odds between diseased and healthy subjects with the same test results; the default, `odds_ratio = 1`, means verification depends only on the test results ([Section 8](#mnar) uses another value);
 - `dependence`: how tests depend on each other given disease status; `dependence = independence()` (default) assumes *conditional independence*, while `dependence = latent_dependence()` and `dependence = probit_dependence()` allow dependence ([Section 9](#structured)).
 
-In `head(study)`, each row is one subject with test results `A` and `B` (1 positive, 0 negative), `verified` (1 yes, 0 no), and `disease` (1 diseased, 0 healthy). Rows 1, 3, and 6 are unverified (`verified` is 0), so `disease` is `NA`, while rows 2, 4, and 5 are verified healthy subjects (`disease` is 0).
+In `head(study)`, each row is one subject with test results `A` and `B` (1 positive, 0 negative), `verified` (1 yes, 0 no), `disease` (1 diseased, 0 healthy), and `reference` (the result of the reference standard, 1 positive, 0 negative). Rows 1, 3, and 6 are unverified (`verified` is 0), so `disease` and `reference` are `NA`, while rows 2, 4, and 5 are verified healthy subjects (`disease` is 0). The reference standard of this simulation has no errors, so `reference` equals `disease`; a real study observes only `reference`.
 
 ### From individual data to profiles {#profiles}
 
@@ -88,7 +88,7 @@ d <- baysesp_data(
   data = study,
   tests = c("A", "B"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = NULL
 )
 d
@@ -96,11 +96,11 @@ d
 
 - `data`: a data frame, by default with one row per subject;
 - `tests`: column names for the test results, coded 0/1 or logical (1 positive);
-- `verified`: column name indicating verification (1 verified, 0 not);
-- `disease`: column name for disease status (1 diseased, 0 healthy, `NA` if unverified);
+- `verified`: column name indicating verification (1 verified, 0 not); it can be left out, and then a subject is verified when its `reference` is not `NA`;
+- `reference`: column name for the result of the reference standard (1 positive, 0 negative, `NA` if unverified), here the disease status;
 - `counts`: for aggregated data, the column name with subject counts; the default, `counts = NULL`, assumes one row per subject.
 
-Printing `d` shows the header `2 tests, 4 profiles, 3000 subjects, 911 verified` and `never-verified profiles: none`, followed by the profile table. Each row is a *response profile*—a combination of test results—with counts of verified `diseased`, verified `healthy`, and `unverified` subjects. With `K` tests there are `2^K` profiles, ordered with all tests negative first and the first test changing fastest: `(0,0)` (1 diseased, 210 healthy, 1996 unverified), `(1,0)` (92, 194, 66), `(0,1)` (41, 97, 27), and `(1,1)` (267, 9, 0). Every argument taking one value per profile, such as `verification_prob`, follows this order.
+Printing `d` shows the header `2 tests, 4 profiles, 3000 subjects, 911 verified` `never-verified profiles: none` and `complete verification: no`, followed by the profile table. Each row is a *response profile*—a combination of test results—with counts of verified subjects with a `positive` and a `negative` reference result, here diseased and healthy, and of `unverified` subjects. With `K` tests there are `2^K` profiles, ordered with all tests negative first and the first test changing fastest: `(0,0)` (1 diseased, 210 healthy, 1996 unverified), `(1,0)` (92, 194, 66), `(0,1)` (41, 97, 27), and `(1,1)` (267, 9, 0). Every argument taking one value per profile, such as `verification_prob`, follows this order.
 
 The summary loses no information: the likelihood (probability of the observed data given the parameters) depends on the data only through these counts.
 
@@ -113,14 +113,14 @@ published <- data.frame(
   A        = c(0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1),
   B        = c(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1),
   verified = c(1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1),
-  disease  = c(1, 0, NA, 1, 0, NA, 1, 0, NA, 1, 0),
+  reference = c(1, 0, NA, 1, 0, NA, 1, 0, NA, 1, 0),
   n        = c(1, 210, 1996, 92, 194, 66, 41, 97, 27, 267, 9)
 )
 baysesp_data(
   data = published,
   tests = c("A", "B"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = "n"
 )
 ```
@@ -222,7 +222,7 @@ summary(object = fit, level = 0.95)
 - `object`: the fitted model returned by `baysesp()`;
 - `level`: probability of the credible intervals (default 0.95).
 
-The summary confirms that `fit` is a saturated model (transparent parametrization) under `MAR` verification with no never-verified profiles, using the three default priors of `saturated()` (`Dirichlet(concentration = 1)` for `frequency_prior`, and `Beta(mean = 0.5, precision = 2)` for `verified_prior` and `Beta(mean = 0.5, precision = 1)` for `profile_prevalence_prior`). Under `Sampling:`, the 4 chains of 1000 draws each converged cleanly: the largest R-hat is 1.003 (below the 1.01 threshold), the smallest effective sample sizes are 3368 in the bulk and 1822 in the tails (well above the usual target of at least 100 per chain), and there are 0 divergent transitions [@vehtari2021]. Below the diagnostics, `Accuracy` repeats the 95% credible interval table of `test_accuracy()`, such as `prevalence` 0.149 (0.135 to 0.165), `Se[A]` 0.855 (0.790 to 0.899), and `Sp[A]` 0.903 (0.891 to 0.914). The returned object is also a list: `summary(fit)$diagnostics` extracts the sampler diagnostics as a one-row data frame, and `summary(fit)$priors` returns the priors as a data frame.
+The summary confirms that `fit` is a saturated model (transparent parametrization) under `MAR` verification with no never-verified profiles, using the three default priors of `saturated()` (`Dirichlet(concentration = 1)` for `frequency_prior`, and `Beta(mean = 0.5, precision = 2)` for `verified_prior` and `Beta(mean = 0.5, precision = 1)` for `positive_prior`). Under `Sampling:`, the 4 chains of 1000 draws each converged cleanly: the largest R-hat is 1.003 (below the 1.01 threshold), the smallest effective sample sizes are 3368 in the bulk and 1822 in the tails (well above the usual target of at least 100 per chain), and there are 0 divergent transitions [@vehtari2021]. Below the diagnostics, `Accuracy` repeats the 95% credible interval table of `test_accuracy()`, such as `prevalence` 0.149 (0.135 to 0.165), `Se[A]` 0.855 (0.790 to 0.899), and `Sp[A]` 0.903 (0.891 to 0.914). The returned object is also a list: `summary(fit)$diagnostics` extracts the sampler diagnostics as a one-row data frame, and `summary(fit)$priors` returns the priors as a data frame.
 
 For a detailed check across individual parameters, `posterior::summarise_draws()` computes the same diagnostics for every parameter in the `{posterior}` object `fit@draws`:
 
@@ -263,7 +263,7 @@ To see what the priors of a model act on, recall the parameters of [Section 4](#
 saturated(
   frequency_prior = prior_dirichlet(concentration = 1),
   verified_prior = prior_beta(mean = 0.5, precision = 2),
-  profile_prevalence_prior = prior_beta(mean = 0.5, precision = 1),
+  positive_prior = prior_beta(mean = 0.5, precision = 1),
   unverified_prevalence_prior = NULL,
   verification = mar()
 )
@@ -271,7 +271,7 @@ saturated(
 
 - `frequency_prior`: the prior on the frequencies of the profiles, `omega`. They sum to 1, so the prior is a Dirichlet distribution. With `concentration = 1` every combination of frequencies is equally plausible; a larger concentration pulls the frequencies towards being equal. The concentration works like a number of extra subjects added to each profile, so with thousands of subjects it has almost no effect.
 - `verified_prior`: the prior on the fraction verified in each profile, `v`. Under `verification = mar()` the accuracy measures do not depend on `v` at all, so this prior does not change them; it matters only with `verification = mnar()` ([Section 8](#mnar)).
-- `profile_prevalence_prior`: the prior on the proportion of diseased among the verified subjects of each profile, `phi1`. `prior_beta(mean, precision)` works like adding `mean * precision` diseased and `(1 - mean) * precision` healthy subjects to the verified subjects of every profile: the default, the Jeffreys prior, adds half of each. This is the prior that can move the accuracy, as shown below.
+- `positive_prior`: the prior on the proportion of diseased among the verified subjects of each profile, `phi1`. `prior_beta(mean, precision)` works like adding `mean * precision` diseased and `(1 - mean) * precision` healthy subjects to the verified subjects of every profile: the default, the Jeffreys prior, adds half of each. This is the prior that can move the accuracy, as shown below.
 - `unverified_prevalence_prior`: the prior on the proportion of diseased in profiles that are never verified. It is `NULL` by default and needed only when such profiles exist ([Section 7](#never-verified)).
 - `verification`: the assumption on verification, `verification = mar()` by default ([Section 8](#mnar)).
 
@@ -292,17 +292,17 @@ pp <- prior_posterior(fit = fit, rules = NULL, level = 0.95, seed = 1)
 plot(pp)
 ```
 
-For every measure the prior interval is wide and the posterior interval narrow: with the default priors, the estimates come from the data. This plot, however, shows the accuracy measures and not `phi1`, and a prior on `phi1` can still matter where a profile has few verified subjects, or few diseased among them. In this study the profile (0,0), negative to both tests, has `r d@n_diseased[1]` verified diseased subject out of `r d@n_diseased[1] + d@n_healthy[1]` verified, and it is also the most frequent profile, about three quarters of the population. A small change in its `phi1[1]` therefore moves many diseased subjects into the profile that both tests miss, and changes the prevalence and the sensitivities. To see this, we fit the model again with two other values of `precision` in `profile_prevalence_prior`, 2 (the uniform distribution) and the much larger 20:
+For every measure the prior interval is wide and the posterior interval narrow: with the default priors, the estimates come from the data. This plot, however, shows the accuracy measures and not `phi1`, and a prior on `phi1` can still matter where a profile has few verified subjects, or few diseased among them. In this study the profile (0,0), negative to both tests, has `r d@n_positive[1]` verified diseased subject out of `r d@n_positive[1] + d@n_negative[1]` verified, and it is also the most frequent profile, about three quarters of the population. A small change in its `phi1[1]` therefore moves many diseased subjects into the profile that both tests miss, and changes the prevalence and the sensitivities. To see this, we fit the model again with two other values of `precision` in `positive_prior`, 2 (the uniform distribution) and the much larger 20:
 
 ```{r, results = "hide", message = FALSE}
 fit_uniform <- baysesp(
   data = d,
-  model = saturated(profile_prevalence_prior = prior_beta(mean = 0.5, precision = 2)),
+  model = saturated(positive_prior = prior_beta(mean = 0.5, precision = 2)),
   seed = 1
 )
 fit_strong <- baysesp(
   data = d,
-  model = saturated(profile_prevalence_prior = prior_beta(mean = 0.5, precision = 20)),
+  model = saturated(positive_prior = prior_beta(mean = 0.5, precision = 20)),
   seed = 1
 )
 ```
@@ -397,13 +397,13 @@ d_never <- baysesp_data(
   data = study_never,
   tests = c("A", "B"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = NULL
 )
 d_never
 ```
 
-Printing `d_never` shows 5000 subjects, 1284 verified, and flags `(0,0)` as never verified (0 diseased, 0 healthy, 3615 unverified), while `(1,0)`, `(0,1)`, and `(1,1)` have verified counts.
+Printing `d_never` shows 5000 subjects, 1284 verified, and flags `(0,0)` as never verified (0 positive, 0 negative, 3615 unverified), while `(1,0)`, `(0,1)`, and `(1,1)` have verified counts.
 
 How many diseased subjects are among the `r d_never@n_unverified[1]` with both tests negative? Nobody in `(0,0)` was verified, so the data say nothing about it, yet prevalence, sensitivities, and specificities all depend on it. Running `baysesp(data = d_never)` with default settings stops and says so:
 
@@ -441,7 +441,7 @@ fit_never <- baysesp(
   model = saturated(
     frequency_prior = prior_dirichlet(concentration = 1),
     verified_prior = prior_beta(mean = 0.5, precision = 2),
-    profile_prevalence_prior = prior_beta(mean = 0.5, precision = 1),
+    positive_prior = prior_beta(mean = 0.5, precision = 1),
     unverified_prevalence_prior = q_prior,
     verification = mar()
   ),
@@ -553,7 +553,7 @@ d_mnar <- baysesp_data(
   data = study_mnar,
   tests = c("A", "B"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = NULL
 )
 ```
@@ -669,7 +669,7 @@ d3 <- baysesp_data(
   data = study3,
   tests = c("A", "B", "C"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = NULL
 )
 d3
@@ -791,7 +791,7 @@ d3_never <- baysesp_data(
   data = study3_never,
   tests = c("A", "B", "C"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = NULL
 )
 ```

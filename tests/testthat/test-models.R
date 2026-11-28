@@ -4,7 +4,7 @@ test_that("saturated() has the documented defaults", {
   expect_true(S7::S7_inherits(m@verification, mar))
   expect_identical(m@frequency_prior@concentration, 1)
   expect_equal(c(m@verified_prior@shape1, m@verified_prior@shape2), c(1, 1))
-  expect_equal(c(m@profile_prevalence_prior@shape1, m@profile_prevalence_prior@shape2),
+  expect_equal(c(m@positive_prior@shape1, m@positive_prior@shape2),
                c(0.5, 0.5))   # Jeffreys: the uniform prior biased Se (validation)
   expect_null(m@unverified_prevalence_prior)
   expect_output(print(m), "unverified_prevalence_prior: none")
@@ -26,7 +26,7 @@ test_that("saturated() accepts only compatible priors", {
 test_that("stan_data() translates the saturated model with MAR", {
   x <- data.frame(T1 = c(0, 1, 0, 1, 1), T2 = c(0, 0, 1, 1, 1),
                   V = c(0, 1, 1, 1, 0), D = c(NA, 1, 0, 1, NA))
-  d <- baysesp_data(x, c("T1", "T2"), "V", "D")
+  d <- baysesp_data(x, c("T1", "T2"), "D", "V")
   m <- saturated(unverified_prevalence_prior = prior_beta(0.1, 10))
   s <- stan_data(m, m@verification, d)
   expect_identical(s$J, 4L)
@@ -43,7 +43,7 @@ test_that("stan_data() translates the saturated model with MAR", {
   expect_identical(stan_program(m), "saturated")
 
   # without never-verified profiles the q arrays are empty
-  d_all <- baysesp_data(transform(x, V = 1, D = c(0, 1, 0, 1, 1)), c("T1", "T2"), "V", "D")
+  d_all <- baysesp_data(transform(x, V = 1, D = c(0, 1, 0, 1, 1)), c("T1", "T2"), "D", "V")
   s_all <- stan_data(m, m@verification, d_all)
   expect_identical(s_all$J0, 0L)
   expect_identical(dim(s_all$q_params), c(0L, 3L))
@@ -52,7 +52,7 @@ test_that("stan_data() translates the saturated model with MAR", {
 test_that("stan_data() requires a prior for each never-verified profile", {
   x <- data.frame(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1),
                   V = c(0, 1, 0, 1), D = c(NA, 1, NA, 0))
-  d <- baysesp_data(x, c("T1", "T2"), "V", "D")
+  d <- baysesp_data(x, c("T1", "T2"), "D", "V")
   m <- saturated()
   expect_error(stan_data(m, m@verification, d), "profiles \\(0,0\\) \\(0,1\\)")
   m <- saturated(unverified_prevalence_prior = list(prior_beta(), prior_beta(), prior_beta()))

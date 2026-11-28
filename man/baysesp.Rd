@@ -59,7 +59,7 @@ reproducible. A number is used directly as the seed of the sampler.}
 method of \code{cmdstanr} when \code{backend} is \code{"cmdstanr"} (for example
 \code{parallel_chains}, or \code{adapt_delta}). With \code{\link[=saturated]{saturated()}} the target
 acceptance rate \code{adapt_delta} is 0.95 unless given here, instead of the
-Stan default 0.8: see the \code{profile_prevalence_prior} argument of
+Stan default 0.8: see the \code{positive_prior} argument of
 \code{\link[=saturated]{saturated()}}. Do not repeat \code{chains},
 \code{iter_warmup}, \code{iter_sampling} or \code{seed}, which \code{baysesp()} already passes to
 the backend.}
@@ -132,7 +132,7 @@ d <- simulate_study(n = 1000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0.2, 0.9, 0.9, 1))
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 fit <- baysesp(d, seed = 1)
 test_accuracy(fit)
 }

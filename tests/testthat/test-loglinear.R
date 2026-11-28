@@ -73,7 +73,7 @@ test_that("conditional independence recovers the accuracy with a never-verified 
   set.seed(11)
   s <- simulate_study(n = 20000, prevalence = 0.1, sensitivity = c(0.85, 0.75),
                       specificity = c(0.9, 0.95), verification_prob = c(0, 0.8, 0.8, 1))
-  d <- baysesp_data(s, c("T1", "T2"), "verified", "disease")
+  d <- baysesp_data(s, c("T1", "T2"), "reference", "verified")
   fit <- baysesp(d, loglinear(), seed = 12)
   expect_setequal(posterior::variables(fit@draws),
                   c("prevalence", paste0("theta_healthy[", 1:4, "]"),
@@ -102,7 +102,7 @@ test_that("the log-linear model of order K agrees with the saturated model", {
   set.seed(13)
   s <- simulate_study(n = 20000, prevalence = 0.2, sensitivity = c(0.85, 0.75),
                       specificity = c(0.9, 0.95), verification_prob = c(0.3, 0.8, 0.8, 1))
-  d <- baysesp_data(s, c("T1", "T2"), "verified", "disease")
+  d <- baysesp_data(s, c("T1", "T2"), "reference", "verified")
   a <- test_accuracy(baysesp(d, loglinear(2), seed = 14))
   b <- test_accuracy(baysesp(d, saturated(), seed = 15))
   expect_equal(a$mean, b$mean, tolerance = 0.01)
@@ -114,7 +114,7 @@ test_that("MNAR in the log-linear model: fit and refits at fixed odds ratios", {
   s <- simulate_study(n = 5000, prevalence = 0.15, sensitivity = c(0.8, 0.7),
                       specificity = c(0.9, 0.95), verification_prob = c(0.2, 0.7, 0.7, 0.9),
                       odds_ratio = exp(1))
-  d <- baysesp_data(s, c("T1", "T2"), "verified", "disease")
+  d <- baysesp_data(s, c("T1", "T2"), "reference", "verified")
   fit <- baysesp(d, loglinear(verification = mnar()), seed = 17)
   expect_true("beta[1]" %in% posterior::variables(fit@draws))
   expect_output(print(fit), "MNAR verification")

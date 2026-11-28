@@ -19,7 +19,7 @@ example_fit <- function(verified = rep(TRUE, 8), prevalence = 0.1) {
             named(ifelse(verified, psi, 0), "phi1"), named(psi[!verified], "q"))
   draws <- do.call(posterior::draws_array, lapply(vars, rep, 4))
   x <- data.frame(expand.grid(A = 0:1, B = 0:1, C = 0:1), V = as.integer(verified), D = 1)
-  d <- baysesp_data(x, c("A", "B", "C"), "V", "D")
+  d <- baysesp_data(x, c("A", "B", "C"), "D", "V")
   baysesp_fit(model = saturated(), data = d, draws = draws, backend = "rstan",
               stan_fit = NULL)
 }

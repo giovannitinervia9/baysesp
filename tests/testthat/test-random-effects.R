@@ -38,7 +38,7 @@ test_that("stan_data() translates the random effects model", {
   expect_identical(stan_program(m), "random_effects")
 
   x <- data.frame(T = c(0, 1), V = 1, D = c(0, 1))
-  expect_error(stan_data(random_effects(), mar(), baysesp_data(x, "T", "V", "D")),
+  expect_error(stan_data(random_effects(), mar(), baysesp_data(x, "T", "D", "V")),
                "at least two tests")
 })
 
@@ -48,7 +48,7 @@ test_that("the random effects model fits conditionally independent data", {
   s <- simulate_study(n = 10000, prevalence = 0.2, sensitivity = c(0.85, 0.75, 0.8),
                       specificity = c(0.9, 0.95, 0.85),
                       verification_prob = c(0.2, rep(0.8, 6), 1))
-  d <- baysesp_data(s, c("T1", "T2", "T3"), "verified", "disease")
+  d <- baysesp_data(s, c("T1", "T2", "T3"), "reference", "verified")
   fit <- baysesp(d, random_effects(), seed = 22)
   theta <- core_draws(fit)
   expect_equal(rowSums(theta$theta_diseased), rep(1, 4000), tolerance = 1e-8)
@@ -79,8 +79,8 @@ test_that("the random effects model recovers the accuracy under dependence", {
   tests <- matrix(stats::rbinom(length(a), 1, stats::pnorm(a + b * z)), n)
   profile <- 1 + tests %*% 2^(0:2)
   verified <- stats::rbinom(n, 1, c(0.2, rep(0.8, 6), 1)[profile])
-  s <- data.frame(tests, verified = verified, disease = ifelse(verified == 1, disease, NA))
-  d <- baysesp_data(s, c("X1", "X2", "X3"), "verified", "disease")
+  s <- data.frame(tests, verified = verified, reference = ifelse(verified == 1, disease, NA))
+  d <- baysesp_data(s, c("X1", "X2", "X3"), "reference", "verified")
   fit <- baysesp(d, random_effects(), seed = 32)
   expect_identical(rstan::get_num_divergent(fit@stan_fit), 0L)
   expect_lt(max(posterior::summarise_draws(fit@draws, "rhat")$rhat), 1.01)
@@ -109,7 +109,7 @@ test_that("with only the first loading positive the model still runs", {
   s <- simulate_study(n = 2000, prevalence = 0.2, sensitivity = c(0.85, 0.75, 0.8),
                       specificity = c(0.9, 0.95, 0.85),
                       verification_prob = c(0.2, rep(0.8, 6), 1))
-  d <- baysesp_data(s, c("T1", "T2", "T3"), "verified", "disease")
+  d <- baysesp_data(s, c("T1", "T2", "T3"), "reference", "verified")
   fit <- suppressWarnings(baysesp(d, random_effects(positive_loadings = FALSE), seed = 25))
   expect_identical(posterior::ndraws(fit@draws), 4000L)
 })

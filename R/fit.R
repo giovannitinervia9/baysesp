@@ -54,7 +54,7 @@ NULL
 #'   method of `cmdstanr` when `backend` is `"cmdstanr"` (for example
 #'   `parallel_chains`, or `adapt_delta`). With [saturated()] the target
 #'   acceptance rate `adapt_delta` is 0.95 unless given here, instead of the
-#'   Stan default 0.8: see the `profile_prevalence_prior` argument of
+#'   Stan default 0.8: see the `positive_prior` argument of
 #'   [saturated()]. Do not repeat `chains`,
 #'   `iter_warmup`, `iter_sampling` or `seed`, which `baysesp()` already passes to
 #'   the backend.
@@ -119,7 +119,7 @@ NULL
 #'                     sensitivity = c(A = 0.9, B = 0.8),
 #'                     specificity = c(A = 0.85, B = 0.95),
 #'                     verification_prob = c(0.2, 0.9, 0.9, 1))
-#' d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+#' d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 #' fit <- baysesp(d, seed = 1)
 #' test_accuracy(fit)
 #' }
@@ -261,7 +261,7 @@ convergence <- function(fit) {
 #'                     sensitivity = c(A = 0.9, B = 0.8),
 #'                     specificity = c(A = 0.85, B = 0.95),
 #'                     verification_prob = c(0.2, 0.9, 0.9, 1))
-#' d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+#' d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 #' fit <- baysesp(d, seed = 1)
 #' fit_ci <- update(fit, model = loglinear(interaction_order = 1))
 #' fit_ci
@@ -332,7 +332,7 @@ S7::method(update_generic, baysesp_fit) <- update.baysesp_fit
 #'                     sensitivity = c(A = 0.9, B = 0.8),
 #'                     specificity = c(A = 0.85, B = 0.95),
 #'                     verification_prob = c(0.2, 0.9, 0.9, 1))
-#' d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+#' d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 #' fit <- baysesp(d, seed = 1)
 #' summary(fit)
 #' }

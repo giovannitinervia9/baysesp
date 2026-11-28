@@ -5,37 +5,52 @@ NULL
 #
 # The model only needs the counts of the 3J cells of the aggregated table
 # (specification, section 2.3): for every response profile t, the verified
-# diseased n_{t,1}, the verified healthy n_{t,0} and the unverified u_t.
+# subjects with a positive reference result n_{t,1}, those with a negative
+# result n_{t,0} and the unverified u_t. With a perfect reference standard the
+# result is the disease status.
 # Profiles are in binary order: profile t is in row j(t) = 1 + sum_k t_k 2^(k-1),
 # so the first row is "all tests negative" and the first test varies fastest.
 
 #' Study data
 #'
 #' Summarizes a study in which `K` binary tests are performed on every subject
-#' and the disease status is ascertained by the reference standard only for the
-#' verified subjects (Begg and Greenes, 1983; Baker, 1995). The data are reduced, without loss of information, to the
-#' counts of verified diseased, verified healthy and unverified subjects for
-#' each of the `J = 2^K` response profiles.
+#' and the reference standard is applied only to the verified subjects (Begg
+#' and Greenes, 1983; Baker, 1995). The data are reduced, without loss of
+#' information, to the counts of verified subjects with a positive and with a
+#' negative reference result and of unverified subjects for each of the
+#' `J = 2^K` response profiles.
 #'
 #' @param data A data frame. By default one row per subject; with `counts`, one
-#'   row per combination of test results, verification and disease status.
-#' @param tests Names of the columns with the test results.
-#' @param verified Name of the column that says whether the subject was verified.
-#' @param disease Name of the column with the disease status. It may be missing
-#'   (`NA`) only for unverified subjects, and it is ignored for them.
-#' @param counts Optional name of a column with the number of subjects in each
-#'   row, for data that are already aggregated.
+#'   row per combination of test results, verification and reference result.
+#' @param tests A character vector with the names of the columns with the test
+#'   results, one per test, all different. No test may be called `reference`.
+#' @param reference A single string, the name of the column with the result of
+#'   the reference standard (`1` positive, `0` negative). With a reference
+#'   standard without errors it is the disease status. A missing value (`NA`)
+#'   always means that the subject was not verified.
+#' @param verified A single string, the name of the column that says whether
+#'   the subject was verified (`1` verified, `0` not), or `NULL` (the default).
+#'   With `NULL`, a subject is verified when its `reference` is not missing, and
+#'   a message reports the number of verified subjects. When the column is
+#'   given, it must not be missing, and a verified subject must have a
+#'   non-missing `reference`; the `reference` of an unverified subject is
+#'   ignored.
+#' @param counts A single string, the name of a column with the number of
+#'   subjects in each row (non-negative whole numbers), for data that are
+#'   already aggregated, or `NULL` (the default) for one row per subject.
 #'
-#' @details Test results, verification and disease status must be coded as
-#'   `0`/`1` or as logical values, with `1` (`TRUE`) meaning positive, verified
-#'   and diseased.
+#' @details Test results, verification and the reference result must be coded
+#'   as `0`/`1` or as logical values, with `1` (`TRUE`) meaning a positive test,
+#'   a verified subject and a positive reference result.
 #'
 #'   The object has the properties `@tests`, `@profiles` (a `J x K` matrix of the
 #'   response profiles, in binary order: the first row has all tests negative
-#'   and the first test varies fastest), `@n_diseased`, `@n_healthy` and
-#'   `@n_unverified` (counts for each profile) and the read-only `@never_verified`
-#'   (profiles without any verified subject). `as.data.frame()` returns the
-#'   aggregated table.
+#'   and the first test varies fastest), `@n_positive`, `@n_negative` and
+#'   `@n_unverified` (counts for each profile of verified subjects with a
+#'   positive and a negative reference result, and of unverified subjects), and
+#'   the read-only `@never_verified` (profiles without any verified subject)
+#'   and `@complete_verification` (`TRUE` when every subject is verified).
+#'   `as.data.frame()` returns the aggregated table.
 #'
 #' @return An object of class `baysesp_data`.
 #' @references
@@ -47,29 +62,36 @@ NULL
 #'                     sensitivity = c(A = 0.9, B = 0.8),
 #'                     specificity = c(A = 0.95, B = 0.9),
 #'                     verification_prob = c(0.1, 0.8, 0.8, 1))
-#' baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+#' baysesp_data(d, tests = c("A", "B"), reference = "reference", verified = "verified")
+#'
+#' # without `verified`: a missing reference result means not verified
+#' baysesp_data(d, tests = c("A", "B"), reference = "reference")
 #'
 #' # aggregated data
 #' agg <- data.frame(T1 = c(0, 1, 0, 1, 0, 1),
 #'                   V  = c(1, 1, 1, 1, 0, 0),
-#'                   D  = c(0, 0, 1, 1, NA, NA),
+#'                   R  = c(0, 0, 1, 1, NA, NA),
 #'                   n  = c(40, 5, 2, 30, 300, 20))
-#' baysesp_data(agg, tests = "T1", verified = "V", disease = "D", counts = "n")
+#' baysesp_data(agg, tests = "T1", reference = "R", verified = "V", counts = "n")
 #' @export
 baysesp_data <- S7::new_class(
   "baysesp_data",
   properties = list(
     tests = S7::class_character,
     profiles = S7::class_integer,
-    n_diseased = S7::class_integer,
-    n_healthy = S7::class_integer,
+    n_positive = S7::class_integer,
+    n_negative = S7::class_integer,
     n_unverified = S7::class_integer,
     never_verified = S7::new_property(
       S7::class_logical,
-      getter = function(self) self@n_diseased + self@n_healthy == 0L
+      getter = function(self) self@n_positive + self@n_negative == 0L
+    ),
+    complete_verification = S7::new_property(
+      S7::class_logical,
+      getter = function(self) all(self@n_unverified == 0L)
     )
   ),
-  constructor = function(data, tests, verified, disease, counts = NULL) {
+  constructor = function(data, tests, reference, verified = NULL, counts = NULL) {
     if (!is.data.frame(data)) {
       stop("`data` must be a data frame.", call. = FALSE)
     }
@@ -77,7 +99,11 @@ baysesp_data <- S7::new_class(
       stop("`tests` must be a character vector of distinct column names.",
            call. = FALSE)
     }
-    columns <- c(tests, verified, disease, counts)
+    if ("reference" %in% tests) {
+      stop("No test may be called `reference`: the name is reserved for the ",
+           "reference standard.", call. = FALSE)
+    }
+    columns <- c(tests, reference, verified, counts)
     missing_columns <- setdiff(columns, names(data))
     if (length(missing_columns) > 0L) {
       stop("Columns not found in `data`: ",
@@ -89,13 +115,17 @@ baysesp_data <- S7::new_class(
     if (anyNA(test_values)) {
       stop("Test results must not be missing.", call. = FALSE)
     }
-    v <- as_binary(data[[verified]], verified)
-    if (anyNA(v)) {
-      stop("`", verified, "` must not be missing.", call. = FALSE)
-    }
-    d <- as_binary(data[[disease]], disease)
-    if (anyNA(d[v == 1L])) {
-      stop("`", disease, "` must not be missing for verified subjects.", call. = FALSE)
+    d <- as_binary(data[[reference]], reference)
+    if (is.null(verified)) {
+      v <- as.integer(!is.na(d))
+    } else {
+      v <- as_binary(data[[verified]], verified)
+      if (anyNA(v)) {
+        stop("`", verified, "` must not be missing.", call. = FALSE)
+      }
+      if (anyNA(d[v == 1L])) {
+        stop("`", reference, "` must not be missing for verified subjects.", call. = FALSE)
+      }
     }
 
     if (is.null(counts)) {
@@ -110,7 +140,7 @@ baysesp_data <- S7::new_class(
     K <- length(tests)
     J <- 2L^K
     profile <- 1L + drop(test_values %*% 2L^(seq_len(K) - 1L))
-    # cell: 1 = verified diseased, 2 = verified healthy, 3 = unverified
+    # cell: 1 = verified positive, 2 = verified negative, 3 = unverified
     cell <- ifelse(v == 0L, 3L, ifelse(d == 1L, 1L, 2L))
     table <- stats::xtabs(w ~ factor(profile, levels = seq_len(J)) +
                             factor(cell, levels = 1:3))
@@ -118,26 +148,33 @@ baysesp_data <- S7::new_class(
     profiles <- as.matrix(expand.grid(rep(list(0:1), K)))
     dimnames(profiles) <- list(NULL, tests)
 
-    S7::new_object(
+    out <- S7::new_object(
       S7::S7_object(),
       tests = tests,
       profiles = profiles,
-      n_diseased = as.integer(table[, 1]),
-      n_healthy = as.integer(table[, 2]),
+      n_positive = as.integer(table[, 1]),
+      n_negative = as.integer(table[, 2]),
       n_unverified = as.integer(table[, 3])
     )
+    if (is.null(verified)) {
+      message("verified subjects (reference not NA): ",
+              sum(out@n_positive + out@n_negative))
+    }
+    out
   },
   validator = function(self) {
     J <- as.integer(2^length(self@tests))
-    n <- list(self@n_diseased, self@n_healthy, self@n_unverified)
+    n <- list(self@n_positive, self@n_negative, self@n_unverified)
     if (!identical(dim(self@profiles), c(J, length(self@tests)))) {
       "@profiles must be a 2^K x K matrix"
     } else if (any(lengths(n) != J)) {
       "the counts must have one value per profile"
     } else if (anyNA(unlist(n)) || any(unlist(n) < 0L)) {
       "the counts must be non-negative"
-    } else if (sum(self@n_diseased + self@n_healthy) == 0L) {
+    } else if (sum(self@n_positive + self@n_negative) == 0L) {
       "at least one subject must be verified"
+    } else if ("reference" %in% self@tests) {
+      "no test may be called `reference`"
     }
   }
 )
@@ -154,7 +191,7 @@ as_binary <- function(x, name) {
 }
 
 S7::method(as.data.frame, baysesp_data) <- function(x, ...) {
-  data.frame(x@profiles, diseased = x@n_diseased, healthy = x@n_healthy,
+  data.frame(x@profiles, positive = x@n_positive, negative = x@n_negative,
              unverified = x@n_unverified, check.names = FALSE)
 }
 
@@ -165,14 +202,16 @@ profile_labels <- function(data) {
 
 S7::method(print_generic, baysesp_data) <- function(x, ...) {
   K <- length(x@tests)
-  n_verified <- sum(x@n_diseased + x@n_healthy)
+  n_verified <- sum(x@n_positive + x@n_negative)
   never <- if (!any(x@never_verified)) "none" else
     paste(profile_labels(x)[x@never_verified], collapse = " ")
   cat("<baysesp_data> ", K, if (K == 1L) " test, " else " tests, ",
       2L^K, " profiles, ",
-      sum(x@n_diseased, x@n_healthy, x@n_unverified), " subjects, ",
+      sum(x@n_positive, x@n_negative, x@n_unverified), " subjects, ",
       n_verified, " verified\n",
-      "never-verified profiles: ", never, "\n\n", sep = "")
+      "never-verified profiles: ", never, "\n",
+      "complete verification: ", if (x@complete_verification) "yes" else "no",
+      "\n\n", sep = "")
   print(as.data.frame(x), row.names = FALSE)
   invisible(x)
 }

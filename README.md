@@ -76,7 +76,7 @@ d <- baysesp_data(
   data = study,
   tests = c("A", "B"),
   verified = "verified",
-  disease = "disease"
+  reference = "reference"
 )
 
 # saturated model, verification that depends only on the test results

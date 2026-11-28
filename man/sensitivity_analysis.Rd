@@ -117,7 +117,7 @@ d <- simulate_study(n = 2000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0.2, 0.9, 0.9, 1), odds_ratio = 2)
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 fit <- baysesp(d, seed = 1)
 sensitivity_analysis(fit, odds_ratios = c(1, 1.5, 2, 3))
 }

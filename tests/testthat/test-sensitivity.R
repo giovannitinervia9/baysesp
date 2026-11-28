@@ -11,7 +11,7 @@ test_that("mnar() has the documented defaults and checks its priors", {
 
 test_that("stan_data() translates mnar() in the saturated model", {
   x <- data.frame(T1 = c(0, 1, 0, 1), V = c(1, 1, 0, 0), D = c(0, 1, NA, NA))
-  d <- baysesp_data(x, "T1", "V", "D")
+  d <- baysesp_data(x, "T1", "D", "V")
   m <- saturated(verification = mnar(prior_student(3, 0.5, 1)))
   s <- stan_data(m, m@verification, d)
   expect_identical(s$n_beta, 1L)

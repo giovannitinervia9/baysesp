@@ -118,9 +118,11 @@ accuracy_model <- S7::new_class(
 #'   real line, such as [prior_normal()] or [prior_student()], acts on
 #'   \eqn{\mathrm{logit}\,v_t}. Default `prior_beta(0.5, 2)`, the uniform
 #'   distribution on (0, 1). Never-verified profiles have no such parameter.
-#' @param profile_prevalence_prior Prior on \eqn{\phi^{(1)}_t}, the proportion of
-#'   diseased among the verified subjects of each profile with at least one
-#'   verified subject. The same prior is used, independently, for each such
+#' @param positive_prior Prior on \eqn{\rho_t = P(R = 1 \mid T = t, V = 1)},
+#'   the proportion of positive results of the reference standard among the
+#'   verified subjects of each profile with at least one verified subject. With
+#'   `reference = perfect()` the result is the disease status, so
+#'   \eqn{\rho_t = \phi^{(1)}_t}, the proportion of diseased among them. The same prior is used, independently, for each such
 #'   profile, with the same rules as `verified_prior`: a prior on a probability
 #'   acts on the proportion, a prior on the real line on its logit. Default
 #'   `prior_beta(0.5, 1)`, the Jeffreys prior Beta(1/2, 1/2). It matters in
@@ -174,12 +176,12 @@ saturated <- S7::new_class(
   properties = list(
     frequency_prior = prior_dirichlet,
     verified_prior = prior_distribution,
-    profile_prevalence_prior = prior_distribution,
+    positive_prior = prior_distribution,
     unverified_prevalence_prior = S7::new_union(NULL, prior_distribution, S7::class_list)
   ),
   constructor = function(frequency_prior = prior_dirichlet(1),
                          verified_prior = prior_beta(0.5, 2),
-                         profile_prevalence_prior = prior_beta(0.5, 1),
+                         positive_prior = prior_beta(0.5, 1),
                          unverified_prevalence_prior = NULL,
                          verification = mar(),
                          reference = perfect()) {
@@ -189,13 +191,13 @@ saturated <- S7::new_class(
       reference = reference,
       frequency_prior = frequency_prior,
       verified_prior = verified_prior,
-      profile_prevalence_prior = profile_prevalence_prior,
+      positive_prior = positive_prior,
       unverified_prevalence_prior = unverified_prevalence_prior
     )
   },
   validator = function(self) {
     priors <- c(list(verified_prior = self@verified_prior,
-                     profile_prevalence_prior = self@profile_prevalence_prior),
+                     positive_prior = self@positive_prior),
                 as_prior_list(self@unverified_prevalence_prior,
                               "unverified_prevalence_prior"))
     for (name in names(priors)) {
@@ -238,7 +240,7 @@ S7::method(print_generic, saturated) <- function(x, ...) {
   cat("<saturated> saturated model, transparent parametrization\n",
       "  frequency_prior:             ", prior_label(x@frequency_prior), "\n",
       "  verified_prior:              ", prior_label(x@verified_prior), "\n",
-      "  profile_prevalence_prior:    ", prior_label(x@profile_prevalence_prior), "\n",
+      "  positive_prior:              ", prior_label(x@positive_prior), "\n",
       "  unverified_prevalence_prior: ", q, "\n",
       "  verification:                ", sub("^baysesp::", "", class(x@verification)[1]),
       "\n",

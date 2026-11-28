@@ -31,7 +31,7 @@ S7::method(stan_data, list(saturated, mnar)) <- function(model, verification, da
 
 # Data list of saturated.stan, MAR; mnar() changes only the last three elements.
 saturated_data <- function(model, data) {
-  J <- length(data@n_diseased)
+  J <- length(data@n_positive)
   never <- data@never_verified
   J0 <- sum(never)
 
@@ -51,13 +51,13 @@ saturated_data <- function(model, data) {
   }
   q <- lapply(q_priors(q, J0, "unverified_prevalence_prior"), prior_code)
   verified <- prior_code(model@verified_prior)
-  prevalence <- prior_code(model@profile_prevalence_prior)
+  prevalence <- prior_code(model@positive_prior)
 
   list(
     prior_only = 0L,
     J = J,
-    n1 = data@n_diseased,
-    n0 = data@n_healthy,
+    n1 = data@n_positive,
+    n0 = data@n_negative,
     u = data@n_unverified,
     frequency_concentration = rep_len(concentration, J),
     verified_family = verified$family,
@@ -136,7 +136,7 @@ loglinear_data <- function(model, data) {
   c(list(
     J = nrow(X), P = ncol(X), X = unname(X),
     order = as.array(attr(X, "order")),
-    n1 = data@n_diseased, n0 = data@n_healthy, u = data@n_unverified,
+    n1 = data@n_positive, n0 = data@n_negative, u = data@n_unverified,
     prevalence_family = prevalence$family, prevalence_params = prevalence$params,
     K = K, interaction_family = interaction$family, interaction_params = interaction$params
   ), accuracy_priors(model, K, stan_prior_families[["beta"]]), structured_mar)
@@ -204,7 +204,7 @@ random_effects_data <- function(model, data) {
     J = nrow(data@profiles), K = K, profiles = unname(data@profiles * 1),
     positive_loadings = as.integer(model@positive_loadings),
     Q = length(gh$nodes), nodes = gh$nodes, log_weights = log(gh$weights),
-    n1 = data@n_diseased, n0 = data@n_healthy, u = data@n_unverified,
+    n1 = data@n_positive, n0 = data@n_negative, u = data@n_unverified,
     prevalence_family = prevalence$family, prevalence_params = prevalence$params,
     loadings_family = loadings$family, loadings_params = loadings$params
   ), accuracy_priors(model, K, stan_prior_families[["probit_beta"]]), structured_mar)

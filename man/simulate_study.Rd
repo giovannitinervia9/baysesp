@@ -11,7 +11,9 @@ simulate_study(
   specificity,
   verification_prob,
   odds_ratio = 1,
-  dependence = independence()
+  dependence = independence(),
+  reference_sensitivity = 1,
+  reference_specificity = 1
 )
 }
 \arguments{
@@ -24,7 +26,7 @@ simulate_study(
 \eqn{[0, 1]}, one element per test, of length \code{K >= 1}. No default. The
 names of \code{sensitivity}, if present, become the names of the test columns
 of the output; if it has no names, the tests are called \code{T1}, ..., \code{TK}.
-The names \code{verified} and \code{disease} are not allowed.}
+The names \code{verified}, \code{disease} and \code{reference} are not allowed.}
 
 \item{specificity}{Specificity of each test: a numeric vector with values in
 \eqn{[0, 1]} and the same length as \code{sensitivity}; its k-th element is the
@@ -57,20 +59,33 @@ latent variables, with one correlation per pair of tests and disease
 class). Default \code{independence()}. Whatever the mechanism, \code{sensitivity}
 and \code{specificity} remain the marginal sensitivity and specificity of each
 test.}
+
+\item{reference_sensitivity, reference_specificity}{Sensitivity and
+specificity of the reference standard: each a single number in
+\eqn{[0, 1]}, the same for all response profiles, or a vector of length
+\eqn{2^K} with one number per profile, in the binary order of
+\code{verification_prob}. In every profile the sum of the two must be greater
+than 1. Default \code{1} for both, a reference standard without errors.}
 }
 \value{
 A data frame with one row per subject and the following columns: one
 0/1 column for each test, always observed, named as described in
-\code{sensitivity}; \code{verified} (0/1); \code{disease} (0/1 for verified subjects,
-\code{NA} for unverified subjects).
+\code{sensitivity}; \code{verified} (0/1); \code{disease}, the disease status (0/1 for
+verified subjects, \code{NA} for unverified subjects), which an actual study
+does not observe when the reference standard can misclassify; \code{reference},
+the result of the reference standard (0/1 for verified subjects, \code{NA} for
+unverified subjects). With the default \code{reference_sensitivity = 1} and
+\code{reference_specificity = 1} the columns \code{disease} and \code{reference} are
+equal.
 }
 \description{
 Generates individual data for a study in which \code{K} binary tests are applied
 to all subjects, but only some of them are verified by the reference
 standard. For each subject the disease status is drawn first, then the \code{K}
-test results and finally the verification, which depends on the response
-profile (the vector of test results) and, when \code{odds_ratio} is not 1, also
-on the disease status. Useful for examples, tests and simulation studies.
+test results, the verification, which depends on the response profile (the
+vector of test results) and, when \code{odds_ratio} is not 1, also on the disease
+status, and finally the result of the reference standard, which may
+misclassify. Useful for examples, tests and simulation studies.
 }
 \details{
 For each subject the function simulates:
@@ -83,7 +98,13 @@ independent given \eqn{D} with \code{dependence = independence()}, and
 dependent given \eqn{D} with the other values of \code{dependence} (see the
 paragraph on the dependence between tests below);
 \item the verification \eqn{V}, Bernoulli with probability
-\eqn{\lambda_{t,d} = P(V = 1 \mid T = t, D = d)}.
+\eqn{\lambda_{t,d} = P(V = 1 \mid T = t, D = d)};
+\item the result \eqn{R} of the reference standard, Bernoulli with probability
+\eqn{s_{1,t} = P(R = 1 \mid D = 1, T = t)} = \code{reference_sensitivity} for
+a diseased subject with profile \eqn{t} and
+\eqn{s_{0,t} = P(R = 1 \mid D = 0, T = t)} = 1 - \code{reference_specificity}
+for a healthy one. With the defaults, both 1, the reference standard has
+no errors and \eqn{R = D}.
 }
 
 The verification probability of a healthy subject with profile \eqn{t} is
@@ -193,6 +214,15 @@ d_mnar <- simulate_study(n = 5000, prevalence = 0.2,
                          specificity = c(A = 0.85, B = 0.95),
                          verification_prob = 0.3, odds_ratio = 3)
 mean(d_mnar$disease, na.rm = TRUE)   # well above the prevalence 0.2
+
+# An imperfect reference standard: sensitivity 0.9 and specificity 0.95
+d_ref <- simulate_study(n = 5000, prevalence = 0.2,
+                        sensitivity = c(A = 0.9, B = 0.7),
+                        specificity = c(A = 0.85, B = 0.95),
+                        verification_prob = 1,
+                        reference_sensitivity = 0.9,
+                        reference_specificity = 0.95)
+table(disease = d_ref$disease, reference = d_ref$reference)
 
 # Three tests without names: the columns are called T1, T2, T3, and there
 # are 2^3 = 8 profiles, so verification_prob has 8 values

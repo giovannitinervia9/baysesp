@@ -16,7 +16,7 @@ compare_data <- function() {
     cbind(profiles, V = 1, D = 0, n = c(49, 22, 25, 15)),
     cbind(profiles, V = 0, D = NA, n = c(750, 70, 20, 5))
   )
-  baysesp_data(agg, c("T1", "T2"), "V", "D", counts = "n")
+  baysesp_data(agg, c("T1", "T2"), "D", "V", counts = "n")
 }
 
 test_that("log_marginal() integrates priors on the logit scale", {
@@ -65,7 +65,7 @@ test_that("summary() of a fitted model collects model, priors and diagnostics", 
   expect_identical(s$model, "saturated model, transparent parametrization")
   expect_identical(s$verification, "MNAR")
   expect_identical(s$priors$argument,
-                   c("frequency_prior", "verified_prior", "profile_prevalence_prior",
+                   c("frequency_prior", "verified_prior", "positive_prior",
                      "unverified_prevalence_prior (0,0,0)", "mnar(odds_ratio_prior)"))
   expect_identical(s$never_verified, "(0,0,0)")
   expect_named(s$diagnostics, c("chains", "draws", "backend", "max_rhat",
@@ -115,7 +115,7 @@ test_that("saturated models that differ only in what the data cannot inform are 
   expect_match(w, "Models a, c give the same probability", all = FALSE)
   expect_identical(cmp$table$elpd_loo[1], cmp$table$elpd_loo[2])
   other <- fit
-  other@model <- saturated(profile_prevalence_prior = prior_beta(0.5, 10))
+  other@model <- saturated(positive_prior = prior_beta(0.5, 10))
   expect_false(any(grepl("same probability", warnings_of(compare_models(fit, other)))))
 })
 
@@ -149,7 +149,7 @@ test_that("exact LOO of the saturated model agrees with PSIS-LOO", {
   expect_lt(abs(sum(cells$count * (psis$elpd - exact))), 0.5)
 
   # a prior on the logit scale: numerical integration
-  fit_n <- update(fit, model = saturated(profile_prevalence_prior = prior_normal(0, 1.5)))
+  fit_n <- update(fit, model = saturated(positive_prior = prior_normal(0, 1.5)))
   expect_equal(psis_loo(log(cell_probs(fit_n, cells, uniform)), 4L)$elpd,
                exact_loo(fit_n, cells, uniform), tolerance = 0.01)
 

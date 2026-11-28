@@ -2,11 +2,12 @@ test_that("simulate_study returns individual data", {
   set.seed(1)
   d <- simulate_study(n = 50, prevalence = 0.3, sensitivity = c(A = 0.9, B = 0.8),
                       specificity = c(0.9, 0.9), verification_prob = 0.5)
-  expect_identical(names(d), c("A", "B", "verified", "disease"))
+  expect_identical(names(d), c("A", "B", "verified", "disease", "reference"))
+  expect_identical(d$reference, d$disease)   # perfect reference by default
   expect_identical(nrow(d), 50L)
   expect_true(all(is.na(d$disease[d$verified == 0])))
   expect_false(anyNA(d$disease[d$verified == 1]))
-  expect_identical(names(simulate_study(5, 0.1, 0.9, 0.9, 1)), c("T1", "verified", "disease"))
+  expect_identical(names(simulate_study(5, 0.1, 0.9, 0.9, 1)), c("T1", "verified", "disease", "reference"))
 })
 
 test_that("simulate_study reproduces the parameters with many subjects", {
@@ -30,7 +31,7 @@ test_that("verification follows the profile and the odds ratio", {
   d <- simulate_study(n = 2000, prevalence = 0.3, sensitivity = c(0.8, 0.7),
                       specificity = c(0.8, 0.8), verification_prob = c(0, 1, 0, 1))
   expect_identical(d$verified, as.integer(d$T1 == 1))
-  b <- baysesp_data(d, c("T1", "T2"), "verified", "disease")
+  b <- baysesp_data(d, c("T1", "T2"), "reference", "verified")
   expect_identical(b@never_verified, c(TRUE, FALSE, TRUE, FALSE))
 
   # MNAR: odds of verification 3 times higher in the diseased
@@ -159,4 +160,31 @@ test_that("dependence mechanisms reject invalid values", {
     dependence = probit_dependence(diseased_correlation = -0.6)))), "positive definite")
   expect_error(do.call(simulate_study, c(args, list(
     dependence = probit_dependence(healthy_correlation = diag(2))))), "3 x 3")
+})
+
+test_that("the reference result follows the reference accuracy", {
+  set.seed(6)
+  n <- 2e5
+  d <- simulate_study(n = n, prevalence = 0.3, sensitivity = 0.8, specificity = 0.9,
+                      verification_prob = 1, reference_sensitivity = 0.85,
+                      reference_specificity = 0.95)
+  sick <- d$disease == 1
+  expect_lt(abs(mean(d$reference[sick]) - 0.85), 0.01)
+  expect_lt(abs(mean(d$reference[!sick]) - 0.05), 0.01)
+  expect_identical(is.na(d$reference), d$verified == 0L)
+
+  # one value per profile: perfect where T1 = 0, imperfect where T1 = 1
+  d <- simulate_study(n = n, prevalence = 0.3, sensitivity = 0.8, specificity = 0.9,
+                      verification_prob = 1, reference_sensitivity = c(1, 0.7),
+                      reference_specificity = c(1, 0.8))
+  sick <- d$disease == 1
+  expect_identical(d$reference[d$T1 == 0], d$disease[d$T1 == 0])
+  expect_lt(abs(mean(d$reference[sick & d$T1 == 1]) - 0.7), 0.01)
+  expect_lt(abs(mean(d$reference[!sick & d$T1 == 1]) - 0.2), 0.01)
+
+  expect_error(simulate_study(10, 0.1, 0.9, 0.9, 1, reference_sensitivity = 0.4,
+                              reference_specificity = 0.6), "greater than 1")
+  expect_error(simulate_study(10, 0.1, 0.9, 0.9, 1, reference_sensitivity = c(1, 1, 1)),
+               "one per profile")
+  expect_error(simulate_study(10, 0.1, c(reference = 0.9), 0.9, 1), "cannot be called")
 })

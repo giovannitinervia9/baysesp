@@ -57,7 +57,7 @@ test_that("imperfect() rejects incomplete or inconsistent specifications", {
 
 test_that("baysesp() stops with an imperfect reference", {
   x <- data.frame(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1), V = 1, D = c(0, 1, 0, 1))
-  d <- baysesp_data(x, c("T1", "T2"), "V", "D")
+  d <- baysesp_data(x, c("T1", "T2"), "D", "V")
   m <- saturated(reference = imperfect(sensitivity = 0.9, specificity = 0.98))
   expect_error(baysesp(d, m), "not available yet")
 })

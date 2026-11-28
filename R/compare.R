@@ -183,7 +183,7 @@ NULL
 #'                     sensitivity = c(A = 0.9, B = 0.8),
 #'                     specificity = c(A = 0.85, B = 0.95),
 #'                     verification_prob = c(0.2, 0.9, 0.9, 1))
-#' d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+#' d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 #' fit <- baysesp(d, seed = 1)
 #' fit_ci <- update(fit, model = loglinear(interaction_order = 1))
 #' cmp <- compare_models(saturated = fit, independence = fit_ci)
@@ -245,10 +245,10 @@ compare_models <- function(..., refit = TRUE, verified_prior = prior_beta(0.5, 2
 # Cells of the observed table: profile, type and count, without the verified
 # cells of the never-verified profiles.
 model_cells <- function(data) {
-  J <- length(data@n_diseased)
+  J <- length(data@n_positive)
   cells <- data.frame(profile = rep(seq_len(J), each = 3L),
                       cell = rep(c("diseased", "healthy", "unverified"), J),
-                      count = c(rbind(data@n_diseased, data@n_healthy, data@n_unverified)))
+                      count = c(rbind(data@n_positive, data@n_negative, data@n_unverified)))
   never <- data@never_verified[cells$profile]
   cells <- cells[!never | cells$cell == "unverified", ]
   cells$label <- profile_labels(data)[cells$profile]
@@ -300,7 +300,7 @@ cell_probs <- function(fit, cells, verified_prior, never = fit@data@never_verifi
 # Posterior draws (draws x profiles) of the free probability of verification
 # of each profile, with `prior` and the counts of `d`; 0 in the profiles `never`.
 verified_draws <- function(prior, d, S, never) {
-  s <- d@n_diseased + d@n_healthy
+  s <- d@n_positive + d@n_negative
   v <- vapply(seq_along(s), function(j) {
     if (never[j]) numeric(S) else posterior_sample(prior, s[j], d@n_unverified[j], S)
   }, numeric(S))
@@ -374,12 +374,12 @@ refit_loo <- function(fit, cell, verified_prior) {
   j <- cell$profile
   verified_cell <- cell$cell != "unverified"
   if (verified_cell && S7::S7_inherits(fit@model@verification, mnar) &&
-      d@n_diseased[j] + d@n_healthy[j] == 1L) {
+      d@n_positive[j] + d@n_negative[j] == 1L) {
     warning("Cell ", cell$label, " ", cell$cell, ": no new fit, because without its ",
             "subject the profile has no verified subject.", call. = FALSE)
     return(NA_real_)
   }
-  slot <- switch(cell$cell, diseased = "n_diseased", healthy = "n_healthy",
+  slot <- switch(cell$cell, diseased = "n_positive", healthy = "n_negative",
                  unverified = "n_unverified")
   counts <- S7::prop(d, slot)
   counts[j] <- counts[j] - 1L
@@ -396,8 +396,8 @@ refit_loo <- function(fit, cell, verified_prior) {
 exact_loo <- function(fit, cells, verified_prior) {
   d <- fit@data
   model <- fit@model
-  n1 <- d@n_diseased
-  n0 <- d@n_healthy
+  n1 <- d@n_positive
+  n0 <- d@n_negative
   u <- d@n_unverified
   N <- n1 + n0 + u
   a <- rep_len(model@frequency_prior@concentration, length(N))
@@ -410,7 +410,7 @@ exact_loo <- function(fit, cells, verified_prior) {
   vapply(seq_len(nrow(cells)), function(i) {
     j <- cells$profile[i]
     v <- verified_prior
-    p <- model@profile_prevalence_prior
+    p <- model@positive_prior
     frequency[j] + switch(cells$cell[i],
       diseased = term(v, verified[j], u[j], 1) + term(p, n1[j], n0[j], 1),
       healthy = term(v, verified[j], u[j], 1) + term(p, n1[j], n0[j], 0),
@@ -489,7 +489,7 @@ same_likelihood_warning <- function(fits, labels) {
     if (!S7::S7_inherits(m, saturated)) return(NA_character_)
     # their own verified_prior is replaced by the common one
     paste(deparse(list(m@frequency_prior@concentration,
-                       prior_label(m@profile_prevalence_prior))), collapse = "")
+                       prior_label(m@positive_prior))), collapse = "")
   }
   keys <- vapply(fits, key, character(1))
   for (k in unique(keys[!is.na(keys) & duplicated(keys)])) {

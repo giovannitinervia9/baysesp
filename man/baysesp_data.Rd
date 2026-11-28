@@ -4,57 +4,73 @@
 \alias{baysesp_data}
 \title{Study data}
 \usage{
-baysesp_data(data, tests, verified, disease, counts = NULL)
+baysesp_data(data, tests, reference, verified = NULL, counts = NULL)
 }
 \arguments{
 \item{data}{A data frame. By default one row per subject; with \code{counts}, one
-row per combination of test results, verification and disease status.}
+row per combination of test results, verification and reference result.}
 
-\item{tests}{Names of the columns with the test results.}
+\item{tests}{A character vector with the names of the columns with the test
+results, one per test, all different. No test may be called \code{reference}.}
 
-\item{verified}{Name of the column that says whether the subject was verified.}
+\item{reference}{A single string, the name of the column with the result of
+the reference standard (\code{1} positive, \code{0} negative). With a reference
+standard without errors it is the disease status. A missing value (\code{NA})
+always means that the subject was not verified.}
 
-\item{disease}{Name of the column with the disease status. It may be missing
-(\code{NA}) only for unverified subjects, and it is ignored for them.}
+\item{verified}{A single string, the name of the column that says whether
+the subject was verified (\code{1} verified, \code{0} not), or \code{NULL} (the default).
+With \code{NULL}, a subject is verified when its \code{reference} is not missing, and
+a message reports the number of verified subjects. When the column is
+given, it must not be missing, and a verified subject must have a
+non-missing \code{reference}; the \code{reference} of an unverified subject is
+ignored.}
 
-\item{counts}{Optional name of a column with the number of subjects in each
-row, for data that are already aggregated.}
+\item{counts}{A single string, the name of a column with the number of
+subjects in each row (non-negative whole numbers), for data that are
+already aggregated, or \code{NULL} (the default) for one row per subject.}
 }
 \value{
 An object of class \code{baysesp_data}.
 }
 \description{
 Summarizes a study in which \code{K} binary tests are performed on every subject
-and the disease status is ascertained by the reference standard only for the
-verified subjects (Begg and Greenes, 1983; Baker, 1995). The data are reduced, without loss of information, to the
-counts of verified diseased, verified healthy and unverified subjects for
-each of the \code{J = 2^K} response profiles.
+and the reference standard is applied only to the verified subjects (Begg
+and Greenes, 1983; Baker, 1995). The data are reduced, without loss of
+information, to the counts of verified subjects with a positive and with a
+negative reference result and of unverified subjects for each of the
+\code{J = 2^K} response profiles.
 }
 \details{
-Test results, verification and disease status must be coded as
-\code{0}/\code{1} or as logical values, with \code{1} (\code{TRUE}) meaning positive, verified
-and diseased.
+Test results, verification and the reference result must be coded
+as \code{0}/\code{1} or as logical values, with \code{1} (\code{TRUE}) meaning a positive test,
+a verified subject and a positive reference result.
 
 The object has the properties \verb{@tests}, \verb{@profiles} (a \verb{J x K} matrix of the
 response profiles, in binary order: the first row has all tests negative
-and the first test varies fastest), \verb{@n_diseased}, \verb{@n_healthy} and
-\verb{@n_unverified} (counts for each profile) and the read-only \verb{@never_verified}
-(profiles without any verified subject). \code{as.data.frame()} returns the
-aggregated table.
+and the first test varies fastest), \verb{@n_positive}, \verb{@n_negative} and
+\verb{@n_unverified} (counts for each profile of verified subjects with a
+positive and a negative reference result, and of unverified subjects), and
+the read-only \verb{@never_verified} (profiles without any verified subject)
+and \verb{@complete_verification} (\code{TRUE} when every subject is verified).
+\code{as.data.frame()} returns the aggregated table.
 }
 \examples{
 d <- simulate_study(n = 1000, prevalence = 0.1,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.95, B = 0.9),
                     verification_prob = c(0.1, 0.8, 0.8, 1))
-baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+baysesp_data(d, tests = c("A", "B"), reference = "reference", verified = "verified")
+
+# without `verified`: a missing reference result means not verified
+baysesp_data(d, tests = c("A", "B"), reference = "reference")
 
 # aggregated data
 agg <- data.frame(T1 = c(0, 1, 0, 1, 0, 1),
                   V  = c(1, 1, 1, 1, 0, 0),
-                  D  = c(0, 0, 1, 1, NA, NA),
+                  R  = c(0, 0, 1, 1, NA, NA),
                   n  = c(40, 5, 2, 30, 300, 20))
-baysesp_data(agg, tests = "T1", verified = "V", disease = "D", counts = "n")
+baysesp_data(agg, tests = "T1", reference = "R", verified = "V", counts = "n")
 }
 \references{
 Baker, S. G. (1995). Evaluating multiple diagnostic tests with partial verification. \emph{Biometrics}, 51(1), 330–337. \doi{10.2307/2533339}

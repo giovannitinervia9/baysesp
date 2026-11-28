@@ -4,11 +4,17 @@
 \alias{accuracy_model}
 \title{Accuracy models}
 \usage{
-accuracy_model(verification = verification_mechanism())
+accuracy_model(
+  verification = verification_mechanism(),
+  reference = reference_standard()
+)
 }
 \arguments{
 \item{verification}{Verification mechanism: an object created with \code{\link[=mar]{mar()}}
 or \code{\link[=mnar]{mnar()}}.}
+
+\item{reference}{Reference standard: an object created with \code{\link[=perfect]{perfect()}} or
+\code{\link[=imperfect]{imperfect()}}.}
 }
 \description{
 \code{accuracy_model} is the abstract parent class of the models for the joint
@@ -20,8 +26,11 @@ created directly: the concrete models are \code{\link[=saturated]{saturated()}},
 Every model has the property \code{verification}, an object of class
 \code{verification_mechanism} (\code{mar()} or \code{mnar()}) that states how the
 probability of being verified depends on the test results and on the
-disease status. A model object holds the priors and the verification
-mechanism; the data are supplied to \code{baysesp()}, which fits the model.
+disease status. Every model also has the property \code{reference}, an object of
+class \code{reference_standard} (\code{perfect()} or \code{imperfect()}) that states the
+accuracy of the reference standard. A model object holds the priors, the
+verification mechanism and the reference standard; the data are supplied to
+\code{baysesp()}, which fits the model.
 }
 \seealso{
 \code{\link[=saturated]{saturated()}}, \code{\link[=loglinear]{loglinear()}}, \code{\link[=random_effects]{random_effects()}}

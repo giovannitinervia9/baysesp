@@ -10,7 +10,8 @@ random_effects(
   specificity_prior = prior_beta(0.5, 2),
   loadings_prior = prior_normal(0, 1),
   positive_loadings = TRUE,
-  verification = mar()
+  verification = mar(),
+  reference = perfect()
 )
 }
 \arguments{
@@ -45,6 +46,10 @@ needed and how the two options behave.}
 (default, \code{mar()}) or \code{mnar()}. The priors of the verification mechanism
 (for example \code{verification = mnar(odds_ratio_prior = prior_normal(0, 1), by_profile = TRUE)}) are set in
 that object, not in this function.}
+
+\item{reference}{Reference standard: \code{perfect()} (the default), a
+reference standard without errors, or \code{imperfect()}, one that can
+misclassify.}
 }
 \value{
 An object of class \code{random_effects}.

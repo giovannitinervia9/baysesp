@@ -1,4 +1,4 @@
-#' @include priors.R verification.R generics.R
+#' @include priors.R verification.R reference.R generics.R
 NULL
 
 # Accuracy models ----------------------------------------------------------------
@@ -17,17 +17,23 @@ NULL
 #' Every model has the property `verification`, an object of class
 #' `verification_mechanism` (`mar()` or `mnar()`) that states how the
 #' probability of being verified depends on the test results and on the
-#' disease status. A model object holds the priors and the verification
-#' mechanism; the data are supplied to `baysesp()`, which fits the model.
+#' disease status. Every model also has the property `reference`, an object of
+#' class `reference_standard` (`perfect()` or `imperfect()`) that states the
+#' accuracy of the reference standard. A model object holds the priors, the
+#' verification mechanism and the reference standard; the data are supplied to
+#' `baysesp()`, which fits the model.
 #'
 #' @param verification Verification mechanism: an object created with [mar()]
 #'   or [mnar()].
+#' @param reference Reference standard: an object created with [perfect()] or
+#'   [imperfect()].
 #' @seealso [saturated()], [loglinear()], [random_effects()]
 #' @export
 accuracy_model <- S7::new_class(
   "accuracy_model",
   abstract = TRUE,
-  properties = list(verification = verification_mechanism)
+  properties = list(verification = verification_mechanism,
+                    reference = reference_standard)
 )
 
 #' Saturated model
@@ -142,6 +148,10 @@ accuracy_model <- S7::new_class(
 #' @param verification Verification mechanism: `mar()` (the default), where
 #'   verification depends only on the test results, or `mnar()`, where it also
 #'   depends on the disease status. See Details for what changes.
+#' @param reference Reference standard: `perfect()` (the default), a
+#'   reference standard without errors, or `imperfect()`, one that can
+#'   misclassify. With `reference = perfect()` the result of the reference
+#'   standard is the disease status, which is the case described in Details.
 #' @return An object of class `saturated`.
 #' @references
 #' Begg, C. B. and Greenes, R. A. (1983). Assessment of diagnostic tests when disease verification is subject to selection bias. *Biometrics*, 39(1), 207–215. \doi{10.2307/2530820}
@@ -171,10 +181,12 @@ saturated <- S7::new_class(
                          verified_prior = prior_beta(0.5, 2),
                          profile_prevalence_prior = prior_beta(0.5, 1),
                          unverified_prevalence_prior = NULL,
-                         verification = mar()) {
+                         verification = mar(),
+                         reference = perfect()) {
     S7::new_object(
       S7::S7_object(),
       verification = verification,
+      reference = reference,
       frequency_prior = frequency_prior,
       verified_prior = verified_prior,
       profile_prevalence_prior = profile_prevalence_prior,
@@ -229,6 +241,7 @@ S7::method(print_generic, saturated) <- function(x, ...) {
       "  profile_prevalence_prior:    ", prior_label(x@profile_prevalence_prior), "\n",
       "  unverified_prevalence_prior: ", q, "\n",
       "  verification:                ", sub("^baysesp::", "", class(x@verification)[1]),
-      "\n", sep = "")
+      "\n",
+      "  reference:                   ", reference_label(x@reference), "\n", sep = "")
   invisible(x)
 }

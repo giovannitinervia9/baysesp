@@ -61,6 +61,7 @@ Collate:
     'generics.R'
     'data.R'
     'priors.R'
+    'reference.R'
     'verification.R'
     'models.R'
     'fit.R'

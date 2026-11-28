@@ -9,7 +9,8 @@ saturated(
   verified_prior = prior_beta(0.5, 2),
   profile_prevalence_prior = prior_beta(0.5, 1),
   unverified_prevalence_prior = NULL,
-  verification = mar()
+  verification = mar(),
+  reference = perfect()
 )
 }
 \arguments{
@@ -61,6 +62,11 @@ plausible value and an upper bound.}
 \item{verification}{Verification mechanism: \code{mar()} (the default), where
 verification depends only on the test results, or \code{mnar()}, where it also
 depends on the disease status. See Details for what changes.}
+
+\item{reference}{Reference standard: \code{perfect()} (the default), a
+reference standard without errors, or \code{imperfect()}, one that can
+misclassify. With \code{reference = perfect()} the result of the reference
+standard is the disease status, which is the case described in Details.}
 }
 \value{
 An object of class \code{saturated}.

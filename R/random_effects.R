@@ -146,6 +146,9 @@ NULL
 #'   (default, `mar()`) or `mnar()`. The priors of the verification mechanism
 #'   (for example `verification = mnar(odds_ratio_prior = prior_normal(0, 1), by_profile = TRUE)`) are set in
 #'   that object, not in this function.
+#' @param reference Reference standard: `perfect()` (the default), a
+#'   reference standard without errors, or `imperfect()`, one that can
+#'   misclassify.
 #' @return An object of class `random_effects`.
 #' @references
 #' Albert, P. S. and Dodd, L. E. (2004). A cautionary note on the robustness of latent class models for estimating diagnostic error without a gold standard. *Biometrics*, 60(2), 427–435. \doi{10.1111/j.0006-341X.2004.00187.x}
@@ -178,10 +181,12 @@ random_effects <- S7::new_class(
                          specificity_prior = prior_beta(0.5, 2),
                          loadings_prior = prior_normal(0, 1),
                          positive_loadings = TRUE,
-                         verification = mar()) {
+                         verification = mar(),
+                         reference = perfect()) {
     S7::new_object(
       S7::S7_object(),
       verification = verification,
+      reference = reference,
       prevalence_prior = prevalence_prior,
       sensitivity_prior = sensitivity_prior,
       specificity_prior = specificity_prior,
@@ -216,6 +221,7 @@ S7::method(print_generic, random_effects) <- function(x, ...) {
       if (x@positive_loadings) ", all loadings positive" else ", first loading positive",
       "\n",
       "  verification:      ", sub("^baysesp::", "", class(x@verification)[1]),
-      "\n", sep = "")
+      "\n",
+      "  reference:         ", reference_label(x@reference), "\n", sep = "")
   invisible(x)
 }

@@ -127,6 +127,9 @@ NULL
 #' @param verification The verification mechanism: `mar()` (default), with
 #'   verification that depends only on the test profile, or `mnar()`, with
 #'   verification that may also depend on the disease status.
+#' @param reference Reference standard: `perfect()` (the default), a
+#'   reference standard without errors, or `imperfect()`, one that can
+#'   misclassify.
 #' @return An object of class `loglinear`.
 #' @references
 #' Albert, P. S. and Dodd, L. E. (2004). A cautionary note on the robustness of latent class models for estimating diagnostic error without a gold standard. *Biometrics*, 60(2), 427–435. \doi{10.1111/j.0006-341X.2004.00187.x}
@@ -167,7 +170,8 @@ loglinear <- S7::new_class(
                          sensitivity_prior = prior_beta(0.5, 2),
                          specificity_prior = prior_beta(0.5, 2),
                          interactions_prior = prior_normal(0, 1),
-                         verification = mar()) {
+                         verification = mar(),
+                         reference = perfect()) {
     if (!is_scalar_number(interaction_order) || interaction_order < 1 ||
         interaction_order != round(interaction_order)) {
       stop("`interaction_order` must be a positive whole number.", call. = FALSE)
@@ -175,6 +179,7 @@ loglinear <- S7::new_class(
     S7::new_object(
       S7::S7_object(),
       verification = verification,
+      reference = reference,
       interaction_order = as.integer(interaction_order),
       prevalence_prior = prevalence_prior,
       sensitivity_prior = sensitivity_prior,
@@ -204,6 +209,7 @@ S7::method(print_generic, loglinear) <- function(x, ...) {
       "  specificity_prior:  ", priors_label(x@specificity_prior), "\n",
       "  interactions_prior: ", prior_label(x@interactions_prior), "\n",
       "  verification:       ", sub("^baysesp::", "", class(x@verification)[1]),
-      "\n", sep = "")
+      "\n",
+      "  reference:          ", reference_label(x@reference), "\n", sep = "")
   invisible(x)
 }

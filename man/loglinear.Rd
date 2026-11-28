@@ -10,7 +10,8 @@ loglinear(
   sensitivity_prior = prior_beta(0.5, 2),
   specificity_prior = prior_beta(0.5, 2),
   interactions_prior = prior_normal(0, 1),
-  verification = mar()
+  verification = mar(),
+  reference = perfect()
 )
 }
 \arguments{
@@ -41,6 +42,10 @@ class-specific interaction of order 2 or higher. Default
 \item{verification}{The verification mechanism: \code{mar()} (default), with
 verification that depends only on the test profile, or \code{mnar()}, with
 verification that may also depend on the disease status.}
+
+\item{reference}{Reference standard: \code{perfect()} (the default), a
+reference standard without errors, or \code{imperfect()}, one that can
+misclassify.}
 }
 \value{
 An object of class \code{loglinear}.

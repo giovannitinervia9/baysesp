@@ -13,7 +13,7 @@ rho_prior_stan <- function(x, s0, s1, prior) {
     "data { int n; vector[n] x; real s0; real s1; int family; vector[3] params; }",
     "generated quantities {",
     "  vector[n] lp;",
-    "  for (i in 1:n) lp[i] = rho_prior_lpdf(x[i] | s0, s1, family, params);",
+    "  for (i in 1:n) lp[i] = rho_prior_lpdf(x[i] | log(s0), log1m(s1), log(s1 - s0), family, params);",
     "}"
   ), model_file)
   model <- cmdstanr::cmdstan_model(

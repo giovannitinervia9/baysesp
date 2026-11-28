@@ -41,7 +41,8 @@
   real cells_ref_lp(real logit_prevalence, vector log_theta0, vector log_theta1,
                     array[] int n1, array[] int n0, array[] int u,
                     array[] int verified_pos, int mnar, int n_beta, real beta_value,
-                    vector alpha, vector beta, vector s0, vector s1) {
+                    vector alpha, vector beta, vector log_s0, vector log1m_s0,
+                    vector log_s1, vector log1m_s1) {
     real log_p1 = log_inv_logit(logit_prevalence);
     real log_p0 = log1m_inv_logit(logit_prevalence);
     real lp = 0;
@@ -50,7 +51,7 @@
       real lp0 = log_p0 + log_theta0[j];         // log P(D = 0, T = t)
       int a = verified_pos[j];
       if (a == 0) {
-        lp += u[j] * log_sum_exp(lp1, lp0);
+        if (u[j] > 0) lp += u[j] * log_sum_exp(lp1, lp0);
       } else {
         real l1 = 0;                             // log lambda_{t,1}
         real l0 = 0;                             // log lambda_{t,0}
@@ -63,9 +64,10 @@
           m1 = log1m_inv_logit(alpha[a] + b);
           m0 = log1m_inv_logit(alpha[a]);
         }
-        lp += n1[j] * log_sum_exp(lp1 + l1 + log(s1[j]), lp0 + l0 + log(s0[j]));
-        lp += n0[j] * log_sum_exp(lp1 + l1 + log1m(s1[j]), lp0 + l0 + log1m(s0[j]));
-        lp += u[j] * log_sum_exp(lp1 + m1, lp0 + m0);
+        // empty cells are skipped: 0 * log(0) would be NaN
+        if (n1[j] > 0) lp += n1[j] * log_sum_exp(lp1 + l1 + log_s1[j], lp0 + l0 + log_s0[j]);
+        if (n0[j] > 0) lp += n0[j] * log_sum_exp(lp1 + l1 + log1m_s1[j], lp0 + l0 + log1m_s0[j]);
+        if (u[j] > 0) lp += u[j] * log_sum_exp(lp1 + m1, lp0 + m0);
       }
     }
     return lp;

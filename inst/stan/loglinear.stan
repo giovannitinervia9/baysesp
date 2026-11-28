@@ -91,7 +91,7 @@ model {
     } else {
       target += cells_ref_lp(logit_prevalence, log_softmax(X * eta0), log_softmax(X * eta1),
                              n1, n0, u, verified_pos, mnar, n_beta, beta_value, alpha, beta,
-                             s0, s1);
+                             log_s0, log1m_s0, log_s1, log1m_s1);
     }
   }
 }

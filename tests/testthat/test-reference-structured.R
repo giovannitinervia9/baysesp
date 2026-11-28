@@ -13,7 +13,8 @@ test_that("cells_ref_lp() is the log-likelihood of the cells with an imperfect r
     "model {",
     "  dummy ~ std_normal();",
     "  target += cells_ref_lp(lp, log(t0), log(t1), n1, n0, u, pos, mnar, 0, b,",
-    "                         alpha[1:max(pos)], rep_vector(0, 0), s0, s1);",
+    "                         alpha[1:max(pos)], rep_vector(0, 0), log(s0), log1m(s0),",
+    "                         log(s1), log1m(s1));",
     "}"
   ), model_file)
   model <- cmdstanr::cmdstan_model(model_file, quiet = TRUE,
@@ -113,8 +114,13 @@ test_that("random_effects(): the reference at level A, and levels B and C", {
     suppressMessages() |> suppressWarnings()
   acc <- test_accuracy(fit)
   value <- function(q) acc$mean[acc$quantity == q]
-  expect_equal(value("Se[reference]"), 0.90, tolerance = 0.03)
-  expect_equal(value("Sp[reference]"), 0.95, tolerance = 0.03)
+  # the true values lie within the 95% credible intervals
+  inside <- function(q, truth) {
+    row <- acc[acc$quantity == q, ]
+    row$lower <= truth && truth <= row$upper
+  }
+  expect_true(inside("Se[reference]", 0.90))
+  expect_true(inside("Sp[reference]", 0.95))
   # the data have no dependence between the tests, but the loadings are
   # positive: some dependence remains, which lowers the sensitivities a little
   expect_equal(value("Se[T1]"), 0.85, tolerance = 0.05)

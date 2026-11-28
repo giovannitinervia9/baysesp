@@ -151,3 +151,42 @@ test_that("P18: the prior of the reference accuracy is truncated to Se + Sp > 1"
   expect_equal(truncated_summary(prior_beta(0.5, 2), prior_beta(0.5, 2), 0.95),
                c(2 / 3, sqrt(0.5), sqrt(0.025), sqrt(0.975)), tolerance = 1e-6)
 })
+
+# log_prob and its gradient of saturated.stan at given constrained values.
+log_prob_at <- function(reference, values) {
+  d <- baysesp_data(data.frame(t1 = c(0, 1, 0, 1), V = 1, R = c(1, 1, 0, 0),
+                               n = c(5L, 25L, 25L, 5L)),
+                    tests = "t1", reference = "R", verified = "V", counts = "n")
+  sdata <- model_data(saturated(reference = reference), d) |> suppressMessages()
+  sf <- suppressMessages(suppressWarnings(rstan::sampling(stanmodels$saturated,
+                                                          data = sdata, chains = 0)))
+  pars <- utils::modifyList(rstan::constrain_pars(sf, rep(0, rstan::get_num_upars(sf))),
+                            c(list(omega = c(0.5, 0.5), logit_phi1 = c(0, 0)), values))
+  u <- rstan::unconstrain_pars(sf, pars)
+  list(lp = rstan::log_prob(sf, u, adjust_transform = TRUE),
+       grad = rstan::grad_log_prob(sf, u, adjust_transform = TRUE))
+}
+
+test_that("P11: level C stays finite when the truncation point is far in the tail", {
+  skip_on_cran()
+  r <- imperfect(sensitivity_prior = prior_beta(0.85, 10), specificity_prior = prior_beta(0.85, 10),
+                 dependence = "profile", heterogeneity_prior = prior_normal(0, 0.5))
+  # l = (-logit Se_1 - m0) / tau0 = 10 and 40
+  for (z1 in c(-4, -10)) {
+    out <- log_prob_at(r, list(m1 = as.array(1), m0 = as.array(1), tau1 = as.array(1),
+                               tau0 = as.array(0.2), z = c(z1, 0), u_sp = c(0.5, 0.5)))
+    expect_true(is.finite(out$lp))
+    expect_true(all(is.finite(out$grad)))
+  }
+})
+
+test_that("P12: level B stays finite when s1 and s0 both round to 1", {
+  skip_on_cran()
+  r <- imperfect(sensitivity_prior = prior_beta(0.9, 20), specificity_prior = prior_beta(0.9, 20),
+                 dependence = "test", dependence_prior = prior_normal(0, 1))
+  # logits 20 and 21 (profile 0), 37 and 39 (profile 1): inv_logit rounds to 1
+  out <- log_prob_at(r, list(mu0 = as.array(20), mu1 = as.array(21), gamma0 = as.array(17),
+                             gamma1 = as.array(18)))
+  expect_true(is.finite(out$lp))
+  expect_true(all(is.finite(out$grad)))
+})

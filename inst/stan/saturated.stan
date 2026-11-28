@@ -93,7 +93,8 @@ model {
       logit_phi1[a] ~ prior(prevalence_family, prevalence_params);
     } else {
       // the prior is on rho (parametrization (a)): change of variables to phi1
-      logit_phi1[a] ~ rho_prior(s0[verified_idx[a]], s1[verified_idx[a]],
+      logit_phi1[a] ~ rho_prior(log_s0[verified_idx[a]], log1m_s1[verified_idx[a]],
+                                log_width[verified_idx[a]],
                                 prevalence_family, prevalence_params);
     }
   }
@@ -112,7 +113,8 @@ model {
       if (reference == 0) {
         n1[j] ~ binomial_logit(n1[j] + n0[j], logit_phi1[a]);
       } else {
-        n1[j] ~ binomial(n1[j] + n0[j], s0[j] + (s1[j] - s0[j]) * inv_logit(logit_phi1[a]));
+        vector[2] r = log_rho(logit_phi1[a], log_s0[j], log1m_s1[j], log_width[j]);
+        n1[j] ~ binomial_logit(n1[j] + n0[j], r[1] - r[2]);
       }
     }
   }

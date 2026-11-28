@@ -35,6 +35,20 @@ it is also a prior simulation, which shows the prior that their priors induce on
 accuracy.
 }
 \details{
+With \code{reference = imperfect()} and priors on the sensitivity and
+specificity of the reference standard, the rows \code{Se[reference]} and
+\code{Sp[reference]} compare the posterior with these priors, not with the draws
+of the prior fit. The prior on the proportion of positive reference results
+among the verified subjects of each profile, \code{positive_prior}, restricts the
+joint prior to the values compatible with it: with \eqn{J_v} profiles with
+verified subjects and uniform \code{positive_prior}, the joint prior of the
+sensitivity \eqn{Se_R} and specificity \eqn{Sp_R} of the reference standard
+is proportional to
+\eqn{p(Se_R)\, p(Sp_R)\, (Se_R + Sp_R - 1)^{J_v}}, which favours accurate
+reference standards more than the priors given. With many subjects the
+posterior tends to the priors given, restricted to the values compatible
+with the data.
+
 The accuracy is defined for a \emph{rule} \eqn{R}, which declares a subject
 positive or negative from the response profile \eqn{t}, the vector of the
 results of the tests: \eqn{r_R(t) = 1} if the profile is declared positive,

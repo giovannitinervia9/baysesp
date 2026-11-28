@@ -206,7 +206,8 @@ transparent_draws <- function(fit) {
   n_beta <- sum(startsWith(colnames(m), "beta["))
   if (n_beta > 0L) beta[, !never] <- get("beta", n_beta)
   list(omega = get("omega", J), v = get("v", J), phi1 = get("phi1", J),
-       q = get("q", sum(never)), beta = beta)
+       q = get("q", sum(never)), beta = beta,
+       rho = if ("rho[1]" %in% colnames(m)) get("rho", J))
 }
 
 # Proportion of diseased in each profile, psi, for given beta (draws x profiles);

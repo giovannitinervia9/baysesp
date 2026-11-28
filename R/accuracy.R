@@ -29,8 +29,20 @@ NULL
 #'   `mean`, `median`, `lower` and `upper` (equal-tailed credible interval) and
 #'   `identified`: `TRUE` if the quantity is estimated from the data alone,
 #'   `FALSE` if it also depends on the prior of a parameter that the data cannot
-#'   estimate (the proportion of diseased in never-verified profiles)
-#'   (Buzoianu and Kadane, 2008; Gustafson, 2015).
+#'   estimate (the proportion of diseased in never-verified profiles, the odds
+#'   ratio of verification with `verification = mnar()`, the accuracy of the
+#'   reference standard with `reference = imperfect()`) or on the value fixed
+#'   for it (Buzoianu and Kadane, 2008; Gustafson, 2015). With
+#'   `reference = perfect()` and `verification = mar()` the reference standard
+#'   is assumed to have no errors; this assumption is not counted in
+#'   `identified`. With `reference = imperfect()` and priors on its sensitivity
+#'   and specificity, the table ends with the rows `Se[reference]` and
+#'   `Sp[reference]`: the posterior of the sensitivity
+#'   \eqn{\sum_t \theta_{1,t}\, s_{1,t}} and of the specificity
+#'   \eqn{\sum_t \theta_{0,t}\, (1 - s_{0,t})} of the reference standard, where
+#'   \eqn{s_{d,t} = P(R = 1 \mid D = d, T = t)} is the probability of a positive
+#'   reference result in class \eqn{d} and profile \eqn{t}.
+#'   With fixed values these rows are left out, since they are the fixed values.
 #' @references
 #' Begg, C. B. and Greenes, R. A. (1983). Assessment of diagnostic tests when disease verification is subject to selection bias. *Biometrics*, 39(1), 207–215. \doi{10.2307/2530820}
 #'
@@ -61,8 +73,19 @@ test_accuracy <- function(fit, level = 0.95) {
   x <- accuracy_draws(fit, fit@data@tests, level)
   out <- by_rule(list(Se = x$tpr, Sp = 1 - x$fpr, PPV = x$ppv, NPV = x$npv),
                  list(x$all, x$all, x$ppv_identified, x$all))
-  summarise_draws(cbind(prevalence = x$prevalence, out$draws), level,
-                  identified = c(x$all[1], out$identified))
+  ref <- reference_accuracy_draws(fit)
+  summarise_draws(cbind(prevalence = x$prevalence, out$draws, ref), level,
+                  identified = c(x$all[1], out$identified, rep(FALSE, NCOL(ref) * !is.null(ref))))
+}
+
+# Draws of the sensitivity and specificity of the reference standard, when they
+# are parameters (imperfect() with priors); NULL otherwise.
+reference_accuracy_draws <- function(fit) {
+  if (!"reference_sensitivity" %in% posterior::variables(fit@draws)) return(NULL)
+  m <- unclass(posterior::as_draws_matrix(posterior::subset_draws(
+    fit@draws, c("reference_sensitivity", "reference_specificity"))))
+  colnames(m) <- c("Se[reference]", "Sp[reference]")
+  m
 }
 
 #' Accuracy of diagnostic rules
@@ -206,7 +229,10 @@ accuracy_draws <- function(fit, rules, level) {
   tpr <- d$theta_diseased %*% rmat
   fpr <- d$theta_healthy %*% rmat
   colnames(tpr) <- colnames(fpr) <- colnames(rmat)
-  mar_model <- S7::S7_inherits(fit@model@verification, mar)
+  # the accuracy of an imperfect reference standard is not identified (D7):
+  # with fixed values the quantities depend on them, as with a fixed odds ratio
+  mar_model <- S7::S7_inherits(fit@model@verification, mar) &&
+    S7::S7_inherits(fit@model@reference, perfect)
   list(
     prevalence = p, tpr = tpr, fpr = fpr,
     ppv = p * tpr / (p * tpr + (1 - p) * fpr),

@@ -173,7 +173,35 @@ accuracy_bounds <- function(fit, rules = fit@data@tests, odds_ratio = NULL,
 #'   that \eqn{R} is more sensitive than \eqn{R'}, \eqn{rFPR > 1} that it is
 #'   less specific, whatever the proportion of diseased in the never-verified
 #'   profiles.
+#' @details **Imperfect reference standard.** When the reference standard
+#'   can misclassify, with the same sensitivity \eqn{Se_{Ref}} and specificity
+#'   \eqn{Sp_{Ref}} in every profile, the data estimate the proportion
+#'   \eqn{\rho_t} of positive reference results among the verified subjects
+#'   with profile \eqn{t}, and
+#'   \eqn{\psi_t = (\rho_t - 1 + Sp_{Ref}) / (Se_{Ref} + Sp_{Ref} - 1)}.
+#'   With verification that does not depend on the disease (`odds_ratio = 1`)
+#'   the common factor \eqn{Se_{Ref} + Sp_{Ref} - 1} cancels out, and
+#'   \deqn{rTPR = \frac{\sum_{t: r_R(t) = 1} \omega_t (\rho_t - 1 + Sp_{Ref})}{\sum_{t: r_{R'}(t) = 1} \omega_t (\rho_t - 1 + Sp_{Ref})}, \qquad
+#'   rFPR = \frac{\sum_{t: r_R(t) = 1} \omega_t (Se_{Ref} - \rho_t)}{\sum_{t: r_{R'}(t) = 1} \omega_t (Se_{Ref} - \rho_t)}:}
+#'   the ratios of the sensitivities depend only on the specificity of the
+#'   reference standard, the ratios of the false positive rates only on its
+#'   sensitivity. With `odds_ratio` different from 1 both ratios depend on
+#'   both. The data cannot estimate the accuracy of the reference standard, so
+#'   the ratios are computed for fixed values, `reference_sensitivity` and
+#'   `reference_specificity`. Posterior draws in which the values given are not
+#'   compatible with the data (a proportion of diseased outside 0 and 1 in some
+#'   profile) are left out, with a warning.
 #' @inheritParams accuracy_bounds
+#' @param reference_sensitivity,reference_specificity Sensitivity and
+#'   specificity of the reference standard: each a single number in (0, 1], or
+#'   `NULL` (the default). With a model fitted with `reference = perfect()` and
+#'   both `NULL`, the reference standard is taken as perfect. With
+#'   `reference = imperfect()` at least one is required: `reference_specificity`
+#'   gives the ratios of the sensitivities (rTPR), `reference_sensitivity` those
+#'   of the false positive rates (rFPR), and with `odds_ratio` different from 1
+#'   both are required. They can also be given for a model fitted with
+#'   `reference = perfect()`, to see how the ratios change if the reference
+#'   standard is not perfect.
 #' @return A data frame with one row per ratio and pair of rules and columns
 #'   `quantity`, `mean`, `median`, `lower`, `upper` and `probability`, the
 #'   posterior probability that the ratio is greater than 1: for rTPR, that the
@@ -206,8 +234,10 @@ accuracy_bounds <- function(fit, rules = fit@data@tests, odds_ratio = NULL,
 #' }
 #' @export
 accuracy_ratios <- function(fit, rules = fit@data@tests, odds_ratio = NULL,
-                                  level = 0.95) {
-  x <- identification_draws(fit, rules, odds_ratio, level)
+                            reference_sensitivity = NULL, reference_specificity = NULL,
+                            level = 0.95) {
+  x <- identification_draws(fit, rules, odds_ratio, level,
+                            reference_ratios(fit, reference_sensitivity, reference_specificity))
   keep <- which(x$avoids_never)
   if (length(keep) < 2L) {
     stop("At least two rules that declare no never-verified profile positive are needed.",
@@ -218,9 +248,9 @@ accuracy_ratios <- function(fit, rules = fit@data@tests, odds_ratio = NULL,
   draws <- do.call(cbind, lapply(seq_len(ncol(pairs)), function(i) {
     a <- pairs[1, i]
     b <- pairs[2, i]
-    r <- cbind(x$A[, a] / x$A[, b], x$B[, a] / x$B[, b])
-    colnames(r) <- sprintf("%s[%s] / %s[%s]", c("TPR", "FPR"), names[a],
-                           c("TPR", "FPR"), names[b])
+    r <- cbind(TPR = if (!is.null(x$A)) x$A[, a] / x$A[, b],
+               FPR = if (!is.null(x$B)) x$B[, a] / x$B[, b])
+    colnames(r) <- sprintf("%s[%s] / %s[%s]", colnames(r), names[a], colnames(r), names[b])
     r
   }))
   out <- summarise_draws(draws, level, identified = TRUE)
@@ -230,13 +260,19 @@ accuracy_ratios <- function(fit, rules = fit@data@tests, odds_ratio = NULL,
 }
 
 # A_R, B_R, c and omega_0 of Proposition 7.1, draw by draw, for a fixed odds ratio.
-identification_draws <- function(fit, rules, odds_ratio, level) {
+# With `reference` (from reference_ratios()), the reference standard has the
+# given sensitivity and specificity: under MAR A_R and B_R are computed up to
+# the factor Se + Sp - 1, which cancels in the ratios (specification,
+# Proposition 10.4), and A_R (B_R) is NULL when the specificity (sensitivity)
+# is not given.
+identification_draws <- function(fit, rules, odds_ratio, level, reference = NULL) {
   check_saturated_fit(fit, "This function")
   check_level(level)
   beta <- log(resolve_odds_ratio(fit, odds_ratio))
   rmat <- rule_matrix(as_rules(rules), fit@data)
   never <- fit@data@never_verified
   t <- transparent_draws(fit)
+  if (!is.null(reference)) return(reference_identification(t, reference, beta, rmat, fit@data))
   psi <- profile_prevalence(t, beta, never)
   healthy <- t$omega * (1 - psi)
   healthy[, never] <- 0
@@ -258,4 +294,141 @@ resolve_odds_ratio <- function(fit, odds_ratio) {
     stop("`odds_ratio` must be a single positive number.", call. = FALSE)
   }
   odds_ratio
+}
+
+#' Values of the reference accuracy compatible with the data
+#'
+#' Gives the smallest sensitivity and the smallest specificity of the
+#' reference standard that are compatible with the data, when the reference
+#' standard has the same accuracy in every response profile. Every pair of
+#' values at or above these limits explains the data equally well; pairs
+#' below them are excluded by the data.
+#'
+#' @details
+#' Let \eqn{Se_R} and \eqn{Sp_R} be the sensitivity and the specificity of
+#' the reference standard, the same in every response profile \eqn{t}, and
+#' \eqn{\psi_t = P(D = 1 \mid T = t)} the proportion of diseased in profile
+#' \eqn{t}. Among the subjects with profile \eqn{t}, the proportion of positive
+#' reference results is
+#' \deqn{\rho_t = Se_R\, \psi_t + (1 - Sp_R)(1 - \psi_t),}
+#' a weighted mean of \eqn{Se_R} and \eqn{1 - Sp_R}, so it lies between them.
+#' The data estimate \eqn{\rho_t} for every profile with verified subjects,
+#' and a pair \eqn{(Se_R, Sp_R)} gives proportions of diseased between 0 and 1
+#' in all of them if and only if
+#' \deqn{Se_R \ge \max_t \rho_t, \qquad Sp_R \ge 1 - \min_t \rho_t,}
+#' over the profiles with verified subjects. This rectangle is the identified
+#' set of \eqn{(Se_R, Sp_R)}: the data cannot tell apart the pairs inside it.
+#' For example, if 85% of the verified subjects positive to both tests are
+#' positive to the reference standard, its sensitivity is at least 0.85: even
+#' among diseased subjects only, a less sensitive reference standard would not
+#' give so many positive results.
+#'
+#' The two limits are computed from every posterior draw of \eqn{\rho_t}, and
+#' their posterior is summarised by its mean and median and an equal-tailed
+#' credible interval with probability `level`. The limits are identified: they
+#' depend on the data alone. The rectangle is narrow when some profile has
+#' almost only positive reference results and another almost only negative
+#' ones, that is, when the tests separate the subjects well (Gustafson, 2015).
+#'
+#' @param fit A model fitted with [baysesp()]: a saturated model, with
+#'   `reference = imperfect()` and `dependence = "none"`, with fixed values or
+#'   with priors.
+#' @param level Probability of the credible intervals, a single number in
+#'   (0, 1). Default `0.95`.
+#' @return A data frame with two rows, `min Se[reference]` and
+#'   `min Sp[reference]`, and columns `quantity`, `mean`, `median`, `lower`,
+#'   `upper` (equal-tailed credible interval) and `identified` (always `TRUE`).
+#' @references
+#' Gustafson, P. (2015). *Bayesian Inference for Partially Identified Models: Exploring the Limits of Limited Data*. Chapman & Hall/CRC, Boca Raton, FL.
+#' @seealso [imperfect()], [test_accuracy()]
+#' @examples
+#' \donttest{
+#' set.seed(1)
+#' d <- simulate_study(n = 2000, prevalence = 0.2,
+#'                     sensitivity = c(A = 0.9, B = 0.8),
+#'                     specificity = c(A = 0.85, B = 0.95),
+#'                     verification_prob = c(0.2, 0.9, 0.9, 1),
+#'                     reference_sensitivity = 0.95, reference_specificity = 0.98)
+#' d <- baysesp_data(d, tests = c("A", "B"), reference = "reference")
+#' m <- saturated(reference = imperfect(sensitivity_prior = prior_beta(0.95, 50),
+#'                                      specificity_prior = prior_beta(0.98, 100)))
+#' fit <- baysesp(d, m, seed = 1)
+#' reference_bounds(fit)
+#' }
+#' @export
+reference_bounds <- function(fit, level = 0.95) {
+  check_saturated_fit(fit, "reference_bounds()")
+  check_level(level)
+  ref <- fit@model@reference
+  if (!S7::S7_inherits(ref, imperfect) || ref@dependence != "none") {
+    stop("reference_bounds() needs `reference = imperfect()` with ",
+         "`dependence = \"none\"`.", call. = FALSE)
+  }
+  verified <- !fit@data@never_verified
+  rho <- unclass(posterior::as_draws_matrix(posterior::subset_draws(fit@draws, "rho")))
+  rho <- rho[, verified, drop = FALSE]
+  draws <- cbind(`min Se[reference]` = apply(rho, 1, max),
+                 `min Sp[reference]` = 1 - apply(rho, 1, min))
+  summarise_draws(draws, level, identified = TRUE)
+}
+
+# Fixed sensitivity and specificity of the reference standard for
+# accuracy_ratios(): NULL when the reference is perfect and none is given.
+reference_ratios <- function(fit, se, sp) {
+  for (x in list(list(se, "reference_sensitivity"), list(sp, "reference_specificity"))) {
+    if (!is.null(x[[1]]) && (!is_scalar_number(x[[1]]) || x[[1]] <= 0 || x[[1]] > 1)) {
+      stop("`", x[[2]], "` must be a single number in (0, 1].", call. = FALSE)
+    }
+  }
+  if (is.null(se) && is.null(sp)) {
+    if (S7::S7_inherits(fit@model@reference, perfect)) return(NULL)
+    stop("With an imperfect reference standard the ratios depend on its accuracy: ",
+         "give `reference_specificity` for the ratios of the sensitivities and ",
+         "`reference_sensitivity` for those of the false positive rates.", call. = FALSE)
+  }
+  list(se = se, sp = sp)
+}
+
+# A_R and B_R for a reference standard of given accuracy. rho is the proportion
+# of positive reference results among the verified subjects of each profile.
+reference_identification <- function(t, reference, beta, rmat, data) {
+  never <- data@never_verified
+  rho <- if (is.null(t$rho)) t$phi1 else t$rho
+  se <- reference$se
+  sp <- reference$sp
+  mar_case <- beta == 0
+  if (!mar_case && (is.null(se) || is.null(sp))) {
+    stop("With `odds_ratio` different from 1 the ratios depend on both ",
+         "`reference_sensitivity` and `reference_specificity`.", call. = FALSE)
+  }
+  # draws compatible with the values given: 1 - Sp <= rho_t <= Se in every
+  # profile with verified subjects
+  ok <- rep(TRUE, nrow(rho))
+  if (!is.null(sp)) ok <- ok & apply(rho[, !never, drop = FALSE] >= 1 - sp, 1, all)
+  if (!is.null(se)) ok <- ok & apply(rho[, !never, drop = FALSE] <= se, 1, all)
+  if (!any(ok)) {
+    stop("No posterior draw is compatible with the accuracy given for the reference ",
+         "standard; see reference_bounds().", call. = FALSE)
+  }
+  if (!all(ok)) {
+    warning(sprintf("%.1f%% of the draws are not compatible with the accuracy given ",
+                    100 * mean(!ok)), "for the reference standard and were left out.",
+            call. = FALSE)
+  }
+  omega <- t$omega[ok, , drop = FALSE]
+  rho <- rho[ok, , drop = FALSE]
+  if (mar_case) {
+    A <- if (!is.null(sp)) (omega * (rho - 1 + sp)) %*% rmat
+    B <- if (!is.null(se)) (omega * (se - rho)) %*% rmat
+  } else {
+    t$phi1 <- (rho - 1 + sp) / (se + sp - 1)
+    t$v <- t$v[ok, , drop = FALSE]
+    t$phi1[, never] <- 0.5      # never-verified profiles: not used
+    psi <- profile_prevalence(t, beta, never)
+    A <- (omega * psi) %*% rmat
+    B <- (omega * (1 - psi)) %*% rmat
+  }
+  if (!is.null(A)) colnames(A) <- colnames(rmat)
+  if (!is.null(B)) colnames(B) <- colnames(rmat)
+  list(A = A, B = B, avoids_never = avoids_never(rmat, data))
 }

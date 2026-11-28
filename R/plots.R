@@ -23,6 +23,20 @@ colours <- c(posterior = "#2a78d6", prior = "#eb6834")
 #' it is also a prior simulation, which shows the prior that their priors induce on the
 #' accuracy.
 #'
+#' With `reference = imperfect()` and priors on the sensitivity and
+#' specificity of the reference standard, the rows `Se[reference]` and
+#' `Sp[reference]` compare the posterior with these priors, not with the draws
+#' of the prior fit. The prior on the proportion of positive reference results
+#' among the verified subjects of each profile, `positive_prior`, restricts the
+#' joint prior to the values compatible with it: with \eqn{J_v} profiles with
+#' verified subjects and uniform `positive_prior`, the joint prior of the
+#' sensitivity \eqn{Se_R} and specificity \eqn{Sp_R} of the reference standard
+#' is proportional to
+#' \eqn{p(Se_R)\, p(Sp_R)\, (Se_R + Sp_R - 1)^{J_v}}, which favours accurate
+#' reference standards more than the priors given. With many subjects the
+#' posterior tends to the priors given, restricted to the values compatible
+#' with the data.
+#'
 #' @template accuracy
 #' @inheritParams sensitivity_analysis
 #' @param ... Arguments passed to [baysesp()] for the prior fit, such as
@@ -78,6 +92,19 @@ prior_posterior <- function(fit, rules = NULL, level = 0.95, ...) {
   }
   prior <- summarise(prior_fit)
   post <- summarise(fit)
+  # the joint prior of parametrization (a) contains (Se_R + Sp_R - 1)^J, so the
+  # prior draws of the reference accuracy are not the elicited priors: compare
+  # the posterior with these instead (specification, Proposition 9.9)
+  ref <- fit@model@reference
+  if (S7::S7_inherits(ref, imperfect) && is.null(ref@sensitivity) && ref@dependence == "none") {
+    tail <- (1 - level) / 2
+    for (x in list(c("Se[reference]", "sensitivity_prior"),
+                   c("Sp[reference]", "specificity_prior"))) {
+      p <- S7::prop(ref, x[2])
+      q <- stats::qbeta(c(0.5, tail, 1 - tail), p@shape1, p@shape2)
+      prior[prior$quantity == x[1], c("mean", "median", "lower", "upper")] <- c(p@mean, q)
+    }
+  }
   out <- rbind(cbind(post[, 1, drop = FALSE], distribution = "prior", prior[, -1]),
                cbind(post[, 1, drop = FALSE], distribution = "posterior", post[, -1]))
   out <- out[order(match(out$quantity, post$quantity), out$distribution != "prior"), ]

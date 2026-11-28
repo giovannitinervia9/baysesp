@@ -212,7 +212,17 @@ S7::method(print_generic, baysesp_fit) <- function(x, ...) {
   if (S7::S7_inherits(x@model@verification, mar)) {
     cat("\nOdds ratio of verification fixed at 1 (MAR).\n")
   }
+  cat(reference_note(x@model@reference))
   invisible(x)
+}
+
+# Note on a reference standard of known accuracy: the results depend on the
+# values assumed for it.
+reference_note <- function(reference) {
+  if (!S7::S7_inherits(reference, imperfect) || is.null(reference@sensitivity)) return("")
+  sprintf(paste0("Reference standard with sensitivity fixed at %s and specificity ",
+                 "fixed at %s: the results depend on these values.\n"),
+          format_number(reference@sensitivity), format_number(reference@specificity))
 }
 
 # One line with the worst R-hat and ESS over all saved variables and the number
@@ -308,6 +318,8 @@ S7::method(update_generic, baysesp_fit) <- update.baysesp_fit
 #'     `"log-linear model of order 1"`.
 #'   * `verification`: `"MAR"` or `"MNAR"`, followed by
 #'     `"(one odds ratio per profile)"` with `by_profile = TRUE`.
+#'   * `reference`: the reference standard, `"perfect"` or a description of
+#'     `imperfect()` with its fixed values or its dependence.
 #'   * `priors`: a data frame with the name of each argument that holds a
 #'     prior (`argument`) and the prior (`prior`). The prior on the
 #'     proportion of diseased in the never-verified profiles has one row per
@@ -317,6 +329,8 @@ S7::method(update_generic, baysesp_fit) <- update.baysesp_fit
 #'     of the argument of `mnar()`: `"mnar(odds_ratio_prior)"` with
 #'     `verification = mnar()`, and `"mnar(intercepts_prior)"` with
 #'     `verification = mnar()` in the log-linear and random effects models.
+#'     The priors of `imperfect()` are named in the same way, such as
+#'     `"imperfect(sensitivity_prior)"`.
 #'   * `never_verified`: the never-verified profiles, written as `"(0,1)"`,
 #'     or a character vector of length 0.
 #'   * `diagnostics`: a one-row data frame with `chains`, `draws` (per chain),
@@ -324,6 +338,8 @@ S7::method(update_generic, baysesp_fit) <- update.baysesp_fit
 #'     (number of divergent transitions; `NA` if not available).
 #'   * `accuracy`: the result of [test_accuracy()], with the odds ratio of
 #'     verification added under `verification = mnar()`.
+#'   * `note`: with fixed values of the sensitivity and specificity of the
+#'     reference standard, a sentence that reports them; otherwise `NULL`.
 #'   * `level`: the value of `level`.
 #' @references
 #' Vehtari, A., Gelman, A., Simpson, D., Carpenter, B. and Bürkner, P.-C. (2021). Rank-normalization, folding, and localization: An improved \eqn{\hat{R}} for assessing convergence of MCMC (with discussion). *Bayesian Analysis*, 16(2), 667–718. \doi{10.1214/20-BA1221}
@@ -363,11 +379,18 @@ summary.baysesp_fit <- function(object, level = 0.95, ...) {
                 if (!S7::S7_inherits(model, saturated))
                   list("mnar(intercepts_prior)" = verification@intercepts_prior))
   }
+  reference <- model@reference
+  if (S7::S7_inherits(reference, imperfect)) {
+    rp <- S7::props(reference)
+    rp <- rp[endsWith(names(rp), "_prior") & !vapply(rp, is.null, logical(1))]
+    if (length(rp)) priors <- c(priors, stats::setNames(rp, paste0("imperfect(", names(rp), ")")))
+  }
   structure(list(
     model = sub("^<[^>]+> ", "", utils::capture.output(print(model))[1]),
     verification = paste0(toupper(class_label(verification)),
                           if (isTRUE(S7::prop_exists(verification, "by_profile")) &&
                               verification@by_profile) " (one odds ratio per profile)"),
+    reference = reference_label(reference),
     priors = data.frame(argument = names(priors),
                         prior = vapply(priors, prior_label, character(1)), row.names = NULL),
     never_verified = profile_labels(object@data)[object@data@never_verified],
@@ -375,6 +398,7 @@ summary.baysesp_fit <- function(object, level = 0.95, ...) {
                                    draws = posterior::niterations(object@draws),
                                    backend = object@backend), convergence(object)),
     accuracy = rbind(test_accuracy(object, level), odds_ratio_summary(object, level)),
+    note = if (nzchar(reference_note(reference))) reference_note(reference),
     level = level
   ), class = "fit_summary")
 }
@@ -387,6 +411,7 @@ print.fit_summary <- function(x, ...) {
   d <- x$diagnostics
   cat("Model:          ", x$model, "\n",
       "Verification:   ", x$verification, "\n",
+      "Reference:      ", x$reference, "\n",
       "Never verified: ", if (length(x$never_verified) == 0L) "none" else
         paste(x$never_verified, collapse = " "), "\n\nPriors:\n", sep = "")
   for (i in seq_len(nrow(x$priors))) {
@@ -400,6 +425,7 @@ print.fit_summary <- function(x, ...) {
       ", divergent transitions ", d$divergent, "\n\n",
       "Accuracy (", 100 * x$level, "% credible intervals):\n", sep = "")
   print(x$accuracy, row.names = FALSE, digits = 3)
+  if (!is.null(x$note)) cat("\n", x$note, sep = "")
   invisible(x)
 }
 

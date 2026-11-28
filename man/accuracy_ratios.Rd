@@ -22,6 +22,17 @@ fitted with \code{verification = mar()}, and gives an error for a model fitted
 with \code{verification = mnar()}, for which a value must be given.}
 
 \item{level}{Probability of the credible intervals.}
+
+\item{reference_sensitivity, reference_specificity}{Sensitivity and
+specificity of the reference standard: each a single number in (0, 1], or
+\code{NULL} (the default). With a model fitted with \code{reference = perfect()} and
+both \code{NULL}, the reference standard is taken as perfect. With
+\code{reference = imperfect()} at least one is required: \code{reference_specificity}
+gives the ratios of the sensitivities (rTPR), \code{reference_sensitivity} those
+of the false positive rates (rFPR), and with \code{odds_ratio} different from 1
+both are required. They can also be given for a model fitted with
+\code{reference = perfect()}, to see how the ratios change if the reference
+standard is not perfect.}
 }
 \value{
 A data frame with one row per ratio and pair of rules and columns
@@ -73,6 +84,25 @@ et al., 1987). \eqn{rTPR > 1} means
 that \eqn{R} is more sensitive than \eqn{R'}, \eqn{rFPR > 1} that it is
 less specific, whatever the proportion of diseased in the never-verified
 profiles.
+
+\strong{Imperfect reference standard.} When the reference standard
+can misclassify, with the same sensitivity \eqn{Se_{Ref}} and specificity
+\eqn{Sp_{Ref}} in every profile, the data estimate the proportion
+\eqn{\rho_t} of positive reference results among the verified subjects
+with profile \eqn{t}, and
+\eqn{\psi_t = (\rho_t - 1 + Sp_{Ref}) / (Se_{Ref} + Sp_{Ref} - 1)}.
+With verification that does not depend on the disease (\code{odds_ratio = 1})
+the common factor \eqn{Se_{Ref} + Sp_{Ref} - 1} cancels out, and
+\deqn{rTPR = \frac{\sum_{t: r_R(t) = 1} \omega_t (\rho_t - 1 + Sp_{Ref})}{\sum_{t: r_{R'}(t) = 1} \omega_t (\rho_t - 1 + Sp_{Ref})}, \qquad
+  rFPR = \frac{\sum_{t: r_R(t) = 1} \omega_t (Se_{Ref} - \rho_t)}{\sum_{t: r_{R'}(t) = 1} \omega_t (Se_{Ref} - \rho_t)}:}
+the ratios of the sensitivities depend only on the specificity of the
+reference standard, the ratios of the false positive rates only on its
+sensitivity. With \code{odds_ratio} different from 1 both ratios depend on
+both. The data cannot estimate the accuracy of the reference standard, so
+the ratios are computed for fixed values, \code{reference_sensitivity} and
+\code{reference_specificity}. Posterior draws in which the values given are not
+compatible with the data (a proportion of diseased outside 0 and 1 in some
+profile) are left out, with a warning.
 
 The accuracy is defined for a \emph{rule} \eqn{R}, which declares a subject
 positive or negative from the response profile \eqn{t}, the vector of the

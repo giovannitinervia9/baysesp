@@ -22,6 +22,8 @@ elements:
 \code{"log-linear model of order 1"}.
 \item \code{verification}: \code{"MAR"} or \code{"MNAR"}, followed by
 \code{"(one odds ratio per profile)"} with \code{by_profile = TRUE}.
+\item \code{reference}: the reference standard, \code{"perfect"} or a description of
+\code{imperfect()} with its fixed values or its dependence.
 \item \code{priors}: a data frame with the name of each argument that holds a
 prior (\code{argument}) and the prior (\code{prior}). The prior on the
 proportion of diseased in the never-verified profiles has one row per
@@ -31,6 +33,8 @@ verification mechanism are included when they are used, with the name
 of the argument of \code{mnar()}: \code{"mnar(odds_ratio_prior)"} with
 \code{verification = mnar()}, and \code{"mnar(intercepts_prior)"} with
 \code{verification = mnar()} in the log-linear and random effects models.
+The priors of \code{imperfect()} are named in the same way, such as
+\code{"imperfect(sensitivity_prior)"}.
 \item \code{never_verified}: the never-verified profiles, written as \code{"(0,1)"},
 or a character vector of length 0.
 \item \code{diagnostics}: a one-row data frame with \code{chains}, \code{draws} (per chain),
@@ -38,6 +42,8 @@ or a character vector of length 0.
 (number of divergent transitions; \code{NA} if not available).
 \item \code{accuracy}: the result of \code{\link[=test_accuracy]{test_accuracy()}}, with the odds ratio of
 verification added under \code{verification = mnar()}.
+\item \code{note}: with fixed values of the sensitivity and specificity of the
+reference standard, a sentence that reports them; otherwise \code{NULL}.
 \item \code{level}: the value of \code{level}.
 }
 }

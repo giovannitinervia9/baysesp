@@ -176,8 +176,9 @@ test_that("level A, large N: the posterior of Se_R and Sp_R is the prior truncat
   d <- baysesp_data(agg, c("T1", "T2"), "R", counts = "n") |> suppressMessages()
   m <- saturated(reference = imperfect(sensitivity_prior = prior_beta(0.85, 20),
                                        specificity_prior = prior_beta(0.97, 100)))
+  # borderline tail ESS of lp__ with this seed: not what is tested here
   fit <- baysesp(d, m, seed = 2, chains = 4, iter_warmup = 1000, iter_sampling = 1000) |>
-    suppressMessages()
+    suppressMessages() |> suppressWarnings()
   draws <- posterior::as_draws_matrix(fit@draws)
   se <- draws[, "reference_sensitivity"]
   sp <- draws[, "reference_specificity"]
@@ -190,4 +191,89 @@ test_that("level A, large N: the posterior of Se_R and Sp_R is the prior truncat
   expect_lt(mean(se < 0.84), 0.01)
   # rho is identified: its posterior stays at the data
   expect_lt(max(abs(colMeans(draws[, paste0("rho[", 1:4, "]")]) - rho)), 0.005)
+
+  # Example 9.4: identified set Se_R >= 0.85, Sp_R >= 0.95
+  b <- reference_bounds(fit)
+  expect_identical(b$quantity, c("min Se[reference]", "min Sp[reference]"))
+  expect_equal(b$median, c(0.85, 0.95), tolerance = 0.005)
+  expect_true(all(b$identified))
+  # the reference accuracy is reported and nothing is identified (D7, D8)
+  acc <- test_accuracy(fit)
+  expect_identical(tail(acc$quantity, 2), c("Se[reference]", "Sp[reference]"))
+  expect_equal(tail(acc$mean, 2), c(mean(se), mean(sp)))
+  expect_false(any(acc$identified))
+  expect_false(any(compare_tests(fit, "T1", "T2")$identified))
+  s <- summary(fit)
+  expect_identical(s$reference, "imperfect, priors, dependence = \"none\"")
+  expect_true(all(c("imperfect(sensitivity_prior)", "imperfect(specificity_prior)") %in%
+                    s$priors$argument))
+  expect_null(s$note)
+  # prior_posterior(): the prior rows of the reference are the elicited priors
+  pp <- prior_posterior(fit, chains = 1, iter_warmup = 300, iter_sampling = 300, seed = 1) |>
+    suppressWarnings()   # short prior fit: only the prior rows of the reference are checked
+  prior_se <- pp[pp$quantity == "Se[reference]" & pp$distribution == "prior", ]
+  expect_equal(prior_se$mean, 0.85)
+  expect_equal(prior_se$lower, stats::qbeta(0.025, 17, 3))
+})
+
+test_that("known reference accuracy: Example 9.6 at a vertex of the identified set", {
+  skip_on_cran()
+  omega <- c(0.70, 0.12, 0.10, 0.08)
+  rho <- c(0.05, 0.40, 0.30, 0.85)
+  n <- round(2e5 * omega)
+  agg <- data.frame(T1 = rep(c(0, 1, 0, 1), 2), T2 = rep(c(0, 0, 1, 1), 2),
+                    R = rep(c(1, 0), each = 4),
+                    n = c(round(rho * n), n - round(rho * n)))
+  d <- baysesp_data(agg, c("T1", "T2"), "R", counts = "n") |> suppressMessages()
+  # Se_R = 0.85 (smallest compatible) and Sp_R = 0.95 (smallest compatible)
+  m <- saturated(reference = imperfect(sensitivity = 0.85, specificity = 0.95))
+  fit <- baysesp(d, m, seed = 4, chains = 2, iter_warmup = 500, iter_sampling = 500) |>
+    suppressMessages()
+  acc <- test_accuracy(fit)
+  value <- function(q) acc$mean[acc$quantity == q]
+  expect_equal(value("Se[T1]"), 0.809, tolerance = 0.01)    # largest over the set
+  expect_equal(value("Sp[T1]"), 0.919, tolerance = 0.01)    # largest over the set
+  expect_equal(value("Se[T2]"), 0.679, tolerance = 0.01)
+  expect_equal(value("prevalence"), (0.181 - 0.05) / 0.80, tolerance = 0.01)
+  expect_false(any(acc$identified))
+  expect_false("Se[reference]" %in% acc$quantity)   # fixed values: no rows
+  expect_output(print(fit), "sensitivity fixed at 0.85 and specificity fixed at 0.95")
+  expect_output(print(summary(fit)), "Reference: +imperfect, sensitivity = 0.85")
+  expect_match(summary(fit)$note, "depend on these values")
+  # ratios (specification, Proposition 10.4): rTPR depends only on Sp_R, rFPR only on Se_R
+  expect_error(accuracy_ratios(fit), "give `reference_specificity`")
+  r <- accuracy_ratios(fit, reference_sensitivity = 0.85, reference_specificity = 0.95)
+  expect_equal(r$median, c((0.12 * 0.35 + 0.08 * 0.80) / (0.10 * 0.25 + 0.08 * 0.80),
+                           (0.12 * 0.45 + 0.08 * 0.00) / (0.10 * 0.55 + 0.08 * 0.00)),
+               tolerance = 0.01)
+  r_tpr <- accuracy_ratios(fit, reference_specificity = 0.95)
+  expect_identical(r_tpr$quantity, "TPR[T1] / TPR[T2]")
+  expect_equal(r_tpr$median, r$median[1])
+  expect_error(accuracy_ratios(fit, odds_ratio = 2, reference_specificity = 0.95),
+               "both")
+  expect_error(reference_bounds(baysesp(d, saturated(), seed = 1, chains = 1,
+                                        iter_warmup = 100, iter_sampling = 100) |>
+                                  suppressMessages() |> suppressWarnings()),
+               "needs `reference = imperfect")
+})
+
+test_that("accuracy_ratios() from a fit with a perfect reference, for a given specificity", {
+  skip_on_cran()
+  omega <- c(0.70, 0.12, 0.10, 0.08)
+  rho <- c(0.05, 0.40, 0.30, 0.85)
+  n <- round(2e5 * omega)
+  agg <- data.frame(T1 = rep(c(0, 1, 0, 1), 2), T2 = rep(c(0, 0, 1, 1), 2),
+                    R = rep(c(1, 0), each = 4),
+                    n = c(round(rho * n), n - round(rho * n)))
+  d <- baysesp_data(agg, c("T1", "T2"), "R", counts = "n") |> suppressMessages()
+  fit <- baysesp(d, seed = 5, chains = 2, iter_warmup = 500, iter_sampling = 500) |>
+    suppressMessages()
+  # Sp_R = 1: the ratios of a perfect reference
+  expect_equal(accuracy_ratios(fit, reference_specificity = 1)$median,
+               accuracy_ratios(fit)$median[1])
+  r <- accuracy_ratios(fit, reference_specificity = 0.96)
+  expect_equal(r$median, (0.12 * 0.36 + 0.08 * 0.81) / (0.10 * 0.26 + 0.08 * 0.81),
+               tolerance = 0.01)
+  # Sp_R = 0.95 is at the edge of the identified set: about half the draws drop out
+  expect_warning(accuracy_ratios(fit, reference_specificity = 0.95), "not compatible")
 })

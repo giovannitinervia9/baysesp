@@ -16,8 +16,20 @@ A data frame with one row per quantity and columns \code{quantity},
 \code{mean}, \code{median}, \code{lower} and \code{upper} (equal-tailed credible interval) and
 \code{identified}: \code{TRUE} if the quantity is estimated from the data alone,
 \code{FALSE} if it also depends on the prior of a parameter that the data cannot
-estimate (the proportion of diseased in never-verified profiles)
-(Buzoianu and Kadane, 2008; Gustafson, 2015).
+estimate (the proportion of diseased in never-verified profiles, the odds
+ratio of verification with \code{verification = mnar()}, the accuracy of the
+reference standard with \code{reference = imperfect()}) or on the value fixed
+for it (Buzoianu and Kadane, 2008; Gustafson, 2015). With
+\code{reference = perfect()} and \code{verification = mar()} the reference standard
+is assumed to have no errors; this assumption is not counted in
+\code{identified}. With \code{reference = imperfect()} and priors on its sensitivity
+and specificity, the table ends with the rows \code{Se[reference]} and
+\code{Sp[reference]}: the posterior of the sensitivity
+\eqn{\sum_t \theta_{1,t}\, s_{1,t}} and of the specificity
+\eqn{\sum_t \theta_{0,t}\, (1 - s_{0,t})} of the reference standard, where
+\eqn{s_{d,t} = P(R = 1 \mid D = d, T = t)} is the probability of a positive
+reference result in class \eqn{d} and profile \eqn{t}.
+With fixed values these rows are left out, since they are the fixed values.
 }
 \description{
 Posterior summaries of the prevalence and of the sensitivity (\code{Se}),

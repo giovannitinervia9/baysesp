@@ -277,3 +277,87 @@ summarise_draws <- function(x, level, identified) {
     row.names = NULL
   )
 }
+
+#' Accuracy of the reference standard in each response profile
+#'
+#' Gives the posterior sensitivity and specificity of the reference standard
+#' in the subjects of each response profile, when they are allowed to differ
+#' across profiles.
+#'
+#' @details
+#' Let \eqn{T} be the response profile of the tests, \eqn{D} the disease status
+#' and \eqn{R} the result of the reference standard. In the subjects with
+#' profile \eqn{t}, the sensitivity of the reference standard is
+#' \eqn{Se_{R,t} = P(R = 1 \mid D = 1, T = t)} and its specificity
+#' \eqn{Sp_{R,t} = P(R = 0 \mid D = 0, T = t)}. They differ across profiles
+#' when the reference standard and the tests are dependent given the disease,
+#' for example when the cases that a test misses are also harder for the
+#' reference standard (Dendukuri and Joseph, 2001):
+#' - with `imperfect(dependence = "test")`,
+#'   \eqn{\mathrm{logit}\,Se_{R,t} = \mu_1 + \sum_k \gamma_{1,k} t_k} and
+#'   \eqn{\mathrm{logit}(1 - Sp_{R,t}) = \mu_0 + \sum_k \gamma_{0,k} t_k}, where
+#'   \eqn{\gamma_{d,k}} is the log odds ratio between the reference standard
+#'   and test \eqn{k} in class \eqn{d};
+#' - with `imperfect(dependence = "profile")`, each profile has its own pair,
+#'   drawn from a common distribution around a typical sensitivity and
+#'   specificity.
+#'
+#' The data do not identify these quantities: what is concluded about them
+#' comes from the priors of `imperfect()` (Gustafson, 2015). The sensitivity
+#' and specificity of the reference standard over all subjects,
+#' \eqn{\sum_t \theta_{1,t} Se_{R,t}} and \eqn{\sum_t \theta_{0,t} Sp_{R,t}},
+#' with \eqn{\theta_{d,t} = P(T = t \mid D = d)}, are the rows
+#' `Se[reference]` and `Sp[reference]` of [test_accuracy()].
+#'
+#' @param fit A model fitted with [baysesp()] with
+#'   `reference = imperfect(dependence = "test")` or
+#'   `reference = imperfect(dependence = "profile")`.
+#' @inheritParams test_accuracy
+#' @return A data frame with two rows per response profile,
+#'   `Se[reference](t)` and `Sp[reference](t)`, with the profile written as
+#'   `(0,1)`, and columns `quantity`, `mean`, `median`, `lower`, `upper`
+#'   (equal-tailed credible interval) and `identified` (always `FALSE`).
+#' @references
+#' Dendukuri, N. and Joseph, L. (2001). Bayesian approaches to modeling the conditional dependence between multiple diagnostic tests. *Biometrics*, 57(1), 158–167. \doi{10.1111/j.0006-341X.2001.00158.x}
+#'
+#' Gustafson, P. (2015). *Bayesian Inference for Partially Identified Models: Exploring the Limits of Limited Data*. Chapman & Hall/CRC, Boca Raton, FL.
+#' @seealso [imperfect()], [test_accuracy()]
+#' @examples
+#' \donttest{
+#' set.seed(1)
+#' d <- simulate_study(n = 2000, prevalence = 0.2,
+#'                     sensitivity = c(A = 0.9, B = 0.8),
+#'                     specificity = c(A = 0.85, B = 0.95),
+#'                     verification_prob = c(0.3, 0.9, 0.9, 1),
+#'                     reference_sensitivity = c(0.85, 0.9, 0.9, 0.95),
+#'                     reference_specificity = 0.98)
+#' d <- baysesp_data(d, tests = c("A", "B"), reference = "reference")
+#' m <- saturated(reference = imperfect(sensitivity_prior = prior_beta(0.9, 50),
+#'                                      specificity_prior = prior_beta(0.98, 100),
+#'                                      dependence = "test",
+#'                                      dependence_prior = prior_normal(0, 0.5)))
+#' fit <- baysesp(d, m, seed = 1)
+#' reference_accuracy(fit)
+#' }
+#' @export
+reference_accuracy <- function(fit, level = 0.95) {
+  if (!S7::S7_inherits(fit, baysesp_fit)) {
+    stop("`fit` must be a model fitted with baysesp().", call. = FALSE)
+  }
+  check_level(level)
+  if (!"reference_positive[1,1]" %in% posterior::variables(fit@draws)) {
+    stop("reference_accuracy() needs a model with `reference = imperfect()` and ",
+         "`dependence = \"test\"` or `\"profile\"`; otherwise the accuracy of the ",
+         "reference standard is the same in every profile, see test_accuracy().",
+         call. = FALSE)
+  }
+  J <- nrow(fit@data@profiles)
+  m <- unclass(posterior::as_draws_matrix(posterior::subset_draws(fit@draws,
+                                                                  "reference_positive")))
+  s0 <- m[, paste0("reference_positive[1,", seq_len(J), "]"), drop = FALSE]
+  s1 <- m[, paste0("reference_positive[2,", seq_len(J), "]"), drop = FALSE]
+  labels <- profile_labels(fit@data)
+  draws <- cbind(s1, 1 - s0)[, as.vector(rbind(seq_len(J), J + seq_len(J))), drop = FALSE]
+  colnames(draws) <- paste0(c("Se", "Sp"), "[reference]", rep(labels, each = 2))
+  summarise_draws(draws, level, identified = FALSE)
+}

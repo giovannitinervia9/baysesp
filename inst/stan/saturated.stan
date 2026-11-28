@@ -39,13 +39,23 @@ data {
   int beta_family;                               // prior on beta (used only if n_beta > 0)
   vector[3] beta_params;
 
-  // reference standard: 0 = perfect, 1 = fixed sensitivity and specificity,
-  // 2 = priors on them, the same in every profile (level A)
-  int<lower=0, upper=2> reference;
+  // reference standard (specification, sections 7.6 and 13.4): 0 = perfect,
+  // 1 = fixed sensitivity and specificity, 2 = priors on them, the same in every
+  // profile (level A), 3 = dependence on each test (level B), 4 = one pair per
+  // profile with a hierarchical prior (level C)
+  int<lower=0, upper=4> reference;
   real<lower=0, upper=1> sens_value;             // fixed Se_R (reference == 1)
   real<lower=0, upper=1> spec_value;             // fixed Sp_R (reference == 1)
-  vector[3] sens_params;                         // beta prior on Se_R (reference == 2)
-  vector[3] spec_params;                         // beta prior on Sp_R (reference == 2)
+  // beta priors: on Se_R and Sp_R (level A); on expit(mu1) and 1 - expit(mu0)
+  // (level B); on expit(m1) and expit(m0) (level C)
+  vector[3] sens_params;
+  vector[3] spec_params;
+  int<lower=1> K;                                // number of tests
+  matrix[J, K] profiles;                         // 0/1 profiles, binary order
+  int dependence_family;                         // prior on gamma (level B)
+  vector[3] dependence_params;
+  int heterogeneity_family;                      // prior on tau, truncated at 0 (level C)
+  vector[3] heterogeneity_params;
 
   int<lower=0, upper=1> complete;                // 1 = every subject verified: v = 1, no logit_v
 }
@@ -53,6 +63,8 @@ data {
 transformed data {
   int J1 = J - J0;
   int n_ref = reference == 2 ? 1 : 0;           // Se_R and Sp_R are parameters
+  int n_dep = reference == 3 ? 1 : 0;           // level B
+  int n_prof = reference == 4 ? 1 : 0;          // level C
   array[J1] int verified_idx;                    // profiles with at least one verified subject
   array[J0] int never_idx;                       // never-verified profiles
   array[J] int N_profile;
@@ -86,11 +98,45 @@ parameters {
   // transformation from the unconstrained scale (specification, §13.4)
   vector<lower=0, upper=1>[n_ref] se_ref;
   vector<lower=1 - se_ref, upper=1>[n_ref] sp_ref;
+  // level B: logit s_{d,t} = mu_d + sum_k gamma_{d,k} t_k, with the sufficient
+  // conditions mu1 > mu0 and gamma1 >= gamma0 for s1 > s0 in every profile (D3)
+  vector[n_dep] mu0;
+  vector<lower=mu0>[n_dep] mu1;
+  vector[n_dep * K] gamma0;
+  vector<lower=gamma0>[n_dep * K] gamma1;
+  // level C: logit Se_{R,t} = m1 + tau1 z_t, logit Sp_{R,t} ~ N(m0, tau0^2)
+  // truncated to Sp_{R,t} > 1 - Se_{R,t} (D4). Both non-centred:
+  // logit Sp_{R,t} = m0 + tau0 w_t, with w_t standard normal truncated to
+  // w_t > l_t = (-logit Se_{R,t} - m0) / tau0, written by inversion as
+  // w_t = Phi^-1(Phi(l_t) + u_t (1 - Phi(l_t))), u_t uniform on (0, 1). This is
+  // the truncated normal exactly, with no truncation constant and no bound
+  // that depends on parameters (both gave divergent transitions)
+  vector[n_prof] m1;
+  vector[n_prof] m0;
+  vector<lower=0>[n_prof] tau1;
+  vector<lower=0>[n_prof] tau0;
+  vector[n_prof * J] z;
+  vector<lower=0, upper=1>[n_prof * J] u_sp;
 }
 
 transformed parameters {
-  real s1 = reference == 2 ? se_ref[1] : sens_value;      // P(R = 1 | D = 1)
-  real s0 = reference == 2 ? 1 - sp_ref[1] : 1 - spec_value;  // P(R = 1 | D = 0)
+  vector[J] s1;                                  // P(R = 1 | D = 1, T = t)
+  vector[J] s0;                                  // P(R = 1 | D = 0, T = t)
+  if (reference == 2) {
+    s1 = rep_vector(se_ref[1], J);
+    s0 = rep_vector(1 - sp_ref[1], J);
+  } else if (reference == 3) {
+    s1 = inv_logit(mu1[1] + profiles * gamma1);
+    s0 = inv_logit(mu0[1] + profiles * gamma0);
+  } else if (reference == 4) {
+    vector[J] logit_se = m1[1] + tau1[1] * z;
+    vector[J] lower_cdf = Phi((-logit_se - m0[1]) / tau0[1]);
+    s1 = inv_logit(logit_se);
+    s0 = 1 - inv_logit(m0[1] + tau0[1] * inv_Phi(lower_cdf + u_sp .* (1 - lower_cdf)));
+  } else {
+    s1 = rep_vector(sens_value, J);
+    s0 = rep_vector(1 - spec_value, J);
+  }
 }
 
 model {
@@ -101,16 +147,29 @@ model {
       logit_phi1[a] ~ prior(prevalence_family, prevalence_params);
     } else {
       // the prior is on rho (parametrization (a)): change of variables to phi1
-      logit_phi1[a] ~ rho_prior(s0, s1, prevalence_family, prevalence_params);
+      logit_phi1[a] ~ rho_prior(s0[verified_idx[a]], s1[verified_idx[a]],
+                                prevalence_family, prevalence_params);
     }
   }
   for (b in 1:J0) logit_q[b] ~ prior(q_family[b], q_params[b]);
   for (i in 1:n_beta) beta[i] ~ prior(beta_family, beta_params);
-  // priors on Se_R and Sp_R; with the prior on rho, rho_prior() adds the term
-  // J_v log(Se_R + Sp_R - 1) of parametrization (a) (specification, Proposition 13.1)
+  // priors on the reference; with the prior on rho, rho_prior() adds the term
+  // sum_t log(s1_t - s0_t) of parametrization (a) (specification, Proposition 13.1)
   if (reference == 2) {
     se_ref[1] ~ beta(sens_params[1], sens_params[2]);
     sp_ref[1] ~ beta(spec_params[1], spec_params[2]);
+  } else if (reference == 3) {
+    // beta priors on expit(mu1) and on 1 - expit(mu0) = expit(-mu0), with the
+    // logistic Jacobian (family 3 of prior_lpdf)
+    target += prior_lpdf(mu1[1] | 3, sens_params) + prior_lpdf(-mu0[1] | 3, spec_params);
+    gamma0 ~ prior_vector(dependence_family, dependence_params);
+    gamma1 ~ prior_vector(dependence_family, dependence_params);
+  } else if (reference == 4) {
+    target += prior_lpdf(m1[1] | 3, sens_params) + prior_lpdf(m0[1] | 3, spec_params);
+    tau1[1] ~ prior(heterogeneity_family, heterogeneity_params);
+    tau0[1] ~ prior(heterogeneity_family, heterogeneity_params);
+    z ~ std_normal();
+    // u_sp uniform on (0, 1): nothing to add
   }
 
   // likelihood: multinomial over profiles and independent binomials
@@ -122,7 +181,7 @@ model {
       if (reference == 0) {
         n1[j] ~ binomial_logit(n1[j] + n0[j], logit_phi1[a]);
       } else {
-        n1[j] ~ binomial(n1[j] + n0[j], s0 + (s1 - s0) * inv_logit(logit_phi1[a]));
+        n1[j] ~ binomial(n1[j] + n0[j], s0[j] + (s1[j] - s0[j]) * inv_logit(logit_phi1[a]));
       }
     }
   }
@@ -134,9 +193,15 @@ generated quantities {
   vector[J] v = rep_vector(0, J);
   vector[J] phi1 = rep_vector(0, J);
   vector[J] rho = rep_vector(0, J);              // P(R = 1 | T = t, V = 1)
-  // accuracy of the reference, the same in every profile (level A)
-  real reference_sensitivity = s1;
-  real reference_specificity = 1 - s0;
+  // marginal accuracy of the reference (specification, §7.4 and §7.7)
+  real reference_sensitivity;
+  real reference_specificity;
+  // levels B and C: s_{d,t} by profile, row 1 healthy (d = 0), row 2 diseased
+  matrix[n_dep + n_prof > 0 ? 2 : 0, J] reference_positive;
+  vector[2 * n_dep] reference_intercepts = append_row(mu0, mu1);
+  matrix[2 * n_dep, K] reference_dependence;
+  vector[2 * n_prof] reference_location = append_row(m0, m1);
+  vector[2 * n_prof] reference_heterogeneity = append_row(tau0, tau1);
   vector[J0] q = inv_logit(logit_q);
   real prevalence;
   vector[J] theta_healthy;
@@ -150,12 +215,22 @@ generated quantities {
       if (n_beta > 0) logit_phi0 -= beta[n_beta == 1 ? 1 : a];
       v[j] = complete ? 1.0 : inv_logit(logit_v[a]);
       phi1[j] = inv_logit(logit_phi1[a]);
-      rho[j] = reference == 0 ? phi1[j] : s0 + (s1 - s0) * phi1[j];
+      rho[j] = reference == 0 ? phi1[j] : s0[j] + (s1[j] - s0[j]) * phi1[j];
       psi[j] = v[j] * phi1[j] + (1 - v[j]) * inv_logit(logit_phi0);
     }
     for (b in 1:J0) psi[never_idx[b]] = q[b];
     prevalence = dot_product(omega, psi);
     theta_diseased = omega .* psi / prevalence;
     theta_healthy = omega .* (1 - psi) / (1 - prevalence);
+  }
+  reference_sensitivity = dot_product(theta_diseased, s1);
+  reference_specificity = 1 - dot_product(theta_healthy, s0);
+  if (n_dep + n_prof > 0) {
+    reference_positive[1] = s0';
+    reference_positive[2] = s1';
+  }
+  if (n_dep) {
+    reference_dependence[1] = gamma0';
+    reference_dependence[2] = gamma1';
   }
 }

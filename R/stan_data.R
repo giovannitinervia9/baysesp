@@ -34,30 +34,42 @@ model_data <- function(model, data) {
 }
 
 S7::method(reference_data, list(accuracy_model, perfect)) <- function(model, reference, data) {
-  reference_fields(0L)
+  reference_fields(0L, data)
 }
 
-# Level A: one sensitivity and one specificity, the same in every profile, with
-# beta priors on them (reference == 2); fixed values (reference == 1).
+# Fixed values (reference == 1); priors with dependence "none" (level A, 2),
+# "test" (level B, 3) or "profile" (level C, 4).
 S7::method(reference_data, list(saturated, imperfect)) <- function(model, reference, data) {
   if (!is.null(reference@sensitivity)) {
-    return(reference_fields(1L, sens_value = reference@sensitivity,
+    return(reference_fields(1L, data, sens_value = reference@sensitivity,
                             spec_value = reference@specificity))
   }
-  if (reference@dependence != "none") {
-    stop("`imperfect(dependence = \"", reference@dependence, "\")` is not available yet.",
-         call. = FALSE)
-  }
-  reference_fields(2L, sens_params = prior_code(reference@sensitivity_prior)$params,
-                   spec_params = prior_code(reference@specificity_prior)$params)
+  code <- c(none = 2L, test = 3L, profile = 4L)[[reference@dependence]]
+  dependence <- if (!is.null(reference@dependence_prior)) prior_code(reference@dependence_prior)
+  heterogeneity <- if (!is.null(reference@heterogeneity_prior))
+    prior_code(reference@heterogeneity_prior)
+  reference_fields(code, data,
+                   sens_params = prior_code(reference@sensitivity_prior)$params,
+                   spec_params = prior_code(reference@specificity_prior)$params,
+                   dependence = dependence, heterogeneity = heterogeneity)
 }
 
 # Every field of the reference in the Stan data, with placeholders for those
 # the case does not use.
-reference_fields <- function(code, sens_value = 1, spec_value = 1,
-                             sens_params = c(1, 1, 0), spec_params = c(1, 1, 0)) {
+reference_fields <- function(code, data, sens_value = 1, spec_value = 1,
+                             sens_params = c(1, 1, 0), spec_params = c(1, 1, 0),
+                             dependence = NULL, heterogeneity = NULL) {
+  placeholder <- list(family = 1L, params = c(0, 1, 0))
+  if (is.null(dependence)) dependence <- placeholder
+  if (is.null(heterogeneity)) heterogeneity <- placeholder
+  profiles <- data@profiles
+  storage.mode(profiles) <- "double"
   list(reference = code, sens_value = sens_value, spec_value = spec_value,
-       sens_params = sens_params, spec_params = spec_params)
+       sens_params = sens_params, spec_params = spec_params,
+       K = ncol(profiles), profiles = unname(profiles),
+       dependence_family = dependence$family, dependence_params = dependence$params,
+       heterogeneity_family = heterogeneity$family,
+       heterogeneity_params = heterogeneity$params)
 }
 
 S7::method(reference_data, list(accuracy_model, imperfect)) <- function(model, reference, data) {

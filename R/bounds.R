@@ -530,6 +530,10 @@ imperfect_bounds <- function(fit, rules, odds_ratio, reference_sensitivity,
   check_saturated_fit(fit, "accuracy_bounds()")
   check_level(level)
   perfect_fit <- S7::S7_inherits(fit@model@reference, perfect)
+  if (!perfect_fit && fit@model@reference@dependence != "none") {
+    stop("accuracy_bounds() assumes the same accuracy of the reference standard in ",
+         "every profile, `dependence = \"none\"`.", call. = FALSE)
+  }
   se <- reference_range(reference_sensitivity, "reference_sensitivity",
                         if (perfect_fit) c(1, 1) else c(0, 1))
   sp <- reference_range(reference_specificity, "reference_specificity",

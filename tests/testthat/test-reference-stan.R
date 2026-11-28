@@ -91,11 +91,6 @@ test_that("the saturated model inverts rho with a known reference (Example 9.2)"
 
 test_that("baysesp() still stops for the cases not yet available", {
   d <- baysesp_data(data.frame(T1 = c(0, 1), R = c(0, 1)), "T1", "R") |> suppressMessages()
-  b <- prior_beta(0.9, 100)
-  expect_error(baysesp(d, saturated(reference = imperfect(
-                 sensitivity_prior = b, specificity_prior = b, dependence = "test",
-                 dependence_prior = prior_normal(0, 0.5)))),
-               "is not available yet")
   expect_error(baysesp(d, loglinear(reference = imperfect(sensitivity = 0.9,
                                                           specificity = 0.9))),
                "only for saturated")

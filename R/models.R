@@ -228,7 +228,7 @@ priors_label <- function(x) {
 
 # A prior or a list of priors as a named list (names for error messages).
 as_prior_list <- function(x, argument) {
-  if (is.null(x)) return(list())
+  if (is.null(x) || (is.list(x) && length(x) == 0L)) return(list())
   if (!is.list(x)) x <- list(x)
   stats::setNames(x, paste0(argument, if (length(x) > 1L) paste0("[[", seq_along(x), "]]")))
 }

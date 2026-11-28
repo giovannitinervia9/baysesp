@@ -7,9 +7,11 @@
 reference_bounds(fit, level = 0.95)
 }
 \arguments{
-\item{fit}{A model fitted with \code{\link[=baysesp]{baysesp()}}: a saturated model, with
-\code{reference = imperfect()} and \code{dependence = "none"}, with fixed values or
-with priors.}
+\item{fit}{A model fitted with \code{\link[=baysesp]{baysesp()}}: a saturated model with
+\code{reference = perfect()}, whose proportions of diseased among the verified
+are the proportions of positive reference results \eqn{\rho_t}. A model
+fitted with \code{reference = imperfect()} restricts \eqn{\rho_t} to the values
+compatible with its reference standard, so it is not accepted.}
 
 \item{level}{Probability of the credible intervals, a single number in
 (0, 1). Default \code{0.95}.}

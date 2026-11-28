@@ -138,6 +138,7 @@ saturated_data <- function(model, data) {
 # One prior, or a list with one prior per never-verified profile, as a list of
 # length J0.
 q_priors <- function(q, J0, argument) {
+  if (J0 == 0L) return(list())
   if (length(q) > 1L && length(q) != J0) {
     stop("`", argument, "` must be one prior, or a list with one prior ",
          "per never-verified profile (", J0, ").", call. = FALSE)

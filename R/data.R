@@ -103,6 +103,15 @@ baysesp_data <- S7::new_class(
       stop("No test may be called `reference`: the name is reserved for the ",
            "reference standard.", call. = FALSE)
     }
+    is_name <- function(x) is.character(x) && length(x) == 1L && !is.na(x)
+    if (!is_name(reference)) {
+      stop("`reference` must be a single column name.", call. = FALSE)
+    }
+    for (x in list(list(verified, "verified"), list(counts, "counts"))) {
+      if (!is.null(x[[1]]) && !is_name(x[[1]])) {
+        stop("`", x[[2]], "` must be a single column name or NULL.", call. = FALSE)
+      }
+    }
     columns <- c(tests, reference, verified, counts)
     missing_columns <- setdiff(columns, names(data))
     if (length(missing_columns) > 0L) {
@@ -115,14 +124,17 @@ baysesp_data <- S7::new_class(
     if (anyNA(test_values)) {
       stop("Test results must not be missing.", call. = FALSE)
     }
-    d <- as_binary(data[[reference]], reference)
     if (is.null(verified)) {
+      d <- as_binary(data[[reference]], reference)
       v <- as.integer(!is.na(d))
     } else {
       v <- as_binary(data[[verified]], verified)
       if (anyNA(v)) {
         stop("`", verified, "` must not be missing.", call. = FALSE)
       }
+      # the reference of an unverified subject is ignored, whatever its value
+      d <- rep(NA_integer_, length(v))
+      d[v == 1L] <- as_binary(data[[reference]][v == 1L], reference)
       if (anyNA(d[v == 1L])) {
         stop("`", reference, "` must not be missing for verified subjects.", call. = FALSE)
       }
@@ -132,7 +144,8 @@ baysesp_data <- S7::new_class(
       w <- rep(1, nrow(data))
     } else {
       w <- data[[counts]]
-      if (!is.numeric(w) || anyNA(w) || any(w < 0) || any(w != round(w))) {
+      if (!is.numeric(w) || anyNA(w) || any(!is.finite(w)) || any(w < 0) ||
+          any(w != round(w))) {
         stop("`", counts, "` must contain non-negative whole numbers.", call. = FALSE)
       }
     }
@@ -144,6 +157,9 @@ baysesp_data <- S7::new_class(
     cell <- ifelse(v == 0L, 3L, ifelse(d == 1L, 1L, 2L))
     table <- stats::xtabs(w ~ factor(profile, levels = seq_len(J)) +
                             factor(cell, levels = 1:3))
+    if (any(table > .Machine$integer.max)) {
+      stop("The counts of a cell exceed the largest integer of R.", call. = FALSE)
+    }
 
     profiles <- as.matrix(expand.grid(rep(list(0:1), K)))
     dimnames(profiles) <- list(NULL, tests)

@@ -63,7 +63,8 @@ NULL
 #'   `imperfect(sensitivity_prior = , specificity_prior = )` with
 #'   `dependence = "none"`, or a list of them, such as the result of
 #'   [reference_grid()]. `NULL` (the default) keeps the reference standard of
-#'   the fitted model. Available for the saturated model only.
+#'   the fitted model. Available for the saturated model fitted with
+#'   `reference = perfect()` only.
 #' @param rules Rules, see [rule_accuracy()]. By default the individual tests,
 #'   as in [test_accuracy()].
 #' @inheritParams test_accuracy
@@ -76,8 +77,10 @@ NULL
 #'   sensitivity \eqn{Se_{Ref}} and specificity \eqn{Sp_{Ref}}, the same in
 #'   every profile, the proportion of diseased among them is
 #'   \deqn{\phi^{(1)}_t = \frac{\rho_t - (1 - Sp_{Ref})}{Se_{Ref} + Sp_{Ref} - 1}.}
-#'   For a model fitted with `reference = perfect()`, \eqn{\rho_t} is the
-#'   proportion of diseased of the fit. Each posterior draw of \eqn{\rho} is
+#'   The model must be fitted with `reference = perfect()`, so that
+#'   \eqn{\rho_t} is the proportion of diseased of the fit; a model fitted with
+#'   `reference = imperfect()` restricts \eqn{\rho_t} to the values compatible
+#'   with its reference standard, and is not accepted. Each posterior draw of \eqn{\rho} is
 #'   paired with the fixed values of the reference standard, or with values
 #'   drawn from its priors, and the pairs that give some \eqn{\phi^{(1)}_t}
 #'   outside 0 and 1 are left out: they are not compatible with the data. With
@@ -123,7 +126,8 @@ sensitivity_analysis <- function(fit, odds_ratios = NULL, unverified_priors = NU
     stop("`fit` must be a model fitted with baysesp().", call. = FALSE)
   }
   check_level(level)
-  if (!is.null(odds_ratios) && (!is.numeric(odds_ratios) || anyNA(odds_ratios) ||
+  if (!is.null(odds_ratios) && (!length(odds_ratios) || !is.numeric(odds_ratios) ||
+                                anyNA(odds_ratios) ||
                                 any(odds_ratios <= 0) || any(!is.finite(odds_ratios)))) {
     stop("`odds_ratios` must contain positive finite numbers.", call. = FALSE)
   }
@@ -159,7 +163,7 @@ sensitivity_analysis <- function(fit, odds_ratios = NULL, unverified_priors = NU
     if (S7::S7_inherits(unverified_priors, prior_distribution)) {
       unverified_priors <- list(unverified_priors)
     }
-    if (!is.list(unverified_priors)) {
+    if (!is.list(unverified_priors) || !length(unverified_priors)) {
       stop("`unverified_priors` must be a list of priors.", call. = FALSE)
     }
     priors <- lapply(unverified_priors, function(p) {
@@ -185,6 +189,14 @@ sensitivity_analysis <- function(fit, odds_ratios = NULL, unverified_priors = NU
     scenario <- fit
     scenario@draws <- core_from_transparent(s, betas[[grid$beta[i]]][keep, , drop = FALSE],
                                             qs[[grid$q[i]]][keep, , drop = FALSE], never)
+    # the accuracy of the reference of the fit, when it has priors, is kept
+    reference_vars <- c("reference_sensitivity", "reference_specificity")
+    if (is.null(reference) && all(reference_vars %in% posterior::variables(fit@draws))) {
+      scenario@draws <- posterior::bind_draws(
+        scenario@draws,
+        posterior::as_draws_matrix(posterior::subset_draws(fit@draws, reference_vars)),
+        along = "variable")
+    }
     acc <- if (is.null(rules)) test_accuracy(scenario, level) else
       rule_accuracy(scenario, rules, level)
     acc$identified <- NULL
@@ -211,8 +223,9 @@ reference_scenarios <- function(fit, t, reference) {
     stop("`reference` must be a reference standard, such as perfect() or imperfect(), ",
          "or a list of them, such as reference_grid().", call. = FALSE)
   }
+  check_perfect_fit(fit, "sensitivity_analysis(reference = )")
   never <- fit@data@never_verified
-  rho <- if (is.null(t$rho)) t$phi1 else t$rho
+  rho <- t$phi1
   hi <- apply(rho[, !never, drop = FALSE], 1, max)
   lo <- apply(rho[, !never, drop = FALSE], 1, min)
   lapply(reference, function(r) {
@@ -234,6 +247,10 @@ reference_scenarios <- function(fit, t, reference) {
            "is not available yet.", call. = FALSE)
     }
     keep <- se >= hi & sp >= 1 - lo & se + sp > 1
+    if (!any(keep)) {
+      stop("No posterior draw is compatible with the reference standard ", label,
+           "; see reference_bounds().", call. = FALSE)
+    }
     if (mean(!keep) > 0.9) {
       warning(sprintf("%.0f%% of the draws are not compatible with the reference standard %s: ",
                       100 * mean(!keep), label),

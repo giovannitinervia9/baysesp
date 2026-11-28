@@ -161,8 +161,8 @@ test_that("compare_models() with an imperfect reference: exact LOO matches PSIS"
     reference = imperfect(sensitivity_prior = prior_beta(0.9, 50),
                           specificity_prior = prior_beta(0.95, 100)))))) |>
     suppressWarnings()
-  expect_warning(cmp <- compare_models(fixed, priors, structured, refit = FALSE),
-                 "accuracy of the reference standard")
+  # different reference standards: no warning of equal likelihoods (review P34)
+  cmp <- compare_models(fixed, priors, structured, refit = FALSE)
   expect_identical(cmp$table$loo_method[cmp$table$model == "fixed"], "exact")
   expect_identical(cmp$table$loo_method[cmp$table$model == "priors"], "psis")
   # same identified parameters: the two saturated models predict alike

@@ -14,7 +14,11 @@ accuracy_bounds(
 )
 }
 \arguments{
-\item{fit}{A model fitted with \code{\link[=baysesp]{baysesp()}} and \code{\link[=saturated]{saturated()}}.}
+\item{fit}{A model fitted with \code{\link[=baysesp]{baysesp()}} and \code{\link[=saturated]{saturated()}}, with
+\code{reference = perfect()}: the accuracy of the reference standard is given
+here, not in the model. A model fitted with \code{reference = imperfect()}
+restricts the proportions of positive reference results to the values
+compatible with its reference standard, so it is not accepted.}
 
 \item{rules}{Rules or test names, see \code{\link[=rule_accuracy]{rule_accuracy()}}. By default, the
 individual tests.}
@@ -30,10 +34,9 @@ with \code{verification = mnar()}, for which a value must be given.}
 
 \item{reference_sensitivity, reference_specificity}{Sensitivity and
 specificity of the reference standard (\code{accuracy_bounds()} only): each a
-single number in (0, 1], an interval \code{c(lower, upper)}, or \code{NULL}. \code{NULL}
-means 1 (a perfect reference standard) for a model fitted with
-\code{reference = perfect()}, and every value compatible with the data for a
-model fitted with \code{reference = imperfect()}.}
+single number in (0, 1], an interval \code{c(lower, upper)}, or \code{NULL} (the
+default), which means 1, a reference standard without errors. Use
+\code{c(0, 1)} for every value compatible with the data.}
 
 \item{level}{Probability of the credible intervals.}
 }

@@ -14,7 +14,9 @@ constant_fit <- function(omega, v, rho, reference = perfect(), n = 4) {
             named(ifelse(verified, rho, 0), "phi1"), named(rep(0.5, sum(!verified)), "q"),
             if (!S7::S7_inherits(reference, perfect)) named(ifelse(verified, rho, 0), "rho"))
   draws <- do.call(posterior::draws_array, lapply(vars, rep, n))
-  x <- data.frame(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1), R = ifelse(verified, 1, NA))
+  # one unverified subject in profile (0,0): verification is partial
+  x <- data.frame(T1 = c(0, 1, 0, 1, 0), T2 = c(0, 0, 1, 1, 0),
+                  R = c(ifelse(verified, 1, NA), NA))
   d <- baysesp_data(x, c("T1", "T2"), "R") |> suppressMessages()
   baysesp_fit(model = saturated(reference = reference,
                                 unverified_prevalence_prior = prior_beta(0.5, 2)),
@@ -39,8 +41,7 @@ test_that("the quantities at the corners match the table of the specification (M
 })
 
 test_that("under MAR the bounds are at the corners: same as a fine grid", {
-  fit <- constant_fit(screen$omega, screen$v, screen$rho,
-                      imperfect(sensitivity = 0.9, specificity = 0.95))
+  fit <- constant_fit(screen$omega, screen$v, screen$rho)
   b <- accuracy_bounds(fit, reference_sensitivity = c(0.9, 1),
                        reference_specificity = c(0.9, 1))
   x <- list(omega = matrix(screen$omega, 1), v = matrix(screen$v, 1),
@@ -82,8 +83,13 @@ test_that("under MNAR an interior extreme is found (specification, MNAR example)
 })
 
 test_that("incompatible intervals are reported", {
-  fit <- constant_fit(screen$omega, screen$v, screen$rho,
-                      imperfect(sensitivity = 0.9, specificity = 0.95))
+  fit <- constant_fit(screen$omega, screen$v, screen$rho)
+  # a fit with an imperfect reference is not accepted (review P3)
+  fit_imperfect <- constant_fit(screen$omega, screen$v, screen$rho,
+                                imperfect(sensitivity = 0.9, specificity = 0.95))
+  expect_error(accuracy_bounds(fit_imperfect), "reference = perfect()", fixed = TRUE)
+  expect_error(sensitivity_analysis(fit_imperfect, reference = perfect()),
+               "reference = perfect()", fixed = TRUE)
   # Se_R must be at least max rho = 0.85
   expect_error(accuracy_bounds(fit, reference_sensitivity = c(0.7, 0.8)), "No posterior draw")
   expect_error(accuracy_bounds(fit, reference_sensitivity = c(0.9, 0.8)), "interval")

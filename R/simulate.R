@@ -272,7 +272,8 @@ simulate_study <- function(n, prevalence, sensitivity, specificity,
   }
   s1 <- rep_len(reference_sensitivity, J)
   s0 <- 1 - rep_len(reference_specificity, J)
-  if (any(s1 <= s0)) {
+  # compared as a sum: 1 - 0.9 < 0.1 in floating point
+  if (any(s1 + rep_len(reference_specificity, J) <= 1)) {
     stop("`reference_sensitivity + reference_specificity` must be greater than 1 ",
          "in every profile.", call. = FALSE)
   }
@@ -282,6 +283,9 @@ simulate_study <- function(n, prevalence, sensitivity, specificity,
   }
   tests <- names(sensitivity)
   if (is.null(tests)) tests <- paste0("T", seq_len(K))
+  if (anyNA(tests) || any(!nzchar(tests)) || anyDuplicated(tests)) {
+    stop("The names of `sensitivity` must be distinct and not empty.", call. = FALSE)
+  }
   if (any(c("verified", "disease", "reference") %in% tests)) {
     stop("Tests cannot be called `verified`, `disease` or `reference`.", call. = FALSE)
   }

@@ -173,6 +173,10 @@ imperfect <- S7::new_class(
                    heterogeneity_prior = heterogeneity_prior)
   },
   validator = function(self) {
+    if (length(self@dependence) != 1L ||
+        !self@dependence %in% c("none", "test", "profile")) {
+      return("@dependence must be \"none\", \"test\" or \"profile\"")
+    }
     values <- !c(is.null(self@sensitivity), is.null(self@specificity))
     priors <- !c(is.null(self@sensitivity_prior), is.null(self@specificity_prior))
     if (any(values) && any(priors)) {
@@ -202,10 +206,6 @@ imperfect <- S7::new_class(
           return(sprintf("`%s` must be a prior on a probability, such as prior_beta()", name))
         }
       }
-    }
-    if (length(self@dependence) != 1L ||
-        !self@dependence %in% c("none", "test", "profile")) {
-      return("@dependence must be \"none\", \"test\" or \"profile\"")
     }
     hint <- " (for example prior_normal(0, 0.5))"
     for (x in list(c("dependence_prior", "test"), c("heterogeneity_prior", "profile"))) {
@@ -271,6 +271,9 @@ reference_label <- function(x) {
 #' reference_grid(sensitivity = c(0.9, 1), specificity = c(0.95, 1))
 #' @export
 reference_grid <- function(sensitivity, specificity) {
+  if (!length(sensitivity) || !length(specificity)) {
+    stop("`sensitivity` and `specificity` must have at least one value.", call. = FALSE)
+  }
   pairs <- expand.grid(se = sensitivity, sp = specificity)
   lapply(seq_len(nrow(pairs)), function(i) {
     if (isTRUE(pairs$se[i] == 1 && pairs$sp[i] == 1)) return(perfect())

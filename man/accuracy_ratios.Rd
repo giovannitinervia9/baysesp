@@ -14,7 +14,11 @@ accuracy_ratios(
 )
 }
 \arguments{
-\item{fit}{A model fitted with \code{\link[=baysesp]{baysesp()}} and \code{\link[=saturated]{saturated()}}.}
+\item{fit}{A model fitted with \code{\link[=baysesp]{baysesp()}} and \code{\link[=saturated]{saturated()}}, with
+\code{reference = perfect()}: the accuracy of the reference standard is given
+here, not in the model. A model fitted with \code{reference = imperfect()}
+restricts the proportions of positive reference results to the values
+compatible with its reference standard, so it is not accepted.}
 
 \item{rules}{Rules or test names, see \code{\link[=rule_accuracy]{rule_accuracy()}}. By default, the
 individual tests.}
@@ -30,14 +34,15 @@ with \code{verification = mnar()}, for which a value must be given.}
 
 \item{reference_sensitivity, reference_specificity}{Sensitivity and
 specificity of the reference standard: each a single number in (0, 1], or
-\code{NULL} (the default). With a model fitted with \code{reference = perfect()} and
-both \code{NULL}, the reference standard is taken as perfect. With
-\code{reference = imperfect()} at least one is required: \code{reference_specificity}
-gives the ratios of the sensitivities (rTPR), \code{reference_sensitivity} those
-of the false positive rates (rFPR), and with \code{odds_ratio} different from 1
-both are required. They can also be given for a model fitted with
-\code{reference = perfect()}, to see how the ratios change if the reference
-standard is not perfect.}
+\code{NULL} (the default). With both \code{NULL} the reference standard is taken as
+perfect. \code{reference_specificity} alone gives the ratios of the
+sensitivities (rTPR), \code{reference_sensitivity} alone those of the false
+positive rates (rFPR); with \code{odds_ratio} different from 1 both are
+required, with \code{reference_sensitivity + reference_specificity > 1}. The
+model must be fitted with \code{reference = perfect()}: a model fitted with
+\code{reference = imperfect()} restricts the proportions of positive reference
+results to the values compatible with its reference standard, so it is
+not accepted.}
 
 \item{level}{Probability of the credible intervals.}
 }

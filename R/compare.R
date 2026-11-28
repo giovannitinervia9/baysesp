@@ -234,6 +234,7 @@ compare_models <- function(..., refit = TRUE, verified_prior = prior_beta(0.5, 2
   }, fits, labels)
   counts <- cells$count[cells$count > 0L]
   elpd <- vapply(results, function(r) sum(counts * r$elpd), numeric(1))
+  if (all(is.na(elpd))) stop("The leave-one-out could not be computed.", call. = FALSE)
   best <- which.max(elpd)
   table <- do.call(rbind, lapply(results, function(r) {
     loo <- weighted_total(r$elpd, counts)
@@ -268,6 +269,8 @@ model_cells <- function(data) {
                       count = c(rbind(data@n_positive, data@n_negative, data@n_unverified)))
   never <- data@never_verified[cells$profile]
   cells <- cells[!never | cells$cell == "unverified", ]
+  # with every subject verified there are no unverified cells
+  if (data@complete_verification) cells <- cells[cells$cell != "unverified", ]
   cells$label <- profile_labels(data)[cells$profile]
   rownames(cells) <- NULL
   cells
@@ -319,6 +322,8 @@ cell_probs <- function(fit, cells, verified_prior, never = fit@data@never_verifi
 # Posterior draws (draws x profiles) of the free probability of verification
 # of each profile, with `prior` and the counts of `d`; 0 in the profiles `never`.
 verified_draws <- function(prior, d, S, never) {
+  # every subject verified: v = 1, as in the fit (complete = 1)
+  if (d@complete_verification) return(matrix(as.numeric(!never), S, length(never), byrow = TRUE))
   s <- d@n_positive + d@n_negative
   v <- vapply(seq_along(s), function(j) {
     if (never[j]) numeric(S) else posterior_sample(prior, s[j], d@n_unverified[j], S)
@@ -392,10 +397,20 @@ refit_loo <- function(fit, cell, verified_prior) {
   d <- fit@data
   j <- cell$profile
   verified_cell <- cell$cell != "unverified"
-  if (verified_cell && S7::S7_inherits(fit@model@verification, mnar) &&
+  # without its subject the profile would have no verified subject (it would
+  # lose its intercept of verification, or its proportion rho in the saturated
+  # model), or no subject would be unverified (verification would be complete,
+  # which mnar() does not allow)
+  mnar_model <- S7::S7_inherits(fit@model@verification, mnar)
+  if (verified_cell && (mnar_model || S7::S7_inherits(fit@model, saturated)) &&
       d@n_positive[j] + d@n_negative[j] == 1L) {
     warning("Cell ", cell$label, " ", cell$cell, ": no new fit, because without its ",
             "subject the profile has no verified subject.", call. = FALSE)
+    return(NA_real_)
+  }
+  if (!verified_cell && mnar_model && sum(d@n_unverified) == 1L) {
+    warning("Cell ", cell$label, " ", cell$cell, ": no new fit, because without its ",
+            "subject every subject is verified.", call. = FALSE)
     return(NA_real_)
   }
   slot <- switch(cell$cell, positive = "n_positive", negative = "n_negative",
@@ -431,13 +446,17 @@ exact_loo <- function(fit, cells, verified_prior) {
     log_marginal(prior, s, f, range) -
       log_marginal(prior, s - success, f - (1 - success), range)
   }
+  # the verification of a verified subject; none with every subject verified
+  verify <- function(j) {
+    if (d@complete_verification) 0 else term(verified_prior, verified[j], u[j], 1)
+  }
   vapply(seq_len(nrow(cells)), function(i) {
     j <- cells$profile[i]
     v <- verified_prior
     p <- model@positive_prior
     frequency[j] + switch(cells$cell[i],
-      positive = term(v, verified[j], u[j], 1) + term(p, n1[j], n0[j], 1, range),
-      negative = term(v, verified[j], u[j], 1) + term(p, n1[j], n0[j], 0, range),
+      positive = verify(j) + term(p, n1[j], n0[j], 1, range),
+      negative = verify(j) + term(p, n1[j], n0[j], 0, range),
       unverified = if (verified[j] > 0L) term(v, verified[j], u[j], 0) else 0)
   }, numeric(1))
 }
@@ -452,13 +471,13 @@ log_marginal <- function(prior, s, f, range = c(0, 1)) {
     b <- prior@shape2 + f
     out <- lbeta(a, b) - lbeta(prior@shape1, prior@shape2)
     if (all(range == c(0, 1))) return(out)
-    return(out + log(stats::pbeta(range[2], a, b) - stats::pbeta(range[1], a, b)))
+    return(out + log_beta_interval(range[1], range[2], a, b))
   }
   if (s + f == 0 && all(range == c(0, 1))) return(0)
-  p <- logit_posterior(prior, s, f)
-  f_int <- function(x) exp(p$log_density(x) - p$top)
   lo <- stats::qlogis(range[1])
   hi <- stats::qlogis(range[2])
+  p <- logit_posterior(prior, s, f, lo, hi)
+  f_int <- function(x) exp(p$log_density(x) - p$top)
   # three pieces, so that a sharp peak is not missed
   cuts <- sort(c(lo, hi, pmin(pmax(p$mode + c(-10, 10) * p$sd, lo), hi)))
   total <- sum(vapply(1:3, function(i) {
@@ -471,14 +490,18 @@ log_marginal <- function(prior, s, f, range = c(0, 1)) {
 # Unnormalised log posterior on the logit scale of a probability with a prior
 # on its logit (normal or Student-t), after s successes and f failures, with
 # its mode, its value at the mode and a scale from the curvature there.
-logit_posterior <- function(prior, s, f) {
+logit_posterior <- function(prior, s, f, lo = -Inf, hi = Inf) {
   log_prior <- switch(prior@family,
     normal = function(x) stats::dnorm(x, prior@mean, prior@sd, log = TRUE),
     student = function(x) stats::dt((x - prior@location) / prior@scale, prior@df,
                                     log = TRUE) - log(prior@scale))
   g <- function(x) s * stats::plogis(x, log.p = TRUE) +
     f * stats::plogis(-x, log.p = TRUE) + log_prior(x)
-  mode <- stats::optimize(g, c(-50, 50), maximum = TRUE)$maximum
+  # the mode within [lo, hi]: outside it, exp(g - top) would underflow on the range
+  interval <- c(max(-50, lo), min(50, hi))
+  mode <- stats::optimize(g, interval, maximum = TRUE)$maximum
+  ends <- interval[is.finite(interval)]
+  if (length(ends)) mode <- c(mode, ends)[which.max(g(c(mode, ends)))]
   top <- g(mode)
   h <- 1e-3
   sd <- 1 / sqrt(max(-(g(mode + h) - 2 * top + g(mode - h)) / h^2, 1e-8))
@@ -520,18 +543,19 @@ same_likelihood_warning <- function(fits, labels) {
   key <- function(f) {
     m <- f@model
     if (!S7::S7_inherits(m, saturated)) return(NA_character_)
-    # their own verified_prior is replaced by the common one
-    paste(deparse(list(m@frequency_prior@concentration,
-                       prior_label(m@positive_prior))), collapse = "")
+    # their own verified_prior is replaced by the common one; a different
+    # reference standard can restrict the proportions of positive results
+    J <- nrow(f@data@profiles)
+    paste(deparse(list(rep_len(m@frequency_prior@concentration, J),
+                       prior_label(m@positive_prior),
+                       reference_label(m@reference))), collapse = "")
   }
   keys <- vapply(fits, key, character(1))
   for (k in unique(keys[!is.na(keys) & duplicated(keys)])) {
     warning("Models ", paste(labels[keys %in% k], collapse = ", "),
             " give the same probability to the observed data: they differ at most in ",
-            "the prior on the never-verified profiles, in the verification mechanism, ",
-            "in the accuracy of the reference standard or in verified_prior, which do ",
-            "not change the comparison (fixed values of the reference accuracy only ",
-            "restrict the values the data allow). The comparison ",
+            "the prior on the never-verified profiles, in the verification mechanism ",
+            "or in verified_prior, which do not change the comparison. The comparison ",
             "cannot tell them apart: use sensitivity_analysis() to see the effect of ",
             "these choices.", call. = FALSE)
   }
@@ -623,4 +647,18 @@ reference_layer_draws <- function(fit, S, J) {
   }
   list(s1 = unname(m[, paste0("reference_positive[2,", seq_len(J), "]"), drop = FALSE]),
        s0 = unname(m[, paste0("reference_positive[1,", seq_len(J), "]"), drop = FALSE]))
+}
+
+# log P(lo < X < hi) for X ~ Beta(a, b), computed from the tails on the log
+# scale, so that it stays finite when the mass of X is far from the interval.
+log_beta_interval <- function(lo, hi, a, b) {
+  log_diff <- function(x, y) x + log(-expm1(y - x))   # log(e^x - e^y), x > y
+  if (hi <= a / (a + b)) {
+    return(log_diff(stats::pbeta(hi, a, b, log.p = TRUE), stats::pbeta(lo, a, b, log.p = TRUE)))
+  }
+  if (lo >= a / (a + b)) {
+    return(log_diff(stats::pbeta(lo, a, b, lower.tail = FALSE, log.p = TRUE),
+                    stats::pbeta(hi, a, b, lower.tail = FALSE, log.p = TRUE)))
+  }
+  log1p(-(stats::pbeta(lo, a, b) + stats::pbeta(hi, a, b, lower.tail = FALSE)))
 }

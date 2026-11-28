@@ -31,7 +31,8 @@ such as \code{perfect()}, \code{imperfect(sensitivity = 0.9, specificity = 0.98)
 \code{imperfect(sensitivity_prior = , specificity_prior = )} with
 \code{dependence = "none"}, or a list of them, such as the result of
 \code{\link[=reference_grid]{reference_grid()}}. \code{NULL} (the default) keeps the reference standard of
-the fitted model. Available for the saturated model only.}
+the fitted model. Available for the saturated model fitted with
+\code{reference = perfect()} only.}
 
 \item{rules}{Rules, see \code{\link[=rule_accuracy]{rule_accuracy()}}. By default the individual tests,
 as in \code{\link[=test_accuracy]{test_accuracy()}}.}
@@ -92,8 +93,10 @@ positive reference results, \eqn{\rho_t}; with a reference standard of
 sensitivity \eqn{Se_{Ref}} and specificity \eqn{Sp_{Ref}}, the same in
 every profile, the proportion of diseased among them is
 \deqn{\phi^{(1)}_t = \frac{\rho_t - (1 - Sp_{Ref})}{Se_{Ref} + Sp_{Ref} - 1}.}
-For a model fitted with \code{reference = perfect()}, \eqn{\rho_t} is the
-proportion of diseased of the fit. Each posterior draw of \eqn{\rho} is
+The model must be fitted with \code{reference = perfect()}, so that
+\eqn{\rho_t} is the proportion of diseased of the fit; a model fitted with
+\code{reference = imperfect()} restricts \eqn{\rho_t} to the values compatible
+with its reference standard, and is not accepted. Each posterior draw of \eqn{\rho} is
 paired with the fixed values of the reference standard, or with values
 drawn from its priors, and the pairs that give some \eqn{\phi^{(1)}_t}
 outside 0 and 1 are left out: they are not compatible with the data. With

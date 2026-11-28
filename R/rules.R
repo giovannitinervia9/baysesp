@@ -52,7 +52,12 @@ NULL
 #' @export
 test_rule <- S7::new_class(
   "test_rule",
-  properties = list(name = S7::class_character, positive = S7::class_function)
+  properties = list(name = S7::class_character, positive = S7::class_function),
+  validator = function(self) {
+    if (length(self@name) != 1L || is.na(self@name) || !nzchar(self@name)) {
+      "@name must be a single non-empty string"
+    }
+  }
 )
 
 #' Single test rule
@@ -214,8 +219,20 @@ as_rules <- function(rules, argument = "rules") {
 
 # Profiles x rules 0/1 matrix: entry (j, r) is 1 if rule r declares profile j positive.
 rule_matrix <- function(rules, data) {
-  m <- vapply(rules, function(r) as.numeric(r@positive(data@profiles)),
-              numeric(nrow(data@profiles)))
+  J <- nrow(data@profiles)
+  m <- vapply(rules, function(r) {
+    x <- r@positive(data@profiles)
+    if (length(x) != J || anyNA(x) || !all(x %in% c(0, 1))) {
+      stop("Rule `", r@name, "` must declare each profile positive (TRUE or 1) or ",
+           "negative (FALSE or 0).", call. = FALSE)
+    }
+    if (all(x == 0) || all(x == 1)) {
+      stop("Rule `", r@name, "` declares every profile ",
+           if (all(x == 1)) "positive" else "negative", ": its accuracy is not defined.",
+           call. = FALSE)
+    }
+    as.numeric(x)
+  }, numeric(J))
   m <- matrix(m, nrow = nrow(data@profiles))
   colnames(m) <- vapply(rules, function(r) r@name, character(1))
   m

@@ -1014,10 +1014,10 @@ acc_prior[acc_prior$quantity %in% c("prevalence", "Se[A]", "Sp[A]", "Se[referenc
                                     "Sp[reference]"), ]
 ```
 
-The intervals are wider than with known values: the uncertainty on the reference standard carries over to the tests. The last two rows are the posterior of the sensitivity and specificity of the reference standard. The data cannot estimate them, but they exclude some values. Among the verified subjects with profile `(1,1)` most results are positive, and a reference standard less sensitive than that proportion could not produce them, even among diseased subjects only; likewise the profile `(0,0)` bounds the specificity from below. `reference_bounds()` gives these limits, which are estimated from the data:
+The intervals are wider than with known values: the uncertainty on the reference standard carries over to the tests. The last two rows are the posterior of the sensitivity and specificity of the reference standard. The data cannot estimate them, but they exclude some values. Among the verified subjects with profile `(1,1)` most results are positive, and a reference standard less sensitive than that proportion could not produce them, even among diseased subjects only; likewise the profile `(0,0)` bounds the specificity from below. `reference_bounds()` gives these limits, which are estimated from the data. It works from the fit that treats the reference standard as perfect, `fit_naive`, whose proportions of positive results are not restricted by an assumed accuracy:
 
 ```{r}
-reference_bounds(fit = fit_prior)
+reference_bounds(fit = fit_naive)
 ```
 
 Any pair of values above both limits explains the data equally well; the priors decide among them.
@@ -1036,10 +1036,11 @@ sa[sa$quantity == "Se[A]", c("reference", "discarded", "mean", "lower", "upper")
 
 The sensitivity of `A` depends mostly on the specificity of the reference standard and hardly on its sensitivity: a few false positives of the reference standard in the large profile `(0,0)` move it far. The column `discarded` gives the proportion of posterior draws that a pair of values does not fit; a large proportion means that the data contradict that reference standard.
 
-`accuracy_bounds()` gives the range of each quantity over all the values compatible with the data, optionally restricted to intervals:
+`accuracy_bounds()`, again from `fit_naive`, gives the range of each quantity when the accuracy of the reference standard varies over intervals, here every sensitivity compatible with the data and a specificity of at least 0.95:
 
 ```{r}
-accuracy_bounds(fit = fit_prior, reference_specificity = c(0.95, 1))
+accuracy_bounds(fit = fit_naive, reference_sensitivity = c(0, 1),
+                reference_specificity = c(0.95, 1))
 ```
 
 ### Dependence between the reference standard and the tests
@@ -1060,6 +1061,6 @@ fit_dep <- baysesp(
 reference_accuracy(fit = fit_dep)
 ```
 
-Every option of this section is available for `loglinear()` and `random_effects()` too. There, the structure assumed for the tests can make the accuracy of the reference standard estimable, as a further test of a latent class model; as in [Section 9](#structured), this information comes from the assumed structure, not from the data alone [@albert2004].
+The models of this section, `imperfect()` with fixed values, priors and dependence, and `reference_accuracy()` are available for `loglinear()` and `random_effects()` too; `reference_bounds()`, `accuracy_bounds()` and `sensitivity_analysis(reference = )` are available for `saturated()` with a perfect reference standard. There, the structure assumed for the tests can make the accuracy of the reference standard estimable, as a further test of a latent class model; as in [Section 9](#structured), this information comes from the assumed structure, not from the data alone [@albert2004].
 
 ## References

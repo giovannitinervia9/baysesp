@@ -179,7 +179,7 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
   # which has the right labels, and the reference from its priors. An `init`
   # given by the user is kept.
   if (!S7::S7_inherits(model, saturated) && isTRUE(sdata$reference >= 1L) &&
-      is.null(dots$init)) {
+      is.null(dots$init) && !isTRUE(sdata$prior_only == 1L)) {
     dots$init <- structured_init(model, data, sdata, program, seed)
   }
 
@@ -491,8 +491,11 @@ structured_init <- function(model, data, sdata, program, seed) {
     stanmodels[[program]], data = perfect_data, pars = parameters, chains = 1,
     iter = 300, warmup = 250, seed = seed, refresh = 0))
   draws <- rstan::extract(pilot, pars = parameters)
+  # posterior means with the dimensions of each variable: a vector of length 1
+  # stays a 1-d array, which rstan and cmdstanr need for `vector[1]`
   start <- lapply(draws, function(x) {
     if (length(dim(x)) <= 1L) return(mean(x))
+    if (length(dim(x)) == 2L) return(as.array(colMeans(x)))
     apply(x, seq_along(dim(x))[-1], mean)
   })
   start <- start[lengths(start) > 0L]
@@ -506,18 +509,20 @@ structured_init <- function(model, data, sdata, program, seed) {
 }
 
 # Initial values of the parameters of an imperfect reference with priors: the
-# prior means of the sensitivity and specificity, no dependence (level B) and
-# little heterogeneity (level C); none with fixed values.
+# prior means of the sensitivity and specificity, moved if needed so that
+# Se + Sp >= 1.1 (inside (R4): Sp > 1 - Se at level A, mu1 > mu0 at level B,
+# m1 + m0 > 0 at level C), no dependence (level B) and little heterogeneity
+# (level C); none with fixed values.
 reference_init <- function(reference, K, J) {
   if (!is.null(reference@sensitivity)) return(list())
-  se <- reference@sensitivity_prior@mean
-  sp <- reference@specificity_prior@mean
+  se <- min(max(reference@sensitivity_prior@mean, 0.6), 0.99)
+  sp <- min(max(reference@specificity_prior@mean, 1.1 - se), 0.99)
   switch(reference@dependence,
     none = list(se_ref = as.array(se), sp_ref = as.array(sp)),
     test = list(mu1 = as.array(stats::qlogis(se)), mu0 = as.array(stats::qlogis(1 - sp)),
-                gamma0 = rep(-0.1, K), gamma1 = rep(0.1, K)),
+                gamma0 = as.array(rep(-0.1, K)), gamma1 = as.array(rep(0.1, K))),
     profile = list(m1 = as.array(stats::qlogis(se)), m0 = as.array(stats::qlogis(sp)),
-                   tau1 = as.array(0.1), tau0 = as.array(0.1), z = rep(0, J),
-                   u_sp = rep(0.5, J))
+                   tau1 = as.array(0.1), tau0 = as.array(0.1), z = as.array(rep(0, J)),
+                   u_sp = as.array(rep(0.5, J)))
   )
 }

@@ -93,11 +93,14 @@ NULL
 #' @inheritParams test_accuracy
 #' @param reference_sensitivity,reference_specificity Sensitivity and
 #'   specificity of the reference standard (`accuracy_bounds()` only): each a
-#'   single number in (0, 1], an interval `c(lower, upper)`, or `NULL`. `NULL`
-#'   means 1 (a perfect reference standard) for a model fitted with
-#'   `reference = perfect()`, and every value compatible with the data for a
-#'   model fitted with `reference = imperfect()`.
-#' @param fit A model fitted with [baysesp()] and [saturated()].
+#'   single number in (0, 1], an interval `c(lower, upper)`, or `NULL` (the
+#'   default), which means 1, a reference standard without errors. Use
+#'   `c(0, 1)` for every value compatible with the data.
+#' @param fit A model fitted with [baysesp()] and [saturated()], with
+#'   `reference = perfect()`: the accuracy of the reference standard is given
+#'   here, not in the model. A model fitted with `reference = imperfect()`
+#'   restricts the proportions of positive reference results to the values
+#'   compatible with its reference standard, so it is not accepted.
 #' @param rules Rules or test names, see [rule_accuracy()]. By default, the
 #'   individual tests.
 #' @param odds_ratio The odds ratio of verification between diseased and
@@ -231,14 +234,15 @@ accuracy_bounds <- function(fit, rules = fit@data@tests, odds_ratio = NULL,
 #' @inheritParams accuracy_bounds
 #' @param reference_sensitivity,reference_specificity Sensitivity and
 #'   specificity of the reference standard: each a single number in (0, 1], or
-#'   `NULL` (the default). With a model fitted with `reference = perfect()` and
-#'   both `NULL`, the reference standard is taken as perfect. With
-#'   `reference = imperfect()` at least one is required: `reference_specificity`
-#'   gives the ratios of the sensitivities (rTPR), `reference_sensitivity` those
-#'   of the false positive rates (rFPR), and with `odds_ratio` different from 1
-#'   both are required. They can also be given for a model fitted with
-#'   `reference = perfect()`, to see how the ratios change if the reference
-#'   standard is not perfect.
+#'   `NULL` (the default). With both `NULL` the reference standard is taken as
+#'   perfect. `reference_specificity` alone gives the ratios of the
+#'   sensitivities (rTPR), `reference_sensitivity` alone those of the false
+#'   positive rates (rFPR); with `odds_ratio` different from 1 both are
+#'   required, with `reference_sensitivity + reference_specificity > 1`. The
+#'   model must be fitted with `reference = perfect()`: a model fitted with
+#'   `reference = imperfect()` restricts the proportions of positive reference
+#'   results to the values compatible with its reference standard, so it is
+#'   not accepted.
 #' @return A data frame with one row per ratio and pair of rules and columns
 #'   `quantity`, `mean`, `median`, `lower`, `upper` and `probability`, the
 #'   posterior probability that the ratio is greater than 1: for rTPR, that the
@@ -281,7 +285,7 @@ accuracy_ratios <- function(fit, rules = fit@data@tests, odds_ratio = NULL,
          call. = FALSE)
   }
   pairs <- utils::combn(keep, 2L)
-  names <- colnames(x$A)
+  names <- colnames(if (!is.null(x$A)) x$A else x$B)
   draws <- do.call(cbind, lapply(seq_len(ncol(pairs)), function(i) {
     a <- pairs[1, i]
     b <- pairs[2, i]
@@ -367,9 +371,11 @@ resolve_odds_ratio <- function(fit, odds_ratio) {
 #' almost only positive reference results and another almost only negative
 #' ones, that is, when the tests separate the subjects well (Gustafson, 2015).
 #'
-#' @param fit A model fitted with [baysesp()]: a saturated model, with
-#'   `reference = imperfect()` and `dependence = "none"`, with fixed values or
-#'   with priors.
+#' @param fit A model fitted with [baysesp()]: a saturated model with
+#'   `reference = perfect()`, whose proportions of diseased among the verified
+#'   are the proportions of positive reference results \eqn{\rho_t}. A model
+#'   fitted with `reference = imperfect()` restricts \eqn{\rho_t} to the values
+#'   compatible with its reference standard, so it is not accepted.
 #' @param level Probability of the credible intervals, a single number in
 #'   (0, 1). Default `0.95`.
 #' @return A data frame with two rows, `min Se[reference]` and
@@ -395,15 +401,10 @@ resolve_odds_ratio <- function(fit, odds_ratio) {
 #' @export
 reference_bounds <- function(fit, level = 0.95) {
   check_saturated_fit(fit, "reference_bounds()")
+  check_perfect_fit(fit, "reference_bounds()")
   check_level(level)
-  ref <- fit@model@reference
-  if (!S7::S7_inherits(ref, imperfect) || ref@dependence != "none") {
-    stop("reference_bounds() needs `reference = imperfect()` with ",
-         "`dependence = \"none\"`.", call. = FALSE)
-  }
   verified <- !fit@data@never_verified
-  rho <- unclass(posterior::as_draws_matrix(posterior::subset_draws(fit@draws, "rho")))
-  rho <- rho[, verified, drop = FALSE]
+  rho <- transparent_draws(fit)$phi1[, verified, drop = FALSE]
   draws <- cbind(`min Se[reference]` = apply(rho, 1, max),
                  `min Sp[reference]` = 1 - apply(rho, 1, min))
   summarise_draws(draws, level, identified = TRUE)
@@ -417,11 +418,11 @@ reference_ratios <- function(fit, se, sp) {
       stop("`", x[[2]], "` must be a single number in (0, 1].", call. = FALSE)
     }
   }
-  if (is.null(se) && is.null(sp)) {
-    if (S7::S7_inherits(fit@model@reference, perfect)) return(NULL)
-    stop("With an imperfect reference standard the ratios depend on its accuracy: ",
-         "give `reference_specificity` for the ratios of the sensitivities and ",
-         "`reference_sensitivity` for those of the false positive rates.", call. = FALSE)
+  check_perfect_fit(fit, "accuracy_ratios()")
+  if (is.null(se) && is.null(sp)) return(NULL)
+  if (!is.null(se) && !is.null(sp) && se + sp <= 1) {
+    stop("`reference_sensitivity + reference_specificity` must be greater than 1.",
+         call. = FALSE)
   }
   list(se = se, sp = sp)
 }
@@ -458,7 +459,7 @@ reference_identification <- function(t, reference, beta, rmat, data) {
     A <- if (!is.null(sp)) (omega * (rho - 1 + sp)) %*% rmat
     B <- if (!is.null(se)) (omega * (se - rho)) %*% rmat
   } else {
-    t$phi1 <- (rho - 1 + sp) / (se + sp - 1)
+    t$phi1 <- pmin(pmax((rho - 1 + sp) / (se + sp - 1), 0), 1)
     t$v <- t$v[ok, , drop = FALSE]
     t$phi1[, never] <- 0.5      # never-verified profiles: not used
     psi <- profile_prevalence(t, beta, never)
@@ -512,15 +513,22 @@ beta_range <- function(fit, odds_ratio) {
 # q (0 or 1) in the never-verified profiles.
 bounds_quantities <- function(x, se, sp, beta, q) {
   c0 <- 1 - sp
-  phi1 <- pmin(pmax((x$rho - c0) / (se - c0), 0), 1)
+  # se = 1 - sp only at a corner with a single verified profile, where every
+  # rho equals se: phi1 is then 1, the limit along the edges
+  phi1 <- (x$rho - c0) / (se - c0)
+  phi1[!is.finite(phi1)] <- 1
+  phi1 <- pmin(pmax(phi1, 0), 1)
   e <- exp(-beta)
   phi0 <- phi1 * e / (1 - phi1 + phi1 * e)
   psi <- x$v * phi1 + (1 - x$v) * phi0
   psi[, x$never] <- q
   w <- x$omega * psi
   prevalence <- rowSums(w)
-  out <- by_rule(list(Se = (w %*% x$rmat) / prevalence,
-                      Sp = 1 - ((x$omega - w) %*% x$rmat) / (1 - prevalence)),
+  healthy <- x$omega - w
+  clamp <- function(v) pmin(pmax(v, 0), 1)
+  # 1 - prevalence as the sum of its terms, which does not round below 0
+  out <- by_rule(list(Se = clamp((w %*% x$rmat) / prevalence),
+                      Sp = clamp(1 - (healthy %*% x$rmat) / rowSums(healthy))),
                  list(NULL, NULL))$draws
   cbind(prevalence = prevalence, out)
 }
@@ -529,15 +537,9 @@ imperfect_bounds <- function(fit, rules, odds_ratio, reference_sensitivity,
                              reference_specificity, level) {
   check_saturated_fit(fit, "accuracy_bounds()")
   check_level(level)
-  perfect_fit <- S7::S7_inherits(fit@model@reference, perfect)
-  if (!perfect_fit && fit@model@reference@dependence != "none") {
-    stop("accuracy_bounds() assumes the same accuracy of the reference standard in ",
-         "every profile, `dependence = \"none\"`.", call. = FALSE)
-  }
-  se <- reference_range(reference_sensitivity, "reference_sensitivity",
-                        if (perfect_fit) c(1, 1) else c(0, 1))
-  sp <- reference_range(reference_specificity, "reference_specificity",
-                        if (perfect_fit) c(1, 1) else c(0, 1))
+  check_perfect_fit(fit, "accuracy_bounds()")
+  se <- reference_range(reference_sensitivity, "reference_sensitivity", c(1, 1))
+  sp <- reference_range(reference_specificity, "reference_specificity", c(1, 1))
   beta <- beta_range(fit, odds_ratio)
   rmat <- rule_matrix(as_rules(rules), fit@data)
   never <- fit@data@never_verified
@@ -560,10 +562,12 @@ imperfect_bounds <- function(fit, rules, odds_ratio, reference_sensitivity,
             rho = rho[keep, , drop = FALSE], never = never, rmat = rmat)
   box <- cbind(se_lo = lS[keep], se_hi = se[2], sp_lo = lP[keep], sp_hi = sp[2],
                b_lo = beta[1], b_hi = beta[2])
-  extremes <- if (beta[1] == 0 && beta[2] == 0) vertex_extremes(x, box) else
-    search_extremes(x, box)
-
   usable <- c(TRUE, rep(avoids_never(rmat, fit@data), each = 2))
+  # with every subject verified psi = phi1 whatever the odds ratio, so the
+  # quantities are ratios of linear functions as under MAR
+  linear <- (beta[1] == 0 && beta[2] == 0) || fit@data@complete_verification
+  extremes <- if (linear) vertex_extremes(x, box) else search_extremes(x, box, usable)
+
   tail <- (1 - level) / 2
   na_if <- function(v) ifelse(usable, v, NA_real_)
   data.frame(
@@ -592,7 +596,7 @@ vertex_extremes <- function(x, box) {
 # sensitivity and specificity of a rule that declares no never-verified profile
 # positive with q = 1. ponytail: 5 points per side and one local search per
 # draw and quantity; a draw-wise loop, about 1 ms per search.
-search_extremes <- function(x, box, points = 5L) {
+search_extremes <- function(x, box, usable, points = 5L) {
   free <- c(se = box[1, "se_hi"] > min(box[, "se_lo"]), sp = box[1, "sp_hi"] > min(box[, "sp_lo"]),
             b = box[1, "b_hi"] > box[1, "b_lo"])
   # point on the box from coordinates u in [0, 1]^3
@@ -618,7 +622,7 @@ search_extremes <- function(x, box, points = 5L) {
   K <- dim(on_grid[[1]])[2]
   names <- dimnames(on_grid[[1]])[[2]]
   lower <- upper <- matrix(NA_real_, n, K, dimnames = list(NULL, names))
-  for (k in seq_len(K)) {
+  for (k in which(usable[seq_len(K)])) {
     for (direction in c(-1, 1)) {           # -1 minimum, +1 maximum
       q <- if (k == 1L) as.integer(direction > 0) else as.integer(direction < 0)
       g <- on_grid[[q + 1L]][, k, , drop = FALSE]
@@ -629,10 +633,13 @@ search_extremes <- function(x, box, points = 5L) {
         if (is.na(best[i])) return(NA_real_)
         start <- grid[best[i], ]
         if (!any(free)) return(g[i, 1, best[i]])
+        # a quantity can be undefined at an edge of the box (a prevalence of 0
+        # or 1): there it counts as the worst value, so the search moves away
         f <- function(z) {
           u <- start
           u[free] <- z
-          -direction * value(u, i, q)[, k]
+          out <- -direction * value(u, i, q)[, k]
+          if (is.finite(out)) out else 1e10
         }
         o <- stats::optim(start[free], f, method = "L-BFGS-B",
                           lower = rep(0, sum(free)), upper = rep(1, sum(free)))
@@ -643,4 +650,18 @@ search_extremes <- function(x, box, points = 5L) {
     }
   }
   list(lower = lower, upper = upper)
+}
+
+# The analyses that pair the proportions of positive reference results with a
+# reference accuracy need their posterior with a perfect reference: with
+# `reference = imperfect()` the fit restricts (fixed values) or reweights
+# (priors) them (specification, Proposition 9.7 and section 10.5).
+check_perfect_fit <- function(fit, what) {
+  if (!S7::S7_inherits(fit@model@reference, perfect)) {
+    stop(what, " needs a model fitted with `reference = perfect()`: with ",
+         "`reference = imperfect()` the proportions of positive reference results are ",
+         "restricted by the reference accuracy of the fit. Fit the same model with ",
+         "`reference = perfect()` and give the accuracy of the reference standard here.",
+         call. = FALSE)
+  }
 }

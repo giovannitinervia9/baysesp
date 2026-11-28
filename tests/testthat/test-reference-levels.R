@@ -97,8 +97,10 @@ test_that("levels B and C fit simulated data and report the accuracy by profile"
     v <- posterior::variables(fit@draws)
     expect_true(if (dep == "test") "reference_dependence[2,2]" %in% v else
       "reference_heterogeneity[2]" %in% v)
-    expect_error(reference_bounds(fit), "dependence = \"none\"")
-    expect_error(accuracy_bounds(fit), "every profile")
+    expect_error(reference_bounds(fit), "reference = perfect()", fixed = TRUE)
+    expect_error(accuracy_bounds(fit), "reference = perfect()", fixed = TRUE)
+    expect_error(accuracy_ratios(fit, reference_specificity = 0.95), "reference = perfect()",
+                 fixed = TRUE)
     expect_lt(rstan::get_num_divergent(fit@stan_fit), 10L)
   }
   # level A: reference_accuracy() points to test_accuracy()

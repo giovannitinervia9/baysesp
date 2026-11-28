@@ -173,7 +173,8 @@ loglinear <- S7::new_class(
                          verification = mar(),
                          reference = perfect()) {
     if (!is_scalar_number(interaction_order) || interaction_order < 1 ||
-        interaction_order != round(interaction_order)) {
+        interaction_order != round(interaction_order) ||
+        interaction_order > .Machine$integer.max) {
       stop("`interaction_order` must be a positive whole number.", call. = FALSE)
     }
     S7::new_object(
@@ -188,6 +189,10 @@ loglinear <- S7::new_class(
     )
   },
   validator = function(self) {
+    order <- self@interaction_order
+    if (length(order) != 1L || is.na(order) || order < 1L) {
+      return("@interaction_order must be a positive whole number")
+    }
     targets <- c(prevalence_prior = "probability", interactions_prior = "real")
     for (name in names(targets)) {
       problem <- tryCatch(check_prior(S7::prop(self, name), targets[[name]], name),

@@ -180,8 +180,14 @@ test_that("level A, large N: the posterior of Se_R and Sp_R is the prior truncat
   # rho is identified: its posterior stays at the data
   expect_lt(max(abs(colMeans(draws[, paste0("rho[", 1:4, "]")]) - rho)), 0.005)
 
-  # Example 9.4: identified set Se_R >= 0.85, Sp_R >= 0.95
-  b <- reference_bounds(fit)
+  # Example 9.4: identified set Se_R >= 0.85, Sp_R >= 0.95, from the fit with a
+  # perfect reference; a fit with an imperfect reference is not accepted (its rho
+  # is restricted by the reference accuracy)
+  expect_error(reference_bounds(fit), "needs a model fitted with `reference = perfect()`",
+               fixed = TRUE)
+  fit0 <- baysesp(d, seed = 2, chains = 2, iter_warmup = 500, iter_sampling = 500) |>
+    suppressMessages()
+  b <- reference_bounds(fit0)
   expect_identical(b$quantity, c("min Se[reference]", "min Sp[reference]"))
   expect_equal(b$median, c(0.85, 0.95), tolerance = 0.005)
   expect_true(all(b$identified))
@@ -228,21 +234,29 @@ test_that("known reference accuracy: Example 9.6 at a vertex of the identified s
   expect_output(print(fit), "sensitivity fixed at 0.85 and specificity fixed at 0.95")
   expect_output(print(summary(fit)), "Reference: +imperfect, sensitivity = 0.85")
   expect_match(summary(fit)$note, "depend on these values")
-  # ratios (specification, Proposition 10.4): rTPR depends only on Sp_R, rFPR only on Se_R
-  expect_error(accuracy_ratios(fit), "give `reference_specificity`")
-  r <- accuracy_ratios(fit, reference_sensitivity = 0.85, reference_specificity = 0.95)
-  expect_equal(r$median, c((0.12 * 0.35 + 0.08 * 0.80) / (0.10 * 0.25 + 0.08 * 0.80),
-                           (0.12 * 0.45 + 0.08 * 0.00) / (0.10 * 0.55 + 0.08 * 0.00)),
+  # ratios (specification, Proposition 10.4), from the fit with a perfect
+  # reference: rTPR depends only on Sp_R, rFPR only on Se_R
+  expect_error(accuracy_ratios(fit), "needs a model fitted with `reference = perfect()`",
+               fixed = TRUE)
+  fit0 <- baysesp(d, seed = 4, chains = 2, iter_warmup = 500, iter_sampling = 500) |>
+    suppressMessages()
+  se <- 0.86
+  c0 <- 1 - 0.96
+  r <- accuracy_ratios(fit0, reference_sensitivity = se, reference_specificity = 0.96)
+  expect_equal(r$median,
+               c((0.12 * (0.40 - c0) + 0.08 * (0.85 - c0)) / (0.10 * (0.30 - c0) + 0.08 * (0.85 - c0)),
+                 (0.12 * (se - 0.40) + 0.08 * (se - 0.85)) / (0.10 * (se - 0.30) + 0.08 * (se - 0.85))),
                tolerance = 0.01)
-  r_tpr <- accuracy_ratios(fit, reference_specificity = 0.95)
+  r_tpr <- accuracy_ratios(fit0, reference_specificity = 0.96)
   expect_identical(r_tpr$quantity, "TPR[T1] / TPR[T2]")
   expect_equal(r_tpr$median, r$median[1])
-  expect_error(accuracy_ratios(fit, odds_ratio = 2, reference_specificity = 0.95),
-               "both")
-  expect_error(reference_bounds(baysesp(d, saturated(), seed = 1, chains = 1,
-                                        iter_warmup = 100, iter_sampling = 100) |>
-                                  suppressMessages() |> suppressWarnings()),
-               "needs `reference = imperfect")
+  # only the sensitivity: the ratios of the false positive rates (review P7)
+  r_fpr <- accuracy_ratios(fit0, reference_sensitivity = se)
+  expect_identical(r_fpr$quantity, "FPR[T1] / FPR[T2]")
+  expect_equal(r_fpr$median, r$median[2])
+  expect_error(accuracy_ratios(fit0, odds_ratio = 2, reference_specificity = 0.96), "both")
+  expect_error(accuracy_ratios(fit0, reference_sensitivity = 0.5, reference_specificity = 0.5),
+               "greater than 1")
 })
 
 test_that("accuracy_ratios() from a fit with a perfect reference, for a given specificity", {

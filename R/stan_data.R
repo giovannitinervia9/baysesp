@@ -12,6 +12,34 @@ stan_data <- S7::new_generic("stan_data", c("model", "verification"),
 
 stan_program <- S7::new_generic("stan_program", "model")
 
+# The reference standard adds its own elements to the data list, whatever the
+# verification mechanism: reference_data() dispatches on the model and on the
+# reference standard, and model_data() puts the two lists together.
+reference_data <- S7::new_generic("reference_data", c("model", "reference"),
+                                  function(model, reference, data) S7::S7_dispatch())
+
+model_data <- function(model, data) {
+  utils::modifyList(stan_data(model, model@verification, data),
+                    reference_data(model, model@reference, data))
+}
+
+S7::method(reference_data, list(accuracy_model, perfect)) <- function(model, reference, data) {
+  list(reference = 0L, sens_value = 1, spec_value = 1)
+}
+
+S7::method(reference_data, list(saturated, imperfect)) <- function(model, reference, data) {
+  if (is.null(reference@sensitivity)) {
+    stop("`reference = imperfect()` with priors is not available yet.", call. = FALSE)
+  }
+  list(reference = 1L, sens_value = reference@sensitivity,
+       spec_value = reference@specificity)
+}
+
+S7::method(reference_data, list(accuracy_model, imperfect)) <- function(model, reference, data) {
+  stop("`reference = imperfect()` is available only for saturated() so far.",
+       call. = FALSE)
+}
+
 S7::method(stan_program, saturated) <- function(model) "saturated"
 
 S7::method(stan_data, list(saturated, mar)) <- function(model, verification, data) {

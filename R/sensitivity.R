@@ -168,7 +168,7 @@ refit_sensitivity <- function(fit, odds_ratios, unverified_priors, rules, level,
   args <- utils::modifyList(list(chains = 4, iter_warmup = 1000, iter_sampling = 1000,
                                  seed = NULL), list(...))
   out <- lapply(odds_ratios, function(or) {
-    sdata <- stan_data(model, model@verification, fit@data)
+    sdata <- model_data(model, fit@data)
     sdata$n_beta <- 0L
     sdata$beta_value <- log(or)
     refit <- do.call(fit_stan, c(list(model, fit@data, sdata, fit@backend), args))

@@ -197,6 +197,10 @@ compare_models <- function(..., refit = TRUE, verified_prior = prior_beta(0.5, 2
   if (length(fits) == 0L || !all(vapply(fits, S7::S7_inherits, logical(1), baysesp_fit))) {
     stop("Give one or more models fitted with baysesp().", call. = FALSE)
   }
+  if (!all(vapply(fits, function(f) S7::S7_inherits(f@model@reference, perfect), logical(1)))) {
+    stop("compare_models() with `reference = imperfect()` is not available yet.",
+         call. = FALSE)
+  }
   if (!isTRUE(refit) && !isFALSE(refit)) {
     stop("`refit` must be TRUE or FALSE.", call. = FALSE)
   }

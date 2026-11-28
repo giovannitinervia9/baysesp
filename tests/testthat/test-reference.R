@@ -55,9 +55,11 @@ test_that("imperfect() rejects incomplete or inconsistent specifications", {
   expect_error(saturated(reference = "perfect"), "reference")
 })
 
-test_that("baysesp() stops with an imperfect reference", {
-  x <- data.frame(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1), V = 1, D = c(0, 1, 0, 1))
-  d <- baysesp_data(x, c("T1", "T2"), "D", "V")
+test_that("reference_data() codes the reference standard for Stan", {
+  d <- baysesp_data(data.frame(T1 = c(0, 1), R = c(0, 1)), "T1", "R") |> suppressMessages()
+  expect_identical(model_data(saturated(), d)[c("reference", "sens_value", "spec_value")],
+                   list(reference = 0L, sens_value = 1, spec_value = 1))
   m <- saturated(reference = imperfect(sensitivity = 0.9, specificity = 0.98))
-  expect_error(baysesp(d, m), "not available yet")
+  expect_identical(model_data(m, d)[c("reference", "sens_value", "spec_value")],
+                   list(reference = 1L, sens_value = 0.9, spec_value = 0.98))
 })

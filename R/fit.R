@@ -133,11 +133,8 @@ baysesp <- function(data, model = saturated(), backend = c("rstan", "cmdstanr"),
   if (!S7::S7_inherits(model, accuracy_model)) {
     stop("`model` must be a model, such as saturated().", call. = FALSE)
   }
-  if (!S7::S7_inherits(model@reference, perfect)) {
-    stop("`reference = imperfect()` is not available yet.", call. = FALSE)
-  }
   backend <- resolve_backend(backend)
-  sdata <- stan_data(model, model@verification, data)
+  sdata <- model_data(model, data)
   fit_stan(model, data, sdata, backend, chains, iter_warmup, iter_sampling, seed, ...)
 }
 
@@ -147,6 +144,7 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
   program <- stan_program(model)
   variables <- c("prevalence", "theta_healthy", "theta_diseased",
                  if (S7::S7_inherits(model, saturated)) c("omega", "v", "phi1"),
+                 if (isTRUE(sdata$reference > 0L)) "rho",
                  if (isTRUE(sdata$J0 > 0L)) "q", if (sdata$n_beta > 0L) "beta",
                  # intercepts of verification, needed by compare_models()
                  if (isTRUE(sdata$mnar == 1L) && any(sdata$n1 + sdata$n0 > 0L)) "alpha")

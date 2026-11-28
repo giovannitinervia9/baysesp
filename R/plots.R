@@ -60,7 +60,7 @@ prior_posterior <- function(fit, rules = NULL, level = 0.95, ...) {
     stop("`fit` must be a model fitted with baysesp().", call. = FALSE)
   }
   check_level(level)
-  sdata <- stan_data(fit@model, fit@model@verification, fit@data)
+  sdata <- model_data(fit@model, fit@data)
   sdata$prior_only <- 1L
   args <- utils::modifyList(list(chains = 4, iter_warmup = 1000, iter_sampling = 1000,
                                  seed = NULL), list(...))

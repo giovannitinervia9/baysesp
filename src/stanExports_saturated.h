@@ -27,129 +27,154 @@ namespace model_saturated_namespace {
 using stan::model::model_base_crtp;
 using namespace stan::math;
 stan::math::profile_map profiles__;
-static constexpr std::array<const char*, 122> locations_array__ =
+static constexpr std::array<const char*, 147> locations_array__ =
   {" (found before start of program)",
-  " (in 'string', line 96, column 2 to column 19)",
-  " (in 'string', line 97, column 2 to column 21)",
-  " (in 'string', line 98, column 2 to column 24)",
-  " (in 'string', line 99, column 2 to column 21)",
-  " (in 'string', line 100, column 2 to column 22)",
-  " (in 'string', line 123, column 2 to column 33)",
-  " (in 'string', line 124, column 2 to column 36)",
-  " (in 'string', line 125, column 2 to column 36)",
-  " (in 'string', line 126, column 2 to column 18)",
-  " (in 'string', line 127, column 2 to column 26)",
-  " (in 'string', line 128, column 2 to column 27)",
-  " (in 'string', line 130, column 11 to column 12)",
-  " (in 'string', line 130, column 4 to column 18)",
-  " (in 'string', line 132, column 6 to column 30)",
-  " (in 'string', line 134, column 6 to column 38)",
-  " (in 'string', line 135, column 22 to column 62)",
-  " (in 'string', line 135, column 6 to column 62)",
-  " (in 'string', line 136, column 6 to column 35)",
-  " (in 'string', line 137, column 6 to column 41)",
-  " (in 'string', line 138, column 6 to column 67)",
-  " (in 'string', line 131, column 20 to line 139, column 5)",
-  " (in 'string', line 131, column 4 to line 139, column 5)",
-  " (in 'string', line 140, column 20 to column 45)",
-  " (in 'string', line 140, column 4 to column 45)",
-  " (in 'string', line 141, column 4 to column 41)",
-  " (in 'string', line 142, column 4 to column 47)",
-  " (in 'string', line 143, column 4 to column 58)",
-  " (in 'string', line 129, column 2 to line 144, column 3)",
-  " (in 'string', line 103, column 2 to column 45)",
-  " (in 'string', line 105, column 4 to column 57)",
-  " (in 'string', line 106, column 4 to column 64)",
-  " (in 'string', line 104, column 18 to line 107, column 3)",
-  " (in 'string', line 104, column 2 to line 107, column 3)",
-  " (in 'string', line 108, column 18 to column 63)",
-  " (in 'string', line 108, column 2 to column 63)",
-  " (in 'string', line 109, column 22 to column 64)",
-  " (in 'string', line 109, column 2 to column 64)",
-  " (in 'string', line 112, column 4 to column 35)",
-  " (in 'string', line 114, column 6 to column 30)",
-  " (in 'string', line 115, column 6 to column 63)",
-  " (in 'string', line 116, column 6 to column 59)",
-  " (in 'string', line 113, column 20 to line 117, column 5)",
-  " (in 'string', line 113, column 4 to line 117, column 5)",
-  " (in 'string', line 111, column 19 to line 118, column 3)",
-  " (in 'string', line 111, column 2 to line 118, column 3)",
-  " (in 'string', line 56, column 2 to column 35)",
-  " (in 'string', line 57, column 2 to column 17)",
-  " (in 'string', line 58, column 8 to column 9)",
-  " (in 'string', line 58, column 2 to column 27)",
-  " (in 'string', line 59, column 8 to column 9)",
-  " (in 'string', line 59, column 2 to column 27)",
-  " (in 'string', line 60, column 8 to column 9)",
-  " (in 'string', line 60, column 2 to column 26)",
-  " (in 'string', line 61, column 18 to column 19)",
-  " (in 'string', line 61, column 2 to column 45)",
-  " (in 'string', line 62, column 2 to column 22)",
-  " (in 'string', line 63, column 2 to column 28)",
-  " (in 'string', line 64, column 2 to column 24)",
-  " (in 'string', line 65, column 2 to column 30)",
-  " (in 'string', line 66, column 2 to column 18)",
-  " (in 'string', line 67, column 8 to column 10)",
-  " (in 'string', line 67, column 2 to column 25)",
-  " (in 'string', line 68, column 8 to column 10)",
-  " (in 'string', line 68, column 2 to column 31)",
-  " (in 'string', line 69, column 2 to column 22)",
-  " (in 'string', line 70, column 2 to column 18)",
-  " (in 'string', line 71, column 2 to column 24)",
-  " (in 'string', line 74, column 2 to column 18)",
-  " (in 'string', line 75, column 8 to column 10)",
-  " (in 'string', line 75, column 2 to column 29)",
-  " (in 'string', line 76, column 8 to column 10)",
-  " (in 'string', line 76, column 2 to column 26)",
-  " (in 'string', line 77, column 8 to column 9)",
-  " (in 'string', line 77, column 2 to column 25)",
-  " (in 'string', line 79, column 4 to column 14)",
-  " (in 'string', line 80, column 4 to column 14)",
-  " (in 'string', line 82, column 6 to column 42)",
-  " (in 'string', line 87, column 8 to column 15)",
-  " (in 'string', line 88, column 8 to column 25)",
-  " (in 'string', line 86, column 13 to line 89, column 7)",
-  " (in 'string', line 84, column 8 to column 15)",
-  " (in 'string', line 85, column 8 to column 28)",
-  " (in 'string', line 83, column 29 to line 86, column 7)",
-  " (in 'string', line 83, column 6 to line 89, column 7)",
-  " (in 'string', line 81, column 19 to line 90, column 5)",
-  " (in 'string', line 81, column 4 to line 90, column 5)",
-  " (in 'string', line 91, column 17 to column 83)",
-  " (in 'string', line 91, column 4 to column 83)",
-  " (in 'string', line 78, column 2 to line 92, column 3)",
-  " (in 'string', line 93, column 34 to column 99)",
-  " (in 'string', line 93, column 2 to column 99)",
-  " (in 'string', line 96, column 10 to column 11)",
-  " (in 'string', line 97, column 9 to column 11)",
-  " (in 'string', line 98, column 9 to column 11)",
-  " (in 'string', line 99, column 9 to column 11)",
-  " (in 'string', line 100, column 9 to column 15)",
-  " (in 'string', line 123, column 9 to column 10)",
-  " (in 'string', line 124, column 9 to column 10)",
-  " (in 'string', line 125, column 9 to column 11)",
-  " (in 'string', line 127, column 9 to column 10)",
-  " (in 'string', line 128, column 9 to column 10)",
-  " (in 'string', line 40, column 6 to line 41, column 64)",
-  " (in 'string', line 38, column 28 to line 42, column 5)",
-  " (in 'string', line 38, column 11 to line 42, column 5)",
-  " (in 'string', line 36, column 6 to line 37, column 53)",
-  " (in 'string', line 35, column 28 to line 38, column 5)",
-  " (in 'string', line 35, column 11 to line 42, column 5)",
-  " (in 'string', line 34, column 6 to column 65)",
-  " (in 'string', line 33, column 28 to line 35, column 5)",
-  " (in 'string', line 33, column 11 to line 42, column 5)",
-  " (in 'string', line 32, column 6 to column 51)",
-  " (in 'string', line 31, column 21 to line 33, column 5)",
-  " (in 'string', line 31, column 4 to line 42, column 5)",
-  " (in 'string', line 43, column 4 to column 56)",
-  " (in 'string', line 30, column 53 to line 44, column 3)",
-  " (in 'string', line 48, column 4 to column 16)",
-  " (in 'string', line 50, column 6 to column 46)",
-  " (in 'string', line 49, column 33 to line 51, column 5)",
-  " (in 'string', line 49, column 4 to line 51, column 5)",
-  " (in 'string', line 52, column 4 to column 14)",
-  " (in 'string', line 47, column 62 to line 53, column 3)"};
+  " (in 'string', line 129, column 2 to column 19)",
+  " (in 'string', line 130, column 2 to column 21)",
+  " (in 'string', line 131, column 2 to column 24)",
+  " (in 'string', line 132, column 2 to column 21)",
+  " (in 'string', line 133, column 2 to column 22)",
+  " (in 'string', line 165, column 2 to column 33)",
+  " (in 'string', line 166, column 2 to column 36)",
+  " (in 'string', line 167, column 2 to column 35)",
+  " (in 'string', line 168, column 2 to column 36)",
+  " (in 'string', line 169, column 2 to column 18)",
+  " (in 'string', line 170, column 2 to column 26)",
+  " (in 'string', line 171, column 2 to column 27)",
+  " (in 'string', line 173, column 11 to column 12)",
+  " (in 'string', line 173, column 4 to column 18)",
+  " (in 'string', line 175, column 6 to column 30)",
+  " (in 'string', line 177, column 6 to column 38)",
+  " (in 'string', line 178, column 22 to column 62)",
+  " (in 'string', line 178, column 6 to column 62)",
+  " (in 'string', line 179, column 6 to column 35)",
+  " (in 'string', line 180, column 6 to column 41)",
+  " (in 'string', line 181, column 6 to column 67)",
+  " (in 'string', line 182, column 6 to column 67)",
+  " (in 'string', line 174, column 20 to line 183, column 5)",
+  " (in 'string', line 174, column 4 to line 183, column 5)",
+  " (in 'string', line 184, column 20 to column 45)",
+  " (in 'string', line 184, column 4 to column 45)",
+  " (in 'string', line 185, column 4 to column 41)",
+  " (in 'string', line 186, column 4 to column 47)",
+  " (in 'string', line 187, column 4 to column 58)",
+  " (in 'string', line 172, column 2 to line 188, column 3)",
+  " (in 'string', line 136, column 2 to column 45)",
+  " (in 'string', line 138, column 4 to column 57)",
+  " (in 'string', line 143, column 6 to column 78)",
+  " (in 'string', line 141, column 11 to line 144, column 5)",
+  " (in 'string', line 140, column 6 to column 66)",
+  " (in 'string', line 139, column 24 to line 141, column 5)",
+  " (in 'string', line 139, column 4 to line 144, column 5)",
+  " (in 'string', line 137, column 18 to line 145, column 3)",
+  " (in 'string', line 137, column 2 to line 145, column 3)",
+  " (in 'string', line 146, column 18 to column 63)",
+  " (in 'string', line 146, column 2 to column 63)",
+  " (in 'string', line 147, column 22 to column 64)",
+  " (in 'string', line 147, column 2 to column 64)",
+  " (in 'string', line 150, column 4 to column 35)",
+  " (in 'string', line 152, column 6 to column 30)",
+  " (in 'string', line 153, column 6 to column 63)",
+  " (in 'string', line 157, column 8 to column 83)",
+  " (in 'string', line 156, column 13 to line 158, column 7)",
+  " (in 'string', line 155, column 8 to column 61)",
+  " (in 'string', line 154, column 26 to line 156, column 7)",
+  " (in 'string', line 154, column 6 to line 158, column 7)",
+  " (in 'string', line 151, column 20 to line 159, column 5)",
+  " (in 'string', line 151, column 4 to line 159, column 5)",
+  " (in 'string', line 149, column 19 to line 160, column 3)",
+  " (in 'string', line 149, column 2 to line 160, column 3)",
+  " (in 'string', line 82, column 2 to column 35)",
+  " (in 'string', line 83, column 2 to column 17)",
+  " (in 'string', line 84, column 8 to column 9)",
+  " (in 'string', line 84, column 2 to column 27)",
+  " (in 'string', line 85, column 8 to column 9)",
+  " (in 'string', line 85, column 2 to column 27)",
+  " (in 'string', line 86, column 8 to column 9)",
+  " (in 'string', line 86, column 2 to column 26)",
+  " (in 'string', line 87, column 18 to column 19)",
+  " (in 'string', line 87, column 2 to column 45)",
+  " (in 'string', line 88, column 2 to column 22)",
+  " (in 'string', line 89, column 2 to column 28)",
+  " (in 'string', line 90, column 2 to column 24)",
+  " (in 'string', line 91, column 2 to column 30)",
+  " (in 'string', line 92, column 2 to column 18)",
+  " (in 'string', line 93, column 8 to column 10)",
+  " (in 'string', line 93, column 2 to column 25)",
+  " (in 'string', line 94, column 8 to column 10)",
+  " (in 'string', line 94, column 2 to column 31)",
+  " (in 'string', line 95, column 2 to column 22)",
+  " (in 'string', line 96, column 2 to column 18)",
+  " (in 'string', line 97, column 2 to column 24)",
+  " (in 'string', line 99, column 2 to column 34)",
+  " (in 'string', line 100, column 2 to column 36)",
+  " (in 'string', line 101, column 2 to column 36)",
+  " (in 'string', line 104, column 2 to column 18)",
+  " (in 'string', line 105, column 2 to column 23)",
+  " (in 'string', line 106, column 2 to column 27)",
+  " (in 'string', line 107, column 8 to column 10)",
+  " (in 'string', line 107, column 2 to column 29)",
+  " (in 'string', line 108, column 8 to column 10)",
+  " (in 'string', line 108, column 2 to column 26)",
+  " (in 'string', line 109, column 8 to column 9)",
+  " (in 'string', line 109, column 2 to column 25)",
+  " (in 'string', line 111, column 4 to column 14)",
+  " (in 'string', line 112, column 4 to column 14)",
+  " (in 'string', line 114, column 6 to column 42)",
+  " (in 'string', line 119, column 8 to column 15)",
+  " (in 'string', line 120, column 8 to column 25)",
+  " (in 'string', line 118, column 13 to line 121, column 7)",
+  " (in 'string', line 116, column 8 to column 15)",
+  " (in 'string', line 117, column 8 to column 28)",
+  " (in 'string', line 115, column 29 to line 118, column 7)",
+  " (in 'string', line 115, column 6 to line 121, column 7)",
+  " (in 'string', line 113, column 19 to line 122, column 5)",
+  " (in 'string', line 113, column 4 to line 122, column 5)",
+  " (in 'string', line 123, column 17 to column 83)",
+  " (in 'string', line 123, column 4 to column 83)",
+  " (in 'string', line 110, column 2 to line 124, column 3)",
+  " (in 'string', line 125, column 34 to column 99)",
+  " (in 'string', line 125, column 2 to column 99)",
+  " (in 'string', line 126, column 54 to column 99)",
+  " (in 'string', line 126, column 2 to column 99)",
+  " (in 'string', line 129, column 10 to column 11)",
+  " (in 'string', line 130, column 9 to column 11)",
+  " (in 'string', line 131, column 9 to column 11)",
+  " (in 'string', line 132, column 9 to column 11)",
+  " (in 'string', line 133, column 9 to column 15)",
+  " (in 'string', line 165, column 9 to column 10)",
+  " (in 'string', line 166, column 9 to column 10)",
+  " (in 'string', line 167, column 9 to column 10)",
+  " (in 'string', line 168, column 9 to column 11)",
+  " (in 'string', line 170, column 9 to column 10)",
+  " (in 'string', line 171, column 9 to column 10)",
+  " (in 'string', line 43, column 6 to line 44, column 64)",
+  " (in 'string', line 41, column 28 to line 45, column 5)",
+  " (in 'string', line 41, column 11 to line 45, column 5)",
+  " (in 'string', line 39, column 6 to line 40, column 53)",
+  " (in 'string', line 38, column 28 to line 41, column 5)",
+  " (in 'string', line 38, column 11 to line 45, column 5)",
+  " (in 'string', line 37, column 6 to column 65)",
+  " (in 'string', line 36, column 28 to line 38, column 5)",
+  " (in 'string', line 36, column 11 to line 45, column 5)",
+  " (in 'string', line 35, column 6 to column 51)",
+  " (in 'string', line 34, column 21 to line 36, column 5)",
+  " (in 'string', line 34, column 4 to line 45, column 5)",
+  " (in 'string', line 46, column 4 to column 56)",
+  " (in 'string', line 33, column 53 to line 47, column 3)",
+  " (in 'string', line 51, column 4 to column 16)",
+  " (in 'string', line 53, column 6 to column 46)",
+  " (in 'string', line 52, column 33 to line 54, column 5)",
+  " (in 'string', line 52, column 4 to line 54, column 5)",
+  " (in 'string', line 55, column 4 to column 14)",
+  " (in 'string', line 50, column 62 to line 56, column 3)",
+  " (in 'string', line 72, column 4 to column 34)",
+  " (in 'string', line 73, column 4 to column 36)",
+  " (in 'string', line 74, column 4 to column 40)",
+  " (in 'string', line 75, column 4 to column 61)",
+  " (in 'string', line 76, column 4 to column 67)",
+  " (in 'string', line 77, column 4 to line 78, column 67)",
+  " (in 'string', line 71, column 75 to line 79, column 3)"};
 template <bool propto__, typename T0__, typename T1__, typename T2__,
           stan::require_all_t<stan::math::disjunction<stan::is_autodiff_scalar<T0__>,
                                 stan::is_floating_point<T0__>>,
@@ -168,6 +193,20 @@ template <bool propto__, typename T0__, typename T1__, typename T2__,
 stan::return_type_t<stan::base_type_t<T0__>, stan::base_type_t<T2__>>
 prior_vector_lpdf(const T0__& x_arg__, const T1__& family, const T2__&
                   params_arg__, std::ostream* pstream__);
+template <bool propto__, typename T0__, typename T1__, typename T2__,
+          typename T3__, typename T4__,
+          stan::require_all_t<stan::math::disjunction<stan::is_autodiff_scalar<T0__>,
+                                stan::is_floating_point<T0__>>,
+                              stan::math::disjunction<stan::is_autodiff_scalar<T1__>,
+                                stan::is_floating_point<T1__>>,
+                              stan::math::disjunction<stan::is_autodiff_scalar<T2__>,
+                                stan::is_floating_point<T2__>>,
+                              stan::is_integral<T3__>,
+                              stan::is_col_vector<T4__>,
+                              stan::is_vt_not_complex<T4__>>* = nullptr>
+stan::return_type_t<T0__, T1__, T2__, stan::base_type_t<T4__>>
+rho_prior_lpdf(const T0__& x, const T1__& s0, const T2__& s1, const T3__&
+               family, const T4__& params_arg__, std::ostream* pstream__);
 // real prior_lpdf(real, int, vector)
 template <bool propto__, typename T0__, typename T1__, typename T2__,
           stan::require_all_t<stan::math::disjunction<stan::is_autodiff_scalar<T0__>,
@@ -187,18 +226,18 @@ prior_lpdf(const T0__& x, const T1__& family, const T2__& params_arg__,
   // suppress unused var warning
   (void) DUMMY_VAR__;
   try {
-    current_statement__ = 113;
+    current_statement__ = 131;
     if (stan::math::logical_eq(family, 1)) {
-      current_statement__ = 111;
+      current_statement__ = 129;
       return stan::math::normal_lpdf<false>(x,
                stan::model::rvalue(params, "params",
                  stan::model::index_uni(1)),
                stan::model::rvalue(params, "params",
                  stan::model::index_uni(2)));
     } else {
-      current_statement__ = 110;
+      current_statement__ = 128;
       if (stan::math::logical_eq(family, 2)) {
-        current_statement__ = 108;
+        current_statement__ = 126;
         return stan::math::student_t_lpdf<false>(x,
                  stan::model::rvalue(params, "params",
                    stan::model::index_uni(1)),
@@ -207,9 +246,9 @@ prior_lpdf(const T0__& x, const T1__& family, const T2__& params_arg__,
                  stan::model::rvalue(params, "params",
                    stan::model::index_uni(3)));
       } else {
-        current_statement__ = 107;
+        current_statement__ = 125;
         if (stan::math::logical_eq(family, 3)) {
-          current_statement__ = 105;
+          current_statement__ = 123;
           return ((stan::math::beta_lpdf<false>(stan::math::inv_logit(x),
                      stan::model::rvalue(params, "params",
                        stan::model::index_uni(1)),
@@ -218,9 +257,9 @@ prior_lpdf(const T0__& x, const T1__& family, const T2__& params_arg__,
                  + stan::math::log_inv_logit(x)) +
                  stan::math::log1m_inv_logit(x));
         } else {
-          current_statement__ = 104;
+          current_statement__ = 122;
           if (stan::math::logical_eq(family, 4)) {
-            current_statement__ = 102;
+            current_statement__ = 120;
             return (((((stan::model::rvalue(params, "params",
                           stan::model::index_uni(1))
                    - 1) * stan::math::std_normal_lcdf(x)) +
@@ -237,7 +276,7 @@ prior_lpdf(const T0__& x, const T1__& family, const T2__& params_arg__,
         }
       }
     }
-    current_statement__ = 114;
+    current_statement__ = 132;
     {
       std::stringstream errmsg_stream__;
       stan::math::stan_print(&errmsg_stream__,
@@ -271,18 +310,68 @@ prior_vector_lpdf(const T0__& x_arg__, const T1__& family, const T2__&
   (void) DUMMY_VAR__;
   try {
     local_scalar_t__ lp = DUMMY_VAR__;
-    current_statement__ = 116;
+    current_statement__ = 134;
     lp = stan::math::promote_scalar<local_scalar_t__>(0);
-    current_statement__ = 119;
+    current_statement__ = 137;
     for (int i = 1; i <= stan::math::num_elements(x); ++i) {
-      current_statement__ = 117;
+      current_statement__ = 135;
       lp = (lp +
         prior_lpdf<false>(
           stan::model::rvalue(x, "x", stan::model::index_uni(i)), family,
           params, pstream__));
     }
-    current_statement__ = 120;
+    current_statement__ = 138;
     return lp;
+  } catch (const std::exception& e) {
+    stan::lang::rethrow_located(e, locations_array__[current_statement__]);
+  }
+}
+// real rho_prior_lpdf(real, real, real, int, vector)
+template <bool propto__, typename T0__, typename T1__, typename T2__,
+          typename T3__, typename T4__,
+          stan::require_all_t<stan::math::disjunction<stan::is_autodiff_scalar<T0__>,
+                                stan::is_floating_point<T0__>>,
+                              stan::math::disjunction<stan::is_autodiff_scalar<T1__>,
+                                stan::is_floating_point<T1__>>,
+                              stan::math::disjunction<stan::is_autodiff_scalar<T2__>,
+                                stan::is_floating_point<T2__>>,
+                              stan::is_integral<T3__>,
+                              stan::is_col_vector<T4__>,
+                              stan::is_vt_not_complex<T4__>>*>
+stan::return_type_t<T0__, T1__, T2__, stan::base_type_t<T4__>>
+rho_prior_lpdf(const T0__& x, const T1__& s0, const T2__& s1, const T3__&
+               family, const T4__& params_arg__, std::ostream* pstream__) {
+  using local_scalar_t__ = stan::return_type_t<T0__, T1__, T2__,
+                             stan::base_type_t<T4__>>;
+  int current_statement__ = 0;
+  // suppress unused var warning
+  (void) current_statement__;
+  const auto& params = stan::math::to_ref(params_arg__);
+  local_scalar_t__ DUMMY_VAR__(std::numeric_limits<double>::quiet_NaN());
+  // suppress unused var warning
+  (void) DUMMY_VAR__;
+  try {
+    local_scalar_t__ log_width = DUMMY_VAR__;
+    current_statement__ = 140;
+    log_width = stan::math::log((s1 - s0));
+    local_scalar_t__ log_phi = DUMMY_VAR__;
+    current_statement__ = 141;
+    log_phi = stan::math::log_inv_logit(x);
+    local_scalar_t__ log1m_phi = DUMMY_VAR__;
+    current_statement__ = 142;
+    log1m_phi = stan::math::log1m_inv_logit(x);
+    local_scalar_t__ log_rho = DUMMY_VAR__;
+    current_statement__ = 143;
+    log_rho = stan::math::log_sum_exp(stan::math::log(s0), (log_width +
+                log_phi));
+    local_scalar_t__ log1m_rho = DUMMY_VAR__;
+    current_statement__ = 144;
+    log1m_rho = stan::math::log_sum_exp(stan::math::log1m(s1), (log_width +
+                  log1m_phi));
+    current_statement__ = 145;
+    return (((((prior_lpdf<false>((log_rho - log1m_rho), family, params,
+                  pstream__)
+           + log_width) + log_phi) + log1m_phi) - log_rho) - log1m_rho);
   } catch (const std::exception& e) {
     stan::lang::rethrow_located(e, locations_array__[current_statement__]);
   }
@@ -306,7 +395,12 @@ private:
   int n_beta;
   int beta_family;
   Eigen::Matrix<double,-1,1> beta_params_data__;
+  int reference;
+  double sens_value;
+  double spec_value;
   int J1;
+  double s1;
+  double s0;
   std::vector<int> verified_idx;
   std::vector<int> never_idx;
   std::vector<int> N_profile;
@@ -336,59 +430,59 @@ public:
     try {
       int pos__ = std::numeric_limits<int>::min();
       pos__ = 1;
-      current_statement__ = 46;
+      current_statement__ = 56;
       context__.validate_dims("data initialization", "prior_only", "int",
         std::vector<size_t>{});
       prior_only = std::numeric_limits<int>::min();
-      current_statement__ = 46;
+      current_statement__ = 56;
       prior_only = context__.vals_i("prior_only")[(1 - 1)];
-      current_statement__ = 46;
+      current_statement__ = 56;
       stan::math::check_greater_or_equal(function__, "prior_only",
         prior_only, 0);
-      current_statement__ = 46;
+      current_statement__ = 56;
       stan::math::check_less_or_equal(function__, "prior_only", prior_only, 1);
-      current_statement__ = 47;
+      current_statement__ = 57;
       context__.validate_dims("data initialization", "J", "int",
         std::vector<size_t>{});
       J = std::numeric_limits<int>::min();
-      current_statement__ = 47;
+      current_statement__ = 57;
       J = context__.vals_i("J")[(1 - 1)];
-      current_statement__ = 47;
+      current_statement__ = 57;
       stan::math::check_greater_or_equal(function__, "J", J, 1);
-      current_statement__ = 48;
+      current_statement__ = 58;
       stan::math::validate_non_negative_index("n1", "J", J);
-      current_statement__ = 49;
+      current_statement__ = 59;
       context__.validate_dims("data initialization", "n1", "int",
         std::vector<size_t>{static_cast<size_t>(J)});
       n1 = std::vector<int>(J, std::numeric_limits<int>::min());
-      current_statement__ = 49;
+      current_statement__ = 59;
       n1 = context__.vals_i("n1");
-      current_statement__ = 49;
+      current_statement__ = 59;
       stan::math::check_greater_or_equal(function__, "n1", n1, 0);
-      current_statement__ = 50;
+      current_statement__ = 60;
       stan::math::validate_non_negative_index("n0", "J", J);
-      current_statement__ = 51;
+      current_statement__ = 61;
       context__.validate_dims("data initialization", "n0", "int",
         std::vector<size_t>{static_cast<size_t>(J)});
       n0 = std::vector<int>(J, std::numeric_limits<int>::min());
-      current_statement__ = 51;
+      current_statement__ = 61;
       n0 = context__.vals_i("n0");
-      current_statement__ = 51;
+      current_statement__ = 61;
       stan::math::check_greater_or_equal(function__, "n0", n0, 0);
-      current_statement__ = 52;
+      current_statement__ = 62;
       stan::math::validate_non_negative_index("u", "J", J);
-      current_statement__ = 53;
+      current_statement__ = 63;
       context__.validate_dims("data initialization", "u", "int",
         std::vector<size_t>{static_cast<size_t>(J)});
       u = std::vector<int>(J, std::numeric_limits<int>::min());
-      current_statement__ = 53;
+      current_statement__ = 63;
       u = context__.vals_i("u");
-      current_statement__ = 53;
+      current_statement__ = 63;
       stan::math::check_greater_or_equal(function__, "u", u, 0);
-      current_statement__ = 54;
+      current_statement__ = 64;
       stan::math::validate_non_negative_index("frequency_concentration", "J",
         J);
-      current_statement__ = 55;
+      current_statement__ = 65;
       context__.validate_dims("data initialization",
         "frequency_concentration", "double",
         std::vector<size_t>{static_cast<size_t>(J)});
@@ -400,7 +494,7 @@ public:
         J);
       {
         std::vector<local_scalar_t__> frequency_concentration_flat__;
-        current_statement__ = 55;
+        current_statement__ = 65;
         frequency_concentration_flat__ = context__.vals_r("frequency_concentration");
         pos__ = 1;
         for (int sym1__ = 1; sym1__ <= J; ++sym1__) {
@@ -411,16 +505,16 @@ public:
           pos__ = (pos__ + 1);
         }
       }
-      current_statement__ = 55;
+      current_statement__ = 65;
       stan::math::check_greater_or_equal(function__,
         "frequency_concentration", frequency_concentration, 0);
-      current_statement__ = 56;
+      current_statement__ = 66;
       context__.validate_dims("data initialization", "verified_family",
         "int", std::vector<size_t>{});
       verified_family = std::numeric_limits<int>::min();
-      current_statement__ = 56;
+      current_statement__ = 66;
       verified_family = context__.vals_i("verified_family")[(1 - 1)];
-      current_statement__ = 57;
+      current_statement__ = 67;
       context__.validate_dims("data initialization", "verified_params",
         "double", std::vector<size_t>{static_cast<size_t>(3)});
       verified_params_data__ = Eigen::Matrix<double,-1,1>::Constant(3,
@@ -430,7 +524,7 @@ public:
         3);
       {
         std::vector<local_scalar_t__> verified_params_flat__;
-        current_statement__ = 57;
+        current_statement__ = 67;
         verified_params_flat__ = context__.vals_r("verified_params");
         pos__ = 1;
         for (int sym1__ = 1; sym1__ <= 3; ++sym1__) {
@@ -440,13 +534,13 @@ public:
           pos__ = (pos__ + 1);
         }
       }
-      current_statement__ = 58;
+      current_statement__ = 68;
       context__.validate_dims("data initialization", "prevalence_family",
         "int", std::vector<size_t>{});
       prevalence_family = std::numeric_limits<int>::min();
-      current_statement__ = 58;
+      current_statement__ = 68;
       prevalence_family = context__.vals_i("prevalence_family")[(1 - 1)];
-      current_statement__ = 59;
+      current_statement__ = 69;
       context__.validate_dims("data initialization", "prevalence_params",
         "double", std::vector<size_t>{static_cast<size_t>(3)});
       prevalence_params_data__ = Eigen::Matrix<double,-1,1>::Constant(3,
@@ -456,7 +550,7 @@ public:
         3);
       {
         std::vector<local_scalar_t__> prevalence_params_flat__;
-        current_statement__ = 59;
+        current_statement__ = 69;
         prevalence_params_flat__ = context__.vals_r("prevalence_params");
         pos__ = 1;
         for (int sym1__ = 1; sym1__ <= 3; ++sym1__) {
@@ -467,25 +561,25 @@ public:
           pos__ = (pos__ + 1);
         }
       }
-      current_statement__ = 60;
+      current_statement__ = 70;
       context__.validate_dims("data initialization", "J0", "int",
         std::vector<size_t>{});
       J0 = std::numeric_limits<int>::min();
-      current_statement__ = 60;
+      current_statement__ = 70;
       J0 = context__.vals_i("J0")[(1 - 1)];
-      current_statement__ = 60;
+      current_statement__ = 70;
       stan::math::check_greater_or_equal(function__, "J0", J0, 0);
-      current_statement__ = 61;
+      current_statement__ = 71;
       stan::math::validate_non_negative_index("q_family", "J0", J0);
-      current_statement__ = 62;
+      current_statement__ = 72;
       context__.validate_dims("data initialization", "q_family", "int",
         std::vector<size_t>{static_cast<size_t>(J0)});
       q_family = std::vector<int>(J0, std::numeric_limits<int>::min());
-      current_statement__ = 62;
+      current_statement__ = 72;
       q_family = context__.vals_i("q_family");
-      current_statement__ = 63;
+      current_statement__ = 73;
       stan::math::validate_non_negative_index("q_params", "J0", J0);
-      current_statement__ = 64;
+      current_statement__ = 74;
       context__.validate_dims("data initialization", "q_params", "double",
         std::vector<size_t>{static_cast<size_t>(J0), static_cast<size_t>(3)});
       q_params = std::vector<Eigen::Matrix<double,-1,1>>(J0,
@@ -493,7 +587,7 @@ public:
                      std::numeric_limits<double>::quiet_NaN()));
       {
         std::vector<local_scalar_t__> q_params_flat__;
-        current_statement__ = 64;
+        current_statement__ = 74;
         q_params_flat__ = context__.vals_r("q_params");
         pos__ = 1;
         for (int sym1__ = 1; sym1__ <= 3; ++sym1__) {
@@ -505,21 +599,21 @@ public:
           }
         }
       }
-      current_statement__ = 65;
+      current_statement__ = 75;
       context__.validate_dims("data initialization", "n_beta", "int",
         std::vector<size_t>{});
       n_beta = std::numeric_limits<int>::min();
-      current_statement__ = 65;
+      current_statement__ = 75;
       n_beta = context__.vals_i("n_beta")[(1 - 1)];
-      current_statement__ = 65;
+      current_statement__ = 75;
       stan::math::check_greater_or_equal(function__, "n_beta", n_beta, 0);
-      current_statement__ = 66;
+      current_statement__ = 76;
       context__.validate_dims("data initialization", "beta_family", "int",
         std::vector<size_t>{});
       beta_family = std::numeric_limits<int>::min();
-      current_statement__ = 66;
+      current_statement__ = 76;
       beta_family = context__.vals_i("beta_family")[(1 - 1)];
-      current_statement__ = 67;
+      current_statement__ = 77;
       context__.validate_dims("data initialization", "beta_params", "double",
         std::vector<size_t>{static_cast<size_t>(3)});
       beta_params_data__ = Eigen::Matrix<double,-1,1>::Constant(3,
@@ -528,7 +622,7 @@ public:
         Eigen::Map<Eigen::Matrix<double,-1,1>>(beta_params_data__.data(), 3);
       {
         std::vector<local_scalar_t__> beta_params_flat__;
-        current_statement__ = 67;
+        current_statement__ = 77;
         beta_params_flat__ = context__.vals_r("beta_params");
         pos__ = 1;
         for (int sym1__ = 1; sym1__ <= 3; ++sym1__) {
@@ -537,57 +631,98 @@ public:
           pos__ = (pos__ + 1);
         }
       }
-      current_statement__ = 68;
+      current_statement__ = 78;
+      context__.validate_dims("data initialization", "reference", "int",
+        std::vector<size_t>{});
+      reference = std::numeric_limits<int>::min();
+      current_statement__ = 78;
+      reference = context__.vals_i("reference")[(1 - 1)];
+      current_statement__ = 78;
+      stan::math::check_greater_or_equal(function__, "reference", reference,
+        0);
+      current_statement__ = 78;
+      stan::math::check_less_or_equal(function__, "reference", reference, 1);
+      current_statement__ = 79;
+      context__.validate_dims("data initialization", "sens_value", "double",
+        std::vector<size_t>{});
+      sens_value = std::numeric_limits<double>::quiet_NaN();
+      current_statement__ = 79;
+      sens_value = context__.vals_r("sens_value")[(1 - 1)];
+      current_statement__ = 79;
+      stan::math::check_greater_or_equal(function__, "sens_value",
+        sens_value, 0);
+      current_statement__ = 79;
+      stan::math::check_less_or_equal(function__, "sens_value", sens_value, 1);
+      current_statement__ = 80;
+      context__.validate_dims("data initialization", "spec_value", "double",
+        std::vector<size_t>{});
+      spec_value = std::numeric_limits<double>::quiet_NaN();
+      current_statement__ = 80;
+      spec_value = context__.vals_r("spec_value")[(1 - 1)];
+      current_statement__ = 80;
+      stan::math::check_greater_or_equal(function__, "spec_value",
+        spec_value, 0);
+      current_statement__ = 80;
+      stan::math::check_less_or_equal(function__, "spec_value", spec_value, 1);
+      current_statement__ = 81;
       J1 = std::numeric_limits<int>::min();
-      current_statement__ = 68;
+      current_statement__ = 81;
       J1 = (J - J0);
-      current_statement__ = 69;
+      current_statement__ = 82;
+      s1 = std::numeric_limits<double>::quiet_NaN();
+      current_statement__ = 82;
+      s1 = sens_value;
+      current_statement__ = 83;
+      s0 = std::numeric_limits<double>::quiet_NaN();
+      current_statement__ = 83;
+      s0 = (1 - spec_value);
+      current_statement__ = 84;
       stan::math::validate_non_negative_index("verified_idx", "J1", J1);
-      current_statement__ = 70;
+      current_statement__ = 85;
       verified_idx = std::vector<int>(J1, std::numeric_limits<int>::min());
-      current_statement__ = 71;
+      current_statement__ = 86;
       stan::math::validate_non_negative_index("never_idx", "J0", J0);
-      current_statement__ = 72;
+      current_statement__ = 87;
       never_idx = std::vector<int>(J0, std::numeric_limits<int>::min());
-      current_statement__ = 73;
+      current_statement__ = 88;
       stan::math::validate_non_negative_index("N_profile", "J", J);
-      current_statement__ = 74;
+      current_statement__ = 89;
       N_profile = std::vector<int>(J, std::numeric_limits<int>::min());
       {
         int a = std::numeric_limits<int>::min();
-        current_statement__ = 75;
+        current_statement__ = 90;
         a = 0;
         int b = std::numeric_limits<int>::min();
-        current_statement__ = 76;
+        current_statement__ = 91;
         b = 0;
-        current_statement__ = 86;
+        current_statement__ = 101;
         for (int j = 1; j <= J; ++j) {
-          current_statement__ = 77;
+          current_statement__ = 92;
           stan::model::assign(N_profile,
             ((stan::model::rvalue(n1, "n1", stan::model::index_uni(j)) +
             stan::model::rvalue(n0, "n0", stan::model::index_uni(j))) +
             stan::model::rvalue(u, "u", stan::model::index_uni(j))),
             "assigning variable N_profile", stan::model::index_uni(j));
-          current_statement__ = 84;
+          current_statement__ = 99;
           if (stan::math::logical_gt(
                 (stan::model::rvalue(n1, "n1", stan::model::index_uni(j)) +
                 stan::model::rvalue(n0, "n0", stan::model::index_uni(j))), 0)) {
-            current_statement__ = 81;
+            current_statement__ = 96;
             a = (a + 1);
-            current_statement__ = 82;
+            current_statement__ = 97;
             stan::model::assign(verified_idx, j,
               "assigning variable verified_idx", stan::model::index_uni(a));
           } else {
-            current_statement__ = 78;
+            current_statement__ = 93;
             b = (b + 1);
-            current_statement__ = 79;
+            current_statement__ = 94;
             stan::model::assign(never_idx, j, "assigning variable never_idx",
               stan::model::index_uni(b));
           }
         }
-        current_statement__ = 88;
+        current_statement__ = 103;
         if (stan::math::logical_neq(b, J0)) {
-          current_statement__ = 87;
+          current_statement__ = 102;
           {
             std::stringstream errmsg_stream__;
             stan::math::stan_print(&errmsg_stream__,
@@ -596,10 +731,10 @@ public:
           }
         }
       }
-      current_statement__ = 91;
+      current_statement__ = 106;
       if ((stan::math::primitive_value(stan::math::logical_gt(n_beta, 1)) &&
           stan::math::primitive_value(stan::math::logical_neq(n_beta, J1)))) {
-        current_statement__ = 90;
+        current_statement__ = 105;
         {
           std::stringstream errmsg_stream__;
           stan::math::stan_print(&errmsg_stream__,
@@ -607,25 +742,40 @@ public:
           throw std::domain_error(errmsg_stream__.str());
         }
       }
-      current_statement__ = 92;
+      current_statement__ = 108;
+      if ((stan::math::primitive_value(stan::math::logical_eq(reference, 1))
+          &&
+          stan::math::primitive_value(
+            stan::math::logical_lte((sens_value + spec_value), 1)))) {
+        current_statement__ = 107;
+        {
+          std::stringstream errmsg_stream__;
+          stan::math::stan_print(&errmsg_stream__,
+            "Se_R + Sp_R must be greater than 1");
+          throw std::domain_error(errmsg_stream__.str());
+        }
+      }
+      current_statement__ = 109;
       stan::math::validate_positive_index("omega", "J", J);
-      current_statement__ = 93;
+      current_statement__ = 110;
       stan::math::validate_non_negative_index("logit_v", "J1", J1);
-      current_statement__ = 94;
+      current_statement__ = 111;
       stan::math::validate_non_negative_index("logit_phi1", "J1", J1);
-      current_statement__ = 95;
+      current_statement__ = 112;
       stan::math::validate_non_negative_index("logit_q", "J0", J0);
-      current_statement__ = 96;
+      current_statement__ = 113;
       stan::math::validate_non_negative_index("beta", "n_beta", n_beta);
-      current_statement__ = 97;
+      current_statement__ = 114;
       stan::math::validate_non_negative_index("v", "J", J);
-      current_statement__ = 98;
+      current_statement__ = 115;
       stan::math::validate_non_negative_index("phi1", "J", J);
-      current_statement__ = 99;
+      current_statement__ = 116;
+      stan::math::validate_non_negative_index("rho", "J", J);
+      current_statement__ = 117;
       stan::math::validate_non_negative_index("q", "J0", J0);
-      current_statement__ = 100;
+      current_statement__ = 118;
       stan::math::validate_non_negative_index("theta_healthy", "J", J);
-      current_statement__ = 101;
+      current_statement__ = 119;
       stan::math::validate_non_negative_index("theta_diseased", "J", J);
     } catch (const std::exception& e) {
       stan::lang::rethrow_located(e, locations_array__[current_statement__]);
@@ -680,25 +830,34 @@ public:
       auto beta =
         in__.template read<Eigen::Matrix<local_scalar_t__,-1,1>>(n_beta);
       {
-        current_statement__ = 29;
+        current_statement__ = 31;
         lp_accum__.add(stan::math::dirichlet_lpdf<propto__>(omega,
                          frequency_concentration));
-        current_statement__ = 33;
+        current_statement__ = 39;
         for (int a = 1; a <= J1; ++a) {
-          current_statement__ = 30;
+          current_statement__ = 32;
           lp_accum__.add(prior_lpdf<propto__>(
                            stan::model::rvalue(logit_v, "logit_v",
                              stan::model::index_uni(a)), verified_family,
                            verified_params, pstream__));
-          current_statement__ = 31;
-          lp_accum__.add(prior_lpdf<propto__>(
-                           stan::model::rvalue(logit_phi1, "logit_phi1",
-                             stan::model::index_uni(a)), prevalence_family,
-                           prevalence_params, pstream__));
+          current_statement__ = 37;
+          if (stan::math::logical_eq(reference, 0)) {
+            current_statement__ = 35;
+            lp_accum__.add(prior_lpdf<propto__>(
+                             stan::model::rvalue(logit_phi1, "logit_phi1",
+                               stan::model::index_uni(a)), prevalence_family,
+                             prevalence_params, pstream__));
+          } else {
+            current_statement__ = 33;
+            lp_accum__.add(rho_prior_lpdf<propto__>(
+                             stan::model::rvalue(logit_phi1, "logit_phi1",
+                               stan::model::index_uni(a)), s0, s1,
+                             prevalence_family, prevalence_params, pstream__));
+          }
         }
-        current_statement__ = 35;
+        current_statement__ = 41;
         for (int b = 1; b <= J0; ++b) {
-          current_statement__ = 34;
+          current_statement__ = 40;
           lp_accum__.add(prior_lpdf<propto__>(
                            stan::model::rvalue(logit_q, "logit_q",
                              stan::model::index_uni(b)),
@@ -707,26 +866,26 @@ public:
                            stan::model::rvalue(q_params, "q_params",
                              stan::model::index_uni(b)), pstream__));
         }
-        current_statement__ = 37;
+        current_statement__ = 43;
         for (int i = 1; i <= n_beta; ++i) {
-          current_statement__ = 36;
+          current_statement__ = 42;
           lp_accum__.add(prior_lpdf<propto__>(
                            stan::model::rvalue(beta, "beta",
                              stan::model::index_uni(i)), beta_family,
                            beta_params, pstream__));
         }
-        current_statement__ = 45;
+        current_statement__ = 55;
         if (stan::math::logical_negation(prior_only)) {
-          current_statement__ = 38;
+          current_statement__ = 44;
           lp_accum__.add(stan::math::multinomial_lpmf<propto__>(N_profile,
                            omega));
-          current_statement__ = 43;
+          current_statement__ = 53;
           for (int a = 1; a <= J1; ++a) {
             int j = std::numeric_limits<int>::min();
-            current_statement__ = 39;
+            current_statement__ = 45;
             j = stan::model::rvalue(verified_idx, "verified_idx",
                   stan::model::index_uni(a));
-            current_statement__ = 40;
+            current_statement__ = 46;
             lp_accum__.add(stan::math::binomial_logit_lpmf<propto__>(
                              (stan::model::rvalue(n1, "n1",
                                 stan::model::index_uni(j)) +
@@ -736,16 +895,32 @@ public:
                                stan::model::index_uni(j)),
                              stan::model::rvalue(logit_v, "logit_v",
                                stan::model::index_uni(a))));
-            current_statement__ = 41;
-            lp_accum__.add(stan::math::binomial_logit_lpmf<propto__>(
-                             stan::model::rvalue(n1, "n1",
-                               stan::model::index_uni(j)),
-                             (stan::model::rvalue(n1, "n1",
-                                stan::model::index_uni(j)) +
-                             stan::model::rvalue(n0, "n0",
-                               stan::model::index_uni(j))),
-                             stan::model::rvalue(logit_phi1, "logit_phi1",
-                               stan::model::index_uni(a))));
+            current_statement__ = 51;
+            if (stan::math::logical_eq(reference, 0)) {
+              current_statement__ = 49;
+              lp_accum__.add(stan::math::binomial_logit_lpmf<propto__>(
+                               stan::model::rvalue(n1, "n1",
+                                 stan::model::index_uni(j)),
+                               (stan::model::rvalue(n1, "n1",
+                                  stan::model::index_uni(j)) +
+                               stan::model::rvalue(n0, "n0",
+                                 stan::model::index_uni(j))),
+                               stan::model::rvalue(logit_phi1, "logit_phi1",
+                                 stan::model::index_uni(a))));
+            } else {
+              current_statement__ = 47;
+              lp_accum__.add(stan::math::binomial_lpmf<propto__>(
+                               stan::model::rvalue(n1, "n1",
+                                 stan::model::index_uni(j)),
+                               (stan::model::rvalue(n1, "n1",
+                                  stan::model::index_uni(j)) +
+                               stan::model::rvalue(n0, "n0",
+                                 stan::model::index_uni(j))), (s0 + ((s1 -
+                               s0) *
+                               stan::math::inv_logit(
+                                 stan::model::rvalue(logit_phi1,
+                                   "logit_phi1", stan::model::index_uni(a)))))));
+            }
           }
         }
       }
@@ -796,25 +971,34 @@ public:
       auto beta =
         in__.template read<Eigen::Matrix<local_scalar_t__,-1,1>>(n_beta);
       {
-        current_statement__ = 29;
+        current_statement__ = 31;
         lp_accum__.add(stan::math::dirichlet_lpdf<propto__>(omega,
                          frequency_concentration));
-        current_statement__ = 33;
+        current_statement__ = 39;
         for (int a = 1; a <= J1; ++a) {
-          current_statement__ = 30;
+          current_statement__ = 32;
           lp_accum__.add(prior_lpdf<propto__>(
                            stan::model::rvalue(logit_v, "logit_v",
                              stan::model::index_uni(a)), verified_family,
                            verified_params, pstream__));
-          current_statement__ = 31;
-          lp_accum__.add(prior_lpdf<propto__>(
-                           stan::model::rvalue(logit_phi1, "logit_phi1",
-                             stan::model::index_uni(a)), prevalence_family,
-                           prevalence_params, pstream__));
+          current_statement__ = 37;
+          if (stan::math::logical_eq(reference, 0)) {
+            current_statement__ = 35;
+            lp_accum__.add(prior_lpdf<propto__>(
+                             stan::model::rvalue(logit_phi1, "logit_phi1",
+                               stan::model::index_uni(a)), prevalence_family,
+                             prevalence_params, pstream__));
+          } else {
+            current_statement__ = 33;
+            lp_accum__.add(rho_prior_lpdf<propto__>(
+                             stan::model::rvalue(logit_phi1, "logit_phi1",
+                               stan::model::index_uni(a)), s0, s1,
+                             prevalence_family, prevalence_params, pstream__));
+          }
         }
-        current_statement__ = 35;
+        current_statement__ = 41;
         for (int b = 1; b <= J0; ++b) {
-          current_statement__ = 34;
+          current_statement__ = 40;
           lp_accum__.add(prior_lpdf<propto__>(
                            stan::model::rvalue(logit_q, "logit_q",
                              stan::model::index_uni(b)),
@@ -823,26 +1007,26 @@ public:
                            stan::model::rvalue(q_params, "q_params",
                              stan::model::index_uni(b)), pstream__));
         }
-        current_statement__ = 37;
+        current_statement__ = 43;
         for (int i = 1; i <= n_beta; ++i) {
-          current_statement__ = 36;
+          current_statement__ = 42;
           lp_accum__.add(prior_lpdf<propto__>(
                            stan::model::rvalue(beta, "beta",
                              stan::model::index_uni(i)), beta_family,
                            beta_params, pstream__));
         }
-        current_statement__ = 45;
+        current_statement__ = 55;
         if (stan::math::logical_negation(prior_only)) {
-          current_statement__ = 38;
+          current_statement__ = 44;
           lp_accum__.add(stan::math::multinomial_lpmf<propto__>(N_profile,
                            omega));
-          current_statement__ = 43;
+          current_statement__ = 53;
           for (int a = 1; a <= J1; ++a) {
             int j = std::numeric_limits<int>::min();
-            current_statement__ = 39;
+            current_statement__ = 45;
             j = stan::model::rvalue(verified_idx, "verified_idx",
                   stan::model::index_uni(a));
-            current_statement__ = 40;
+            current_statement__ = 46;
             lp_accum__.add(stan::math::binomial_logit_lpmf<propto__>(
                              (stan::model::rvalue(n1, "n1",
                                 stan::model::index_uni(j)) +
@@ -852,16 +1036,32 @@ public:
                                stan::model::index_uni(j)),
                              stan::model::rvalue(logit_v, "logit_v",
                                stan::model::index_uni(a))));
-            current_statement__ = 41;
-            lp_accum__.add(stan::math::binomial_logit_lpmf<propto__>(
-                             stan::model::rvalue(n1, "n1",
-                               stan::model::index_uni(j)),
-                             (stan::model::rvalue(n1, "n1",
-                                stan::model::index_uni(j)) +
-                             stan::model::rvalue(n0, "n0",
-                               stan::model::index_uni(j))),
-                             stan::model::rvalue(logit_phi1, "logit_phi1",
-                               stan::model::index_uni(a))));
+            current_statement__ = 51;
+            if (stan::math::logical_eq(reference, 0)) {
+              current_statement__ = 49;
+              lp_accum__.add(stan::math::binomial_logit_lpmf<propto__>(
+                               stan::model::rvalue(n1, "n1",
+                                 stan::model::index_uni(j)),
+                               (stan::model::rvalue(n1, "n1",
+                                  stan::model::index_uni(j)) +
+                               stan::model::rvalue(n0, "n0",
+                                 stan::model::index_uni(j))),
+                               stan::model::rvalue(logit_phi1, "logit_phi1",
+                                 stan::model::index_uni(a))));
+            } else {
+              current_statement__ = 47;
+              lp_accum__.add(stan::math::binomial_lpmf<propto__>(
+                               stan::model::rvalue(n1, "n1",
+                                 stan::model::index_uni(j)),
+                               (stan::model::rvalue(n1, "n1",
+                                  stan::model::index_uni(j)) +
+                               stan::model::rvalue(n0, "n0",
+                                 stan::model::index_uni(j))), (s0 + ((s1 -
+                               s0) *
+                               stan::math::inv_logit(
+                                 stan::model::rvalue(logit_phi1,
+                                   "logit_phi1", stan::model::index_uni(a)))))));
+            }
           }
         }
       }
@@ -949,10 +1149,17 @@ public:
       stan::model::assign(phi1,
         stan::math::rep_vector(static_cast<double>(0), J),
         "assigning variable phi1");
+      Eigen::Matrix<double,-1,1> rho =
+        Eigen::Matrix<double,-1,1>::Constant(J,
+          std::numeric_limits<double>::quiet_NaN());
+      current_statement__ = 8;
+      stan::model::assign(rho,
+        stan::math::rep_vector(static_cast<double>(0), J),
+        "assigning variable rho");
       Eigen::Matrix<double,-1,1> q =
         Eigen::Matrix<double,-1,1>::Constant(J0,
           std::numeric_limits<double>::quiet_NaN());
-      current_statement__ = 8;
+      current_statement__ = 9;
       stan::model::assign(q, stan::math::inv_logit(logit_q),
         "assigning variable q");
       double prevalence = std::numeric_limits<double>::quiet_NaN();
@@ -963,42 +1170,51 @@ public:
         Eigen::Matrix<double,-1,1>::Constant(J,
           std::numeric_limits<double>::quiet_NaN());
       {
-        current_statement__ = 12;
+        current_statement__ = 13;
         stan::math::validate_non_negative_index("psi", "J", J);
         Eigen::Matrix<double,-1,1> psi =
           Eigen::Matrix<double,-1,1>::Constant(J,
             std::numeric_limits<double>::quiet_NaN());
-        current_statement__ = 22;
+        current_statement__ = 24;
         for (int a = 1; a <= J1; ++a) {
           int j = std::numeric_limits<int>::min();
-          current_statement__ = 14;
+          current_statement__ = 15;
           j = stan::model::rvalue(verified_idx, "verified_idx",
                 stan::model::index_uni(a));
           double logit_phi0 = std::numeric_limits<double>::quiet_NaN();
-          current_statement__ = 15;
+          current_statement__ = 16;
           logit_phi0 = stan::model::rvalue(logit_phi1, "logit_phi1",
                          stan::model::index_uni(a));
-          current_statement__ = 17;
+          current_statement__ = 18;
           if (stan::math::logical_gt(n_beta, 0)) {
-            current_statement__ = 16;
+            current_statement__ = 17;
             logit_phi0 = (logit_phi0 -
               stan::model::rvalue(beta, "beta",
                 stan::model::index_uni(
                   (stan::math::logical_eq(n_beta, 1) ? 1 : a))));
           }
-          current_statement__ = 18;
+          current_statement__ = 19;
           stan::model::assign(v,
             stan::math::inv_logit(
               stan::model::rvalue(logit_v, "logit_v",
                 stan::model::index_uni(a))), "assigning variable v",
             stan::model::index_uni(j));
-          current_statement__ = 19;
+          current_statement__ = 20;
           stan::model::assign(phi1,
             stan::math::inv_logit(
               stan::model::rvalue(logit_phi1, "logit_phi1",
                 stan::model::index_uni(a))), "assigning variable phi1",
             stan::model::index_uni(j));
-          current_statement__ = 20;
+          current_statement__ = 21;
+          stan::model::assign(rho,
+            (stan::math::logical_eq(reference, 0) ? stan::model::rvalue(phi1,
+                                                      "phi1",
+                                                      stan::model::index_uni(
+                                                        j)) : (s0 + ((s1 -
+            s0) *
+            stan::model::rvalue(phi1, "phi1", stan::model::index_uni(j))))),
+            "assigning variable rho", stan::model::index_uni(j));
+          current_statement__ = 22;
           stan::model::assign(psi,
             ((stan::model::rvalue(v, "v", stan::model::index_uni(j)) *
             stan::model::rvalue(phi1, "phi1", stan::model::index_uni(j))) +
@@ -1006,9 +1222,9 @@ public:
             stan::math::inv_logit(logit_phi0))), "assigning variable psi",
             stan::model::index_uni(j));
         }
-        current_statement__ = 24;
+        current_statement__ = 26;
         for (int b = 1; b <= J0; ++b) {
-          current_statement__ = 23;
+          current_statement__ = 25;
           stan::model::assign(psi,
             stan::model::rvalue(q, "q", stan::model::index_uni(b)),
             "assigning variable psi",
@@ -1016,13 +1232,13 @@ public:
               stan::model::rvalue(never_idx, "never_idx",
                 stan::model::index_uni(b))));
         }
-        current_statement__ = 25;
+        current_statement__ = 27;
         prevalence = stan::math::dot_product(omega, psi);
-        current_statement__ = 26;
+        current_statement__ = 28;
         stan::model::assign(theta_diseased,
           stan::math::divide(stan::math::elt_multiply(omega, psi), prevalence),
           "assigning variable theta_diseased");
-        current_statement__ = 27;
+        current_statement__ = 29;
         stan::model::assign(theta_healthy,
           stan::math::divide(
             stan::math::elt_multiply(omega,
@@ -1031,6 +1247,7 @@ public:
       }
       out__.write(v);
       out__.write(phi1);
+      out__.write(rho);
       out__.write(q);
       out__.write(prevalence);
       out__.write(theta_healthy);
@@ -1207,7 +1424,7 @@ public:
     if (emit_transformed_parameters__) {}
     if (emit_generated_quantities__) {
       std::vector<std::string>
-        temp{"v", "phi1", "q", "prevalence", "theta_healthy",
+        temp{"v", "phi1", "rho", "q", "prevalence", "theta_healthy",
              "theta_diseased"};
       names__.reserve(names__.size() + temp.size());
       names__.insert(names__.end(), temp.begin(), temp.end());
@@ -1227,6 +1444,7 @@ public:
     if (emit_generated_quantities__) {
       std::vector<std::vector<size_t>>
         temp{std::vector<size_t>{static_cast<size_t>(J)},
+             std::vector<size_t>{static_cast<size_t>(J)},
              std::vector<size_t>{static_cast<size_t>(J)},
              std::vector<size_t>{static_cast<size_t>(J0)},
              std::vector<size_t>{},
@@ -1268,6 +1486,10 @@ public:
       }
       for (int sym1__ = 1; sym1__ <= J; ++sym1__) {
         param_names__.emplace_back(std::string() + "phi1" + '.' +
+          std::to_string(sym1__));
+      }
+      for (int sym1__ = 1; sym1__ <= J; ++sym1__) {
+        param_names__.emplace_back(std::string() + "rho" + '.' +
           std::to_string(sym1__));
       }
       for (int sym1__ = 1; sym1__ <= J0; ++sym1__) {
@@ -1319,6 +1541,10 @@ public:
         param_names__.emplace_back(std::string() + "phi1" + '.' +
           std::to_string(sym1__));
       }
+      for (int sym1__ = 1; sym1__ <= J; ++sym1__) {
+        param_names__.emplace_back(std::string() + "rho" + '.' +
+          std::to_string(sym1__));
+      }
       for (int sym1__ = 1; sym1__ <= J0; ++sym1__) {
         param_names__.emplace_back(std::string() + "q" + '.' +
           std::to_string(sym1__));
@@ -1335,10 +1561,10 @@ public:
     }
   }
   inline std::string get_constrained_sizedtypes() const {
-    return std::string("[{\"name\":\"omega\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"parameters\"},{\"name\":\"logit_v\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J1) + "},\"block\":\"parameters\"},{\"name\":\"logit_phi1\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J1) + "},\"block\":\"parameters\"},{\"name\":\"logit_q\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J0) + "},\"block\":\"parameters\"},{\"name\":\"beta\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(n_beta) + "},\"block\":\"parameters\"},{\"name\":\"v\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"phi1\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"q\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J0) + "},\"block\":\"generated_quantities\"},{\"name\":\"prevalence\",\"type\":{\"name\":\"real\"},\"block\":\"generated_quantities\"},{\"name\":\"theta_healthy\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"theta_diseased\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"}]");
+    return std::string("[{\"name\":\"omega\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"parameters\"},{\"name\":\"logit_v\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J1) + "},\"block\":\"parameters\"},{\"name\":\"logit_phi1\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J1) + "},\"block\":\"parameters\"},{\"name\":\"logit_q\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J0) + "},\"block\":\"parameters\"},{\"name\":\"beta\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(n_beta) + "},\"block\":\"parameters\"},{\"name\":\"v\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"phi1\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"rho\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"q\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J0) + "},\"block\":\"generated_quantities\"},{\"name\":\"prevalence\",\"type\":{\"name\":\"real\"},\"block\":\"generated_quantities\"},{\"name\":\"theta_healthy\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"theta_diseased\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"}]");
   }
   inline std::string get_unconstrained_sizedtypes() const {
-    return std::string("[{\"name\":\"omega\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string((J -1)) + "},\"block\":\"parameters\"},{\"name\":\"logit_v\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J1) + "},\"block\":\"parameters\"},{\"name\":\"logit_phi1\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J1) + "},\"block\":\"parameters\"},{\"name\":\"logit_q\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J0) + "},\"block\":\"parameters\"},{\"name\":\"beta\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(n_beta) + "},\"block\":\"parameters\"},{\"name\":\"v\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"phi1\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"q\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J0) + "},\"block\":\"generated_quantities\"},{\"name\":\"prevalence\",\"type\":{\"name\":\"real\"},\"block\":\"generated_quantities\"},{\"name\":\"theta_healthy\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"theta_diseased\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"}]");
+    return std::string("[{\"name\":\"omega\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string((J -1)) + "},\"block\":\"parameters\"},{\"name\":\"logit_v\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J1) + "},\"block\":\"parameters\"},{\"name\":\"logit_phi1\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J1) + "},\"block\":\"parameters\"},{\"name\":\"logit_q\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J0) + "},\"block\":\"parameters\"},{\"name\":\"beta\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(n_beta) + "},\"block\":\"parameters\"},{\"name\":\"v\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"phi1\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"rho\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"q\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J0) + "},\"block\":\"generated_quantities\"},{\"name\":\"prevalence\",\"type\":{\"name\":\"real\"},\"block\":\"generated_quantities\"},{\"name\":\"theta_healthy\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"},{\"name\":\"theta_diseased\",\"type\":{\"name\":\"vector\",\"length\":" + std::to_string(J) + "},\"block\":\"generated_quantities\"}]");
   }
   // Begin method overload boilerplate
   template <typename RNG> inline void
@@ -1349,8 +1575,8 @@ public:
               pstream = nullptr) const {
     const size_t num_params__ = J + J1 + J1 + J0 + n_beta;
     const size_t num_transformed = emit_transformed_parameters * (0U);
-    const size_t num_gen_quantities = emit_generated_quantities * (J + J + J0
-      + 1 + J + J);
+    const size_t num_gen_quantities = emit_generated_quantities * (J + J + J
+      + J0 + 1 + J + J);
     const size_t num_to_write = num_params__ + num_transformed +
       num_gen_quantities;
     std::vector<int> params_i;
@@ -1367,8 +1593,8 @@ public:
               pstream = nullptr) const {
     const size_t num_params__ = J + J1 + J1 + J0 + n_beta;
     const size_t num_transformed = emit_transformed_parameters * (0U);
-    const size_t num_gen_quantities = emit_generated_quantities * (J + J + J0
-      + 1 + J + J);
+    const size_t num_gen_quantities = emit_generated_quantities * (J + J + J
+      + J0 + 1 + J + J);
     const size_t num_to_write = num_params__ + num_transformed +
       num_gen_quantities;
     vars = std::vector<double>(num_to_write,

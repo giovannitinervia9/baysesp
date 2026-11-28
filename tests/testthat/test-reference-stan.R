@@ -92,9 +92,10 @@ test_that("the saturated model inverts rho with a known reference (Example 9.2)"
 test_that("baysesp() still stops for the cases not yet available", {
   d <- baysesp_data(data.frame(T1 = c(0, 1), R = c(0, 1)), "T1", "R") |> suppressMessages()
   b <- prior_beta(0.9, 100)
-  expect_error(baysesp(d, saturated(reference = imperfect(sensitivity_prior = b,
-                                                          specificity_prior = b))),
-               "with priors is not available yet")
+  expect_error(baysesp(d, saturated(reference = imperfect(
+                 sensitivity_prior = b, specificity_prior = b, dependence = "test",
+                 dependence_prior = prior_normal(0, 0.5)))),
+               "is not available yet")
   expect_error(baysesp(d, loglinear(reference = imperfect(sensitivity = 0.9,
                                                           specificity = 0.9))),
                "only for saturated")
@@ -132,4 +133,61 @@ test_that("complete verification fixes v = 1 and rejects mnar()", {
   # structured models need no change: under MAR they have no verification parameters
   expect_message(baysesp(d, loglinear(), seed = 1, chains = 1, iter_warmup = 200,
                          iter_sampling = 200), "Every subject is verified")
+})
+
+test_that("level A, prior only: the prior of Se_R and Sp_R carries (Se_R + Sp_R - 1)^J", {
+  skip_on_cran()
+  # specification, Proposition 9.9: with uniform priors on rho, sampling from the
+  # prior gives p(Se) p(Sp) (Se + Sp - 1)^J_v, and phi1 uniform and independent
+  agg <- data.frame(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1), R = c(0, 1, 0, 1), n = 10)
+  d <- baysesp_data(agg, c("T1", "T2"), "R", counts = "n") |> suppressMessages()
+  m <- saturated(positive_prior = prior_beta(0.5, 2),
+                 reference = imperfect(sensitivity_prior = prior_beta(0.8, 10),
+                                       specificity_prior = prior_beta(0.9, 10)))
+  sdata <- model_data(m, d)
+  expect_identical(sdata$reference, 2L)
+  sdata$prior_only <- 1L
+  fit <- fit_stan(m, d, sdata, "rstan", chains = 4, iter_warmup = 1000,
+                  iter_sampling = 2000, seed = 3)
+  draws <- posterior::as_draws_matrix(fit@draws)
+
+  g <- seq(0.0025, 0.9975, by = 0.005)
+  grid <- expand.grid(se = g, sp = g)
+  w <- stats::dbeta(grid$se, 8, 2) * stats::dbeta(grid$sp, 9, 1) *
+    pmax(grid$se + grid$sp - 1, 0)^4 * (grid$se + grid$sp > 1)
+  # 0.861 and 0.932, against 0.800 and 0.900 without the factor
+  expect_lt(abs(mean(draws[, "reference_sensitivity"]) - sum(w * grid$se) / sum(w)), 0.01)
+  expect_lt(abs(mean(draws[, "reference_specificity"]) - sum(w * grid$sp) / sum(w)), 0.01)
+  phi1 <- draws[, paste0("phi1[", 1:4, "]")]
+  expect_lt(max(abs(colMeans(phi1) - 0.5)), 0.02)
+  expect_lt(abs(cor(phi1[, 1], draws[, "reference_sensitivity"])), 0.05)
+  expect_true(all(draws[, "reference_sensitivity"] + draws[, "reference_specificity"] > 1))
+})
+
+test_that("level A, large N: the posterior of Se_R and Sp_R is the prior truncated", {
+  skip_on_cran()
+  # data of Example 9.2: identified set Se_R >= 0.85, Sp_R >= 0.95
+  omega <- c(0.70, 0.12, 0.10, 0.08)
+  rho <- c(0.05, 0.40, 0.30, 0.85)
+  n <- round(2e5 * omega)
+  agg <- data.frame(T1 = rep(c(0, 1, 0, 1), 2), T2 = rep(c(0, 0, 1, 1), 2),
+                    R = rep(c(1, 0), each = 4),
+                    n = c(round(rho * n), n - round(rho * n)))
+  d <- baysesp_data(agg, c("T1", "T2"), "R", counts = "n") |> suppressMessages()
+  m <- saturated(reference = imperfect(sensitivity_prior = prior_beta(0.85, 20),
+                                       specificity_prior = prior_beta(0.97, 100)))
+  fit <- baysesp(d, m, seed = 2, chains = 4, iter_warmup = 1000, iter_sampling = 1000) |>
+    suppressMessages()
+  draws <- posterior::as_draws_matrix(fit@draws)
+  se <- draws[, "reference_sensitivity"]
+  sp <- draws[, "reference_specificity"]
+  truncated_mean <- function(a, b, lo) {
+    stats::integrate(function(x) x * stats::dbeta(x, a, b), lo, 1)$value /
+      stats::pbeta(lo, a, b, lower.tail = FALSE)
+  }
+  expect_lt(abs(mean(se) - truncated_mean(17, 3, 0.85)), 0.01)   # 0.905, prior mean 0.85
+  expect_lt(abs(mean(sp) - truncated_mean(97, 3, 0.95)), 0.005)  # 0.975
+  expect_lt(mean(se < 0.84), 0.01)
+  # rho is identified: its posterior stays at the data
+  expect_lt(max(abs(colMeans(draws[, paste0("rho[", 1:4, "]")]) - rho)), 0.005)
 })

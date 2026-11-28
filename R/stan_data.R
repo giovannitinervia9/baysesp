@@ -34,15 +34,30 @@ model_data <- function(model, data) {
 }
 
 S7::method(reference_data, list(accuracy_model, perfect)) <- function(model, reference, data) {
-  list(reference = 0L, sens_value = 1, spec_value = 1)
+  reference_fields(0L)
 }
 
+# Level A: one sensitivity and one specificity, the same in every profile, with
+# beta priors on them (reference == 2); fixed values (reference == 1).
 S7::method(reference_data, list(saturated, imperfect)) <- function(model, reference, data) {
-  if (is.null(reference@sensitivity)) {
-    stop("`reference = imperfect()` with priors is not available yet.", call. = FALSE)
+  if (!is.null(reference@sensitivity)) {
+    return(reference_fields(1L, sens_value = reference@sensitivity,
+                            spec_value = reference@specificity))
   }
-  list(reference = 1L, sens_value = reference@sensitivity,
-       spec_value = reference@specificity)
+  if (reference@dependence != "none") {
+    stop("`imperfect(dependence = \"", reference@dependence, "\")` is not available yet.",
+         call. = FALSE)
+  }
+  reference_fields(2L, sens_params = prior_code(reference@sensitivity_prior)$params,
+                   spec_params = prior_code(reference@specificity_prior)$params)
+}
+
+# Every field of the reference in the Stan data, with placeholders for those
+# the case does not use.
+reference_fields <- function(code, sens_value = 1, spec_value = 1,
+                             sens_params = c(1, 1, 0), spec_params = c(1, 1, 0)) {
+  list(reference = code, sens_value = sens_value, spec_value = spec_value,
+       sens_params = sens_params, spec_params = spec_params)
 }
 
 S7::method(reference_data, list(accuracy_model, imperfect)) <- function(model, reference, data) {

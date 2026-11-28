@@ -39,18 +39,20 @@ data {
   int beta_family;                               // prior on beta (used only if n_beta > 0)
   vector[3] beta_params;
 
-  // reference standard: 0 = perfect, 1 = fixed sensitivity and specificity
-  int<lower=0, upper=1> reference;
+  // reference standard: 0 = perfect, 1 = fixed sensitivity and specificity,
+  // 2 = priors on them, the same in every profile (level A)
+  int<lower=0, upper=2> reference;
   real<lower=0, upper=1> sens_value;             // fixed Se_R (reference == 1)
   real<lower=0, upper=1> spec_value;             // fixed Sp_R (reference == 1)
+  vector[3] sens_params;                         // beta prior on Se_R (reference == 2)
+  vector[3] spec_params;                         // beta prior on Sp_R (reference == 2)
 
   int<lower=0, upper=1> complete;                // 1 = every subject verified: v = 1, no logit_v
 }
 
 transformed data {
   int J1 = J - J0;
-  real s1 = sens_value;                          // P(R = 1 | D = 1), reference == 1
-  real s0 = 1 - spec_value;                      // P(R = 1 | D = 0), reference == 1
+  int n_ref = reference == 2 ? 1 : 0;           // Se_R and Sp_R are parameters
   array[J1] int verified_idx;                    // profiles with at least one verified subject
   array[J0] int never_idx;                       // never-verified profiles
   array[J] int N_profile;
@@ -80,6 +82,15 @@ parameters {
   vector[J1] logit_phi1;
   vector[J0] logit_q;
   vector[n_beta] beta;
+  // (R4) Se_R + Sp_R > 1 through the bounds; Stan adds the Jacobian of the
+  // transformation from the unconstrained scale (specification, §13.4)
+  vector<lower=0, upper=1>[n_ref] se_ref;
+  vector<lower=1 - se_ref, upper=1>[n_ref] sp_ref;
+}
+
+transformed parameters {
+  real s1 = reference == 2 ? se_ref[1] : sens_value;      // P(R = 1 | D = 1)
+  real s0 = reference == 2 ? 1 - sp_ref[1] : 1 - spec_value;  // P(R = 1 | D = 0)
 }
 
 model {
@@ -95,6 +106,12 @@ model {
   }
   for (b in 1:J0) logit_q[b] ~ prior(q_family[b], q_params[b]);
   for (i in 1:n_beta) beta[i] ~ prior(beta_family, beta_params);
+  // priors on Se_R and Sp_R; with the prior on rho, rho_prior() adds the term
+  // J_v log(Se_R + Sp_R - 1) of parametrization (a) (specification, Proposition 13.1)
+  if (reference == 2) {
+    se_ref[1] ~ beta(sens_params[1], sens_params[2]);
+    sp_ref[1] ~ beta(spec_params[1], spec_params[2]);
+  }
 
   // likelihood: multinomial over profiles and independent binomials
   if (!prior_only) {
@@ -117,6 +134,9 @@ generated quantities {
   vector[J] v = rep_vector(0, J);
   vector[J] phi1 = rep_vector(0, J);
   vector[J] rho = rep_vector(0, J);              // P(R = 1 | T = t, V = 1)
+  // accuracy of the reference, the same in every profile (level A)
+  real reference_sensitivity = s1;
+  real reference_specificity = 1 - s0;
   vector[J0] q = inv_logit(logit_q);
   real prevalence;
   vector[J] theta_healthy;

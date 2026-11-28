@@ -100,7 +100,7 @@ model, and reading accuracy—as previewed below (not evaluated before
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/giovannitinervia9/baysesp" class="external-link">baysesp</a></span><span class="op">)</span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp_data.html">baysesp_data</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">study</span>, tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>, verified <span class="op">=</span> <span class="st">"verified"</span>,</span>
-<span>                  disease <span class="op">=</span> <span class="st">"disease"</span><span class="op">)</span></span>
+<span>                  reference <span class="op">=</span> <span class="st">"reference"</span><span class="op">)</span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">d</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit</span><span class="op">)</span></span></code></pre></div>
 <p>After <code><a href="https://github.com/giovannitinervia9/baysesp" class="external-link">library(baysesp)</a></code> loads <a href="https://github.com/giovannitinervia9/baysesp" class="external-link">baysesp</a>,
@@ -130,6 +130,9 @@ disease;</li>
 depend on each other;</li>
 <li>
 <a href="#comparison">Section 10</a>: comparing models;</li>
+<li>
+<a href="#imperfect">Section 11</a>: a reference standard that can
+misclassify;</li>
 </ul>
 <p>First, we load <a href="https://github.com/giovannitinervia9/baysesp" class="external-link">baysesp</a> for the walkthrough:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
@@ -163,13 +166,13 @@ inspect its first 6 rows with <code>head(study)</code>:</p>
 <span>  dependence <span class="op">=</span> <span class="fu"><a href="../reference/independence.html">independence</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">study</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   A B verified disease</span></span>
-<span><span class="co">#&gt; 1 0 0        0      NA</span></span>
-<span><span class="co">#&gt; 2 1 0        1       0</span></span>
-<span><span class="co">#&gt; 3 0 0        0      NA</span></span>
-<span><span class="co">#&gt; 4 0 0        1       0</span></span>
-<span><span class="co">#&gt; 5 0 1        1       0</span></span>
-<span><span class="co">#&gt; 6 0 0        0      NA</span></span></code></pre></div>
+<span><span class="co">#&gt;   A B verified disease reference</span></span>
+<span><span class="co">#&gt; 1 0 0        0      NA        NA</span></span>
+<span><span class="co">#&gt; 2 1 0        1       0         0</span></span>
+<span><span class="co">#&gt; 3 0 0        0      NA        NA</span></span>
+<span><span class="co">#&gt; 4 0 0        1       0         0</span></span>
+<span><span class="co">#&gt; 5 0 1        1       0         0</span></span>
+<span><span class="co">#&gt; 6 0 0        0      NA        NA</span></span></code></pre></div>
 <ul>
 <li>
 <code>n</code>: number of subjects;</li>
@@ -201,11 +204,15 @@ assumes <em>conditional independence</em>, while
 </ul>
 <p>In <code>head(study)</code>, each row is one subject with test
 results <code>A</code> and <code>B</code> (1 positive, 0 negative),
-<code>verified</code> (1 yes, 0 no), and <code>disease</code> (1
-diseased, 0 healthy). Rows 1, 3, and 6 are unverified
-(<code>verified</code> is 0), so <code>disease</code> is
-<code>NA</code>, while rows 2, 4, and 5 are verified healthy subjects
-(<code>disease</code> is 0).</p>
+<code>verified</code> (1 yes, 0 no), <code>disease</code> (1 diseased, 0
+healthy), and <code>reference</code> (the result of the reference
+standard, 1 positive, 0 negative). Rows 1, 3, and 6 are unverified
+(<code>verified</code> is 0), so <code>disease</code> and
+<code>reference</code> are <code>NA</code>, while rows 2, 4, and 5 are
+verified healthy subjects (<code>disease</code> is 0). The reference
+standard of this simulation has no errors, so <code>reference</code>
+equals <code>disease</code>; a real study observes only
+<code>reference</code>.</p>
 </div>
 <div class="section level3">
 <h3 id="profiles">From individual data to profiles<a class="anchor" aria-label="anchor" href="#profiles"></a>
@@ -218,18 +225,19 @@ counts stored in <code>d</code>:</p>
 <span>  data <span class="op">=</span> <span class="va">study</span>,</span>
 <span>  tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>,</span>
 <span>  verified <span class="op">=</span> <span class="st">"verified"</span>,</span>
-<span>  disease <span class="op">=</span> <span class="st">"disease"</span>,</span>
+<span>  reference <span class="op">=</span> <span class="st">"reference"</span>,</span>
 <span>  counts <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">d</span></span>
 <span><span class="co">#&gt; &lt;baysesp_data&gt; 2 tests, 4 profiles, 3000 subjects, 911 verified</span></span>
 <span><span class="co">#&gt; never-verified profiles: none</span></span>
+<span><span class="co">#&gt; complete verification: no</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  A B diseased healthy unverified</span></span>
-<span><span class="co">#&gt;  0 0        1     210       1996</span></span>
-<span><span class="co">#&gt;  1 0       92     194         66</span></span>
-<span><span class="co">#&gt;  0 1       41      97         27</span></span>
-<span><span class="co">#&gt;  1 1      267       9          0</span></span></code></pre></div>
+<span><span class="co">#&gt;  A B positive negative unverified</span></span>
+<span><span class="co">#&gt;  0 0        1      210       1996</span></span>
+<span><span class="co">#&gt;  1 0       92      194         66</span></span>
+<span><span class="co">#&gt;  0 1       41       97         27</span></span>
+<span><span class="co">#&gt;  1 1      267        9          0</span></span></code></pre></div>
 <ul>
 <li>
 <code>data</code>: a data frame, by default with one row per
@@ -239,27 +247,31 @@ subject;</li>
 logical (1 positive);</li>
 <li>
 <code>verified</code>: column name indicating verification (1
-verified, 0 not);</li>
+verified, 0 not); it can be left out, and then a subject is verified
+when its <code>reference</code> is not <code>NA</code>;</li>
 <li>
-<code>disease</code>: column name for disease status (1 diseased, 0
-healthy, <code>NA</code> if unverified);</li>
+<code>reference</code>: column name for the result of the reference
+standard (1 positive, 0 negative, <code>NA</code> if unverified), here
+the disease status;</li>
 <li>
 <code>counts</code>: for aggregated data, the column name with
 subject counts; the default, <code>counts = NULL</code>, assumes one row
 per subject.</li>
 </ul>
 <p>Printing <code>d</code> shows the header
-<code>2 tests, 4 profiles, 3000 subjects, 911 verified</code> and
-<code>never-verified profiles: none</code>, followed by the profile
-table. Each row is a <em>response profile</em>—a combination of test
-results—with counts of verified <code>diseased</code>, verified
-<code>healthy</code>, and <code>unverified</code> subjects. With
-<code>K</code> tests there are <code>2^K</code> profiles, ordered with
-all tests negative first and the first test changing fastest:
-<code>(0,0)</code> (1 diseased, 210 healthy, 1996 unverified),
-<code>(1,0)</code> (92, 194, 66), <code>(0,1)</code> (41, 97, 27), and
-<code>(1,1)</code> (267, 9, 0). Every argument taking one value per
-profile, such as <code>verification_prob</code>, follows this order.</p>
+<code>2 tests, 4 profiles, 3000 subjects, 911 verified</code>
+<code>never-verified profiles: none</code> and
+<code>complete verification: no</code>, followed by the profile table.
+Each row is a <em>response profile</em>—a combination of test
+results—with counts of verified subjects with a <code>positive</code>
+and a <code>negative</code> reference result, here diseased and healthy,
+and of <code>unverified</code> subjects. With <code>K</code> tests there
+are <code>2^K</code> profiles, ordered with all tests negative first and
+the first test changing fastest: <code>(0,0)</code> (1 diseased, 210
+healthy, 1996 unverified), <code>(1,0)</code> (92, 194, 66),
+<code>(0,1)</code> (41, 97, 27), and <code>(1,1)</code> (267, 9, 0).
+Every argument taking one value per profile, such as
+<code>verification_prob</code>, follows this order.</p>
 <p>The summary loses no information: the likelihood (probability of the
 observed data given the parameters) depends on the data only through
 these counts.</p>
@@ -279,24 +291,25 @@ Below, we build <code>published</code> from the counts of
 <span>  A        <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>,</span>
 <span>  B        <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>,</span>
 <span>  verified <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>,</span>
-<span>  disease  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0</span>, <span class="cn">NA</span>, <span class="fl">1</span>, <span class="fl">0</span>, <span class="cn">NA</span>, <span class="fl">1</span>, <span class="fl">0</span>, <span class="cn">NA</span>, <span class="fl">1</span>, <span class="fl">0</span><span class="op">)</span>,</span>
+<span>  reference <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0</span>, <span class="cn">NA</span>, <span class="fl">1</span>, <span class="fl">0</span>, <span class="cn">NA</span>, <span class="fl">1</span>, <span class="fl">0</span>, <span class="cn">NA</span>, <span class="fl">1</span>, <span class="fl">0</span><span class="op">)</span>,</span>
 <span>  n        <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">210</span>, <span class="fl">1996</span>, <span class="fl">92</span>, <span class="fl">194</span>, <span class="fl">66</span>, <span class="fl">41</span>, <span class="fl">97</span>, <span class="fl">27</span>, <span class="fl">267</span>, <span class="fl">9</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/baysesp_data.html">baysesp_data</a></span><span class="op">(</span></span>
 <span>  data <span class="op">=</span> <span class="va">published</span>,</span>
 <span>  tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>,</span>
 <span>  verified <span class="op">=</span> <span class="st">"verified"</span>,</span>
-<span>  disease <span class="op">=</span> <span class="st">"disease"</span>,</span>
+<span>  reference <span class="op">=</span> <span class="st">"reference"</span>,</span>
 <span>  counts <span class="op">=</span> <span class="st">"n"</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;baysesp_data&gt; 2 tests, 4 profiles, 3000 subjects, 911 verified</span></span>
 <span><span class="co">#&gt; never-verified profiles: none</span></span>
+<span><span class="co">#&gt; complete verification: no</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  A B diseased healthy unverified</span></span>
-<span><span class="co">#&gt;  0 0        1     210       1996</span></span>
-<span><span class="co">#&gt;  1 0       92     194         66</span></span>
-<span><span class="co">#&gt;  0 1       41      97         27</span></span>
-<span><span class="co">#&gt;  1 1      267       9          0</span></span></code></pre></div>
+<span><span class="co">#&gt;  A B positive negative unverified</span></span>
+<span><span class="co">#&gt;  0 0        1      210       1996</span></span>
+<span><span class="co">#&gt;  1 0       92      194         66</span></span>
+<span><span class="co">#&gt;  0 1       41       97         27</span></span>
+<span><span class="co">#&gt;  1 1      267        9          0</span></span></code></pre></div>
 <p>Every count and header line matches <code>d</code> identically.
 Notice that <code>published</code> omits the unverified
 <code>(1,1)</code> row because it has 0 subjects: rows with zero
@@ -392,17 +405,17 @@ diagnostics and the estimates:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span></span>
 <span><span class="co">#&gt; &lt;baysesp_fit&gt; saturated model, MAR verification, 4 chains x 1000 draws (rstan)</span></span>
-<span><span class="co">#&gt; Convergence: max R-hat 1.003, min bulk ESS 3398, min tail ESS 1865, 0 divergent transitions</span></span>
+<span><span class="co">#&gt; Convergence: max R-hat 1.004, min bulk ESS 3620, min tail ESS 1410, 0 divergent transitions</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;    quantity  mean median lower upper identified</span></span>
-<span><span class="co">#&gt;  prevalence 0.149  0.148 0.135 0.164       TRUE</span></span>
-<span><span class="co">#&gt;       Se[A] 0.855  0.858 0.791 0.899       TRUE</span></span>
-<span><span class="co">#&gt;       Sp[A] 0.903  0.903 0.890 0.914       TRUE</span></span>
-<span><span class="co">#&gt;      PPV[A] 0.605  0.605 0.564 0.644       TRUE</span></span>
-<span><span class="co">#&gt;      NPV[A] 0.973  0.974 0.958 0.982       TRUE</span></span>
-<span><span class="co">#&gt;       Se[B] 0.710  0.712 0.649 0.762       TRUE</span></span>
+<span><span class="co">#&gt;  prevalence 0.149  0.148 0.135 0.165       TRUE</span></span>
+<span><span class="co">#&gt;       Se[A] 0.855  0.858 0.785 0.901       TRUE</span></span>
+<span><span class="co">#&gt;       Sp[A] 0.903  0.903 0.891 0.914       TRUE</span></span>
+<span><span class="co">#&gt;      PPV[A] 0.606  0.606 0.566 0.645       TRUE</span></span>
+<span><span class="co">#&gt;      NPV[A] 0.973  0.974 0.957 0.982       TRUE</span></span>
+<span><span class="co">#&gt;       Se[B] 0.710  0.713 0.646 0.764       TRUE</span></span>
 <span><span class="co">#&gt;       Sp[B] 0.951  0.951 0.942 0.959       TRUE</span></span>
-<span><span class="co">#&gt;      PPV[B] 0.716  0.715 0.669 0.758       TRUE</span></span>
+<span><span class="co">#&gt;      PPV[B] 0.715  0.715 0.669 0.758       TRUE</span></span>
 <span><span class="co">#&gt;      NPV[B] 0.949  0.950 0.934 0.960       TRUE</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Odds ratio of verification fixed at 1 (MAR).</span></span></code></pre></div>
@@ -413,9 +426,9 @@ the fit: a <code>saturated</code> model, <code>MAR</code> verification,
 (MCMC) to draw samples from the posterior distribution, the
 <code>Convergence:</code> line checks whether the chains converged,
 reporting the worst diagnostic across all parameters: largest R-hat
-1.003 (measuring agreement across chains; values below 1.01 indicate
-good mixing), smallest bulk and tail effective sample sizes 3368 and
-1822 (effectively independent draws in the center and tails of the
+1.002 (measuring agreement across chains; values below 1.01 indicate
+good mixing), smallest bulk and tail effective sample sizes 3681 and
+1799 (effectively independent draws in the center and tails of the
 posterior; values above a few hundred are desirable), and 0 divergent
 transitions (a nonzero count warns of numerical sampling trouble). All
 four checks look healthy; <a href="#sampler">Section 4</a> shows how to
@@ -461,15 +474,15 @@ computations or to change the credible level—call
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     quantity      mean    median     lower     upper identified</span></span>
-<span><span class="co">#&gt; 1 prevalence 0.1486269 0.1484610 0.1345253 0.1642666       TRUE</span></span>
-<span><span class="co">#&gt; 2      Se[A] 0.8547865 0.8582099 0.7907496 0.8990307       TRUE</span></span>
-<span><span class="co">#&gt; 3      Sp[A] 0.9027087 0.9030288 0.8902295 0.9142242       TRUE</span></span>
-<span><span class="co">#&gt; 4     PPV[A] 0.6051829 0.6054918 0.5642558 0.6442772       TRUE</span></span>
-<span><span class="co">#&gt; 5     NPV[A] 0.9725721 0.9735550 0.9580490 0.9816665       TRUE</span></span>
-<span><span class="co">#&gt; 6      Se[B] 0.7103387 0.7117765 0.6487106 0.7623055       TRUE</span></span>
-<span><span class="co">#&gt; 7      Sp[B] 0.9507275 0.9509512 0.9415632 0.9592667       TRUE</span></span>
-<span><span class="co">#&gt; 8     PPV[B] 0.7155223 0.7154751 0.6694452 0.7575708       TRUE</span></span>
-<span><span class="co">#&gt; 9     NPV[B] 0.9494104 0.9500429 0.9344898 0.9603626       TRUE</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 prevalence 0.1486351 0.1482814 0.1345283 0.1650571       TRUE</span></span>
+<span><span class="co">#&gt; 2      Se[A] 0.8545725 0.8581078 0.7849415 0.9005732       TRUE</span></span>
+<span><span class="co">#&gt; 3      Sp[A] 0.9029621 0.9030564 0.8914201 0.9142968       TRUE</span></span>
+<span><span class="co">#&gt; 4     PPV[A] 0.6057036 0.6058261 0.5656030 0.6446863       TRUE</span></span>
+<span><span class="co">#&gt; 5     NPV[A] 0.9725238 0.9735356 0.9566739 0.9820248       TRUE</span></span>
+<span><span class="co">#&gt; 6      Se[B] 0.7102847 0.7125173 0.6458804 0.7635896       TRUE</span></span>
+<span><span class="co">#&gt; 7      Sp[B] 0.9506209 0.9507839 0.9415600 0.9587263       TRUE</span></span>
+<span><span class="co">#&gt; 8     PPV[B] 0.7150145 0.7153440 0.6693334 0.7581156       TRUE</span></span>
+<span><span class="co">#&gt; 9     NPV[B] 0.9493766 0.9500885 0.9336839 0.9604396       TRUE</span></span></code></pre></div>
 <ul>
 <li>
 <code>fit</code>: the fitted model returned by
@@ -509,26 +522,27 @@ table:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span>object <span class="op">=</span> <span class="va">fit</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Model:          saturated model, transparent parametrization</span></span>
 <span><span class="co">#&gt; Verification:   MAR</span></span>
+<span><span class="co">#&gt; Reference:      perfect</span></span>
 <span><span class="co">#&gt; Never verified: none</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Priors:</span></span>
-<span><span class="co">#&gt;   frequency_prior           Dirichlet(concentration = 1)</span></span>
-<span><span class="co">#&gt;   verified_prior            Beta(mean = 0.5, precision = 2)</span></span>
-<span><span class="co">#&gt;   profile_prevalence_prior  Beta(mean = 0.5, precision = 1)</span></span>
+<span><span class="co">#&gt;   frequency_prior  Dirichlet(concentration = 1)</span></span>
+<span><span class="co">#&gt;   verified_prior   Beta(mean = 0.5, precision = 2)</span></span>
+<span><span class="co">#&gt;   positive_prior   Beta(mean = 0.5, precision = 1)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Sampling: 4 chains x 1000 draws (rstan)</span></span>
-<span><span class="co">#&gt;   max R-hat 1.003, min bulk ESS 3398, min tail ESS 1865, divergent transitions 0</span></span>
+<span><span class="co">#&gt;   max R-hat 1.004, min bulk ESS 3620, min tail ESS 1410, divergent transitions 0</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Accuracy (95% credible intervals):</span></span>
 <span><span class="co">#&gt;    quantity  mean median lower upper identified</span></span>
-<span><span class="co">#&gt;  prevalence 0.149  0.148 0.135 0.164       TRUE</span></span>
-<span><span class="co">#&gt;       Se[A] 0.855  0.858 0.791 0.899       TRUE</span></span>
-<span><span class="co">#&gt;       Sp[A] 0.903  0.903 0.890 0.914       TRUE</span></span>
-<span><span class="co">#&gt;      PPV[A] 0.605  0.605 0.564 0.644       TRUE</span></span>
-<span><span class="co">#&gt;      NPV[A] 0.973  0.974 0.958 0.982       TRUE</span></span>
-<span><span class="co">#&gt;       Se[B] 0.710  0.712 0.649 0.762       TRUE</span></span>
+<span><span class="co">#&gt;  prevalence 0.149  0.148 0.135 0.165       TRUE</span></span>
+<span><span class="co">#&gt;       Se[A] 0.855  0.858 0.785 0.901       TRUE</span></span>
+<span><span class="co">#&gt;       Sp[A] 0.903  0.903 0.891 0.914       TRUE</span></span>
+<span><span class="co">#&gt;      PPV[A] 0.606  0.606 0.566 0.645       TRUE</span></span>
+<span><span class="co">#&gt;      NPV[A] 0.973  0.974 0.957 0.982       TRUE</span></span>
+<span><span class="co">#&gt;       Se[B] 0.710  0.713 0.646 0.764       TRUE</span></span>
 <span><span class="co">#&gt;       Sp[B] 0.951  0.951 0.942 0.959       TRUE</span></span>
-<span><span class="co">#&gt;      PPV[B] 0.716  0.715 0.669 0.758       TRUE</span></span>
+<span><span class="co">#&gt;      PPV[B] 0.715  0.715 0.669 0.758       TRUE</span></span>
 <span><span class="co">#&gt;      NPV[B] 0.949  0.950 0.934 0.960       TRUE</span></span></code></pre></div>
 <ul>
 <li>
@@ -546,15 +560,15 @@ no never-verified profiles, using the three default priors of
 <code>Beta(mean = 0.5, precision = 2)</code> for
 <code>verified_prior</code> and
 <code>Beta(mean = 0.5, precision = 1)</code> for
-<code>profile_prevalence_prior</code>). Under <code>Sampling:</code>,
-the 4 chains of 1000 draws each converged cleanly: the largest R-hat is
-1.003 (below the 1.01 threshold), the smallest effective sample sizes
-are 3368 in the bulk and 1822 in the tails (well above the usual target
-of at least 100 per chain), and there are 0 divergent transitions <span class="citation">(Vehtari et al. 2021)</span>. Below the diagnostics,
+<code>positive_prior</code>). Under <code>Sampling:</code>, the 4 chains
+of 1000 draws each converged cleanly: the largest R-hat is 1.002 (below
+the 1.01 threshold), the smallest effective sample sizes are 3681 in the
+bulk and 1799 in the tails (well above the usual target of at least 100
+per chain), and there are 0 divergent transitions <span class="citation">(Vehtari et al. 2021)</span>. Below the diagnostics,
 <code>Accuracy</code> repeats the 95% credible interval table of
 <code><a href="../reference/test_accuracy.html">test_accuracy()</a></code>, such as <code>prevalence</code> 0.149
-(0.135 to 0.165), <code>Se[A]</code> 0.855 (0.790 to 0.899), and
-<code>Sp[A]</code> 0.903 (0.891 to 0.914). The returned object is also a
+(0.134 to 0.165), <code>Se[A]</code> 0.855 (0.790 to 0.899), and
+<code>Sp[A]</code> 0.903 (0.890 to 0.914). The returned object is also a
 list: <code>summary(fit)$diagnostics</code> extracts the sampler
 diagnostics as a one-row data frame, and
 <code>summary(fit)$priors</code> returns the priors as a data frame.</p>
@@ -568,27 +582,27 @@ for every parameter in the <a href="https://mc-stan.org/posterior/" class="exter
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 21 × 4</span></span></span>
 <span><span class="co">#&gt;    variable           rhat ess_bulk ess_tail</span></span>
 <span><span class="co">#&gt;    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 1</span> prevalence        1.000    <span style="text-decoration: underline;">5</span>208.    <span style="text-decoration: underline;">3</span>364.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 2</span> theta_healthy[1]  1.00     <span style="text-decoration: underline;">4</span>758.    <span style="text-decoration: underline;">3</span>233.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 3</span> theta_healthy[2]  1.00     <span style="text-decoration: underline;">4</span>425.    <span style="text-decoration: underline;">3</span>392.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 4</span> theta_healthy[3]  1.00     <span style="text-decoration: underline;">4</span>139.    <span style="text-decoration: underline;">3</span>054.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 5</span> theta_healthy[4]  1.00     <span style="text-decoration: underline;">4</span>486.    <span style="text-decoration: underline;">2</span>576.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 6</span> theta_diseased[1] 1.00     <span style="text-decoration: underline;">3</span>901.    <span style="text-decoration: underline;">1</span>959.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 7</span> theta_diseased[2] 1.00     <span style="text-decoration: underline;">4</span>348.    <span style="text-decoration: underline;">2</span>868.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 8</span> theta_diseased[3] 1.00     <span style="text-decoration: underline;">4</span>191.    <span style="text-decoration: underline;">2</span>814.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> theta_diseased[4] 1.00     <span style="text-decoration: underline;">4</span>635.    <span style="text-decoration: underline;">3</span>029.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> omega[1]          1.00     <span style="text-decoration: underline;">6</span>088.    <span style="text-decoration: underline;">2</span>998.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">11</span> omega[2]          1.00     <span style="text-decoration: underline;">3</span>912.    <span style="text-decoration: underline;">2</span>823.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">12</span> omega[3]          1.00     <span style="text-decoration: underline;">3</span>770.    <span style="text-decoration: underline;">3</span>072.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">13</span> omega[4]          1.00     <span style="text-decoration: underline;">4</span>554.    <span style="text-decoration: underline;">3</span>227.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">14</span> v[1]              1.00     <span style="text-decoration: underline;">4</span>410.    <span style="text-decoration: underline;">2</span>488.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">15</span> v[2]              1.00     <span style="text-decoration: underline;">5</span>231.    <span style="text-decoration: underline;">2</span>739.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">16</span> v[3]              1.00     <span style="text-decoration: underline;">4</span>442.    <span style="text-decoration: underline;">3</span>207.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">17</span> v[4]              1.000    <span style="text-decoration: underline;">3</span>398.    <span style="text-decoration: underline;">1</span>865.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">18</span> phi1[1]           1.00     <span style="text-decoration: underline;">3</span>913.    <span style="text-decoration: underline;">1</span>948.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">19</span> phi1[2]           1.000    <span style="text-decoration: underline;">5</span>035.    <span style="text-decoration: underline;">3</span>088.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">20</span> phi1[3]           1.00     <span style="text-decoration: underline;">4</span>623.    <span style="text-decoration: underline;">3</span>086.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">21</span> phi1[4]           1.00     <span style="text-decoration: underline;">4</span>302.    <span style="text-decoration: underline;">2</span>284.</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 1</span> prevalence        1.00     <span style="text-decoration: underline;">5</span>336.    <span style="text-decoration: underline;">3</span>038.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 2</span> theta_healthy[1]  1.00     <span style="text-decoration: underline;">5</span>261.    <span style="text-decoration: underline;">3</span>235.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 3</span> theta_healthy[2]  1.00     <span style="text-decoration: underline;">5</span>197.    <span style="text-decoration: underline;">3</span>033.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 4</span> theta_healthy[3]  1.00     <span style="text-decoration: underline;">5</span>072.    <span style="text-decoration: underline;">2</span>938.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 5</span> theta_healthy[4]  1.000    <span style="text-decoration: underline;">5</span>764.    <span style="text-decoration: underline;">2</span>390.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 6</span> theta_diseased[1] 1.000    <span style="text-decoration: underline;">4</span>426.    <span style="text-decoration: underline;">2</span>037.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 7</span> theta_diseased[2] 1.00     <span style="text-decoration: underline;">5</span>463.    <span style="text-decoration: underline;">3</span>240.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 8</span> theta_diseased[3] 1.000    <span style="text-decoration: underline;">5</span>452.    <span style="text-decoration: underline;">2</span>940.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> theta_diseased[4] 1.00     <span style="text-decoration: underline;">5</span>151.    <span style="text-decoration: underline;">3</span>228.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> omega[1]          1.00     <span style="text-decoration: underline;">6</span>058.    <span style="text-decoration: underline;">3</span>055.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">11</span> omega[2]          1.00     <span style="text-decoration: underline;">5</span>325.    <span style="text-decoration: underline;">3</span>142.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">12</span> omega[3]          1.00     <span style="text-decoration: underline;">4</span>858.    <span style="text-decoration: underline;">3</span>162.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">13</span> omega[4]          1.00     <span style="text-decoration: underline;">5</span>836.    <span style="text-decoration: underline;">3</span>009.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">14</span> v[1]              1.00     <span style="text-decoration: underline;">5</span>018.    <span style="text-decoration: underline;">2</span>692.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">15</span> v[2]              1.00     <span style="text-decoration: underline;">5</span>120.    <span style="text-decoration: underline;">2</span>914.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">16</span> v[3]              1.00     <span style="text-decoration: underline;">5</span>775.    <span style="text-decoration: underline;">2</span>936.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">17</span> v[4]              1.00     <span style="text-decoration: underline;">3</span>620.    <span style="text-decoration: underline;">1</span>410.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">18</span> phi1[1]           1.000    <span style="text-decoration: underline;">4</span>400.    <span style="text-decoration: underline;">2</span>035.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">19</span> phi1[2]           1.00     <span style="text-decoration: underline;">4</span>966.    <span style="text-decoration: underline;">2</span>649.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">20</span> phi1[3]           1.00     <span style="text-decoration: underline;">5</span>576.    <span style="text-decoration: underline;">2</span>735.</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">21</span> phi1[4]           0.999    <span style="text-decoration: underline;">5</span>867.    <span style="text-decoration: underline;">2</span>393.</span></span></code></pre></div>
 <p>The rows are not the accuracy measures of <a href="#fitting">Section
 3</a> but the parameters that Stan samples. With two tests there are
 four response profiles, numbered in the order of <a href="#profiles">Section 2</a>: 1 is (0,0), 2 is (1,0), 3 is (0,1) and 4
@@ -630,10 +644,10 @@ convergence problem in any of these parameters would carry over to the
 measures computed from it, which is why the diagnostics are checked on
 all of them.</p>
 <p>Across all 21 parameters, <code>rhat</code> (agreement across chains,
-ideally below 1.01) is at most 1.003, while <code>ess_bulk</code> and
+ideally below 1.01) is at most 1.002, while <code>ess_bulk</code> and
 <code>ess_tail</code> (effective independent draws in the center and in
 the tails of the posterior, ideally above a few hundred) are at least
-3368 and 1822, matching the values reported by
+3681 and 1799, matching the values reported by
 <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>.</p>
 <p>If divergent transitions occur, pass a higher target acceptance rate
 to <code><a href="../reference/baysesp.html">baysesp()</a></code> for a smaller step size, for example
@@ -685,9 +699,10 @@ has its own prior, and these are the arguments of
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span></span>
 <span>  frequency_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_dirichlet.html">prior_dirichlet</a></span><span class="op">(</span>concentration <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
 <span>  verified_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.5</span>, precision <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span>
-<span>  profile_prevalence_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.5</span>, precision <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
+<span>  positive_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.5</span>, precision <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
 <span>  unverified_prevalence_prior <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  verification <span class="op">=</span> <span class="fu"><a href="../reference/mar.html">mar</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  verification <span class="op">=</span> <span class="fu"><a href="../reference/mar.html">mar</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  reference <span class="op">=</span> <span class="fu"><a href="../reference/perfect.html">perfect</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <ul>
 <li>
@@ -705,10 +720,10 @@ the accuracy measures do not depend on <code>v</code> at all, so this
 prior does not change them; it matters only with
 <code>verification = mnar()</code> (<a href="#mnar">Section 8</a>).</li>
 <li>
-<code>profile_prevalence_prior</code>: the prior on the proportion
-of diseased among the verified subjects of each profile,
-<code>phi1</code>. <code>prior_beta(mean, precision)</code> works like
-adding <code>mean * precision</code> diseased and
+<code>positive_prior</code>: the prior on the proportion of diseased
+among the verified subjects of each profile, <code>phi1</code>.
+<code>prior_beta(mean, precision)</code> works like adding
+<code>mean * precision</code> diseased and
 <code>(1 - mean) * precision</code> healthy subjects to the verified
 subjects of every profile: the default, the Jeffreys prior, adds half of
 each. This is the prior that can move the accuracy, as shown below.</li>
@@ -717,6 +732,10 @@ each. This is the prior that can move the accuracy, as shown below.</li>
 proportion of diseased in profiles that are never verified. It is
 <code>NULL</code> by default and needed only when such profiles exist
 (<a href="#never-verified">Section 7</a>).</li>
+<li>
+<code>verification</code> and <code>reference</code>: the
+verification assumption (<a href="#mnar">Section 8</a>) and the
+reference standard, without errors by default (<a href="#imperfect">Section 11</a>).</li>
 <li>
 <code>verification</code>: the assumption on verification,
 <code>verification = mar()</code> by default (<a href="#mnar">Section
@@ -757,17 +776,17 @@ profile, about three quarters of the population. A small change in its
 <code>phi1[1]</code> therefore moves many diseased subjects into the
 profile that both tests miss, and changes the prevalence and the
 sensitivities. To see this, we fit the model again with two other values
-of <code>precision</code> in <code>profile_prevalence_prior</code>, 2
-(the uniform distribution) and the much larger 20:</p>
+of <code>precision</code> in <code>positive_prior</code>, 2 (the uniform
+distribution) and the much larger 20:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_uniform</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span></span>
 <span>  data <span class="op">=</span> <span class="va">d</span>,</span>
-<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span>profile_prevalence_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.5</span>, precision <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span>positive_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.5</span>, precision <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">1</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">fit_strong</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span></span>
 <span>  data <span class="op">=</span> <span class="va">d</span>,</span>
-<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span>profile_prevalence_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.5</span>, precision <span class="op">=</span> <span class="fl">20</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span>positive_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.5</span>, precision <span class="op">=</span> <span class="fl">20</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">1</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>The other arguments keep their default values, as in <a href="#fitting">Section 3</a>. For each fit we take the posterior mean
@@ -842,14 +861,14 @@ the saturated model estimates directly. Below, we call
 <span>  level <span class="op">=</span> <span class="fl">0.95</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;            quantity      mean    median     lower     upper identified</span></span>
-<span><span class="co">#&gt; 1  Se[any positive] 0.9654283 0.9712121 0.8976839 0.9972180       TRUE</span></span>
-<span><span class="co">#&gt; 2  Sp[any positive] 0.8571431 0.8572548 0.8428008 0.8707796       TRUE</span></span>
-<span><span class="co">#&gt; 3 PPV[any positive] 0.5410810 0.5411282 0.5048011 0.5767827       TRUE</span></span>
-<span><span class="co">#&gt; 4 NPV[any positive] 0.9928732 0.9942463 0.9779697 0.9994548       TRUE</span></span>
-<span><span class="co">#&gt; 5  Se[all positive] 0.5996970 0.6003698 0.5420990 0.6521518       TRUE</span></span>
-<span><span class="co">#&gt; 6  Sp[all positive] 0.9962931 0.9964309 0.9935558 0.9983632       TRUE</span></span>
-<span><span class="co">#&gt; 7 PPV[all positive] 0.9657827 0.9669702 0.9411168 0.9845666       TRUE</span></span>
-<span><span class="co">#&gt; 8 NPV[all positive] 0.9343832 0.9349257 0.9197402 0.9456619       TRUE</span></span></code></pre></div>
+<span><span class="co">#&gt; 1  Se[any positive] 0.9654928 0.9727218 0.8964706 0.9976741       TRUE</span></span>
+<span><span class="co">#&gt; 2  Sp[any positive] 0.8572530 0.8572132 0.8435905 0.8708254       TRUE</span></span>
+<span><span class="co">#&gt; 3 PPV[any positive] 0.5412614 0.5411703 0.5045965 0.5783822       TRUE</span></span>
+<span><span class="co">#&gt; 4 NPV[any positive] 0.9928702 0.9944956 0.9777114 0.9995465       TRUE</span></span>
+<span><span class="co">#&gt; 5  Se[all positive] 0.5993645 0.6006483 0.5403072 0.6522397       TRUE</span></span>
+<span><span class="co">#&gt; 6  Sp[all positive] 0.9963300 0.9964717 0.9935839 0.9983262       TRUE</span></span>
+<span><span class="co">#&gt; 7 PPV[all positive] 0.9660793 0.9671509 0.9415466 0.9845407       TRUE</span></span>
+<span><span class="co">#&gt; 8 NPV[all positive] 0.9343159 0.9349696 0.9188975 0.9459761       TRUE</span></span></code></pre></div>
 <ul>
 <li>
 <code>fit</code>: the fitted model;</li>
@@ -864,7 +883,7 @@ equal to <code>TRUE</code>. <code><a href="../reference/any_positive.html">any_p
 sensitivity to 0.966 while lowering specificity (0.857) and
 <code>PPV</code> (0.541); <code><a href="../reference/all_positive.html">all_positive()</a></code> raises specificity
 to 0.996 and <code>PPV</code> to 0.966 at the cost of sensitivity
-(0.599).</p>
+(0.600).</p>
 </div>
 <div class="section level3">
 <h3 id="comparing-two-tests">Comparing two tests<a class="anchor" aria-label="anchor" href="#comparing-two-tests"></a>
@@ -877,11 +896,11 @@ against <code>second = "B"</code> on <code>fit = fit</code> at
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/compare_tests.html">compare_tests</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit</span>, first <span class="op">=</span> <span class="st">"A"</span>, second <span class="op">=</span> <span class="st">"B"</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                quantity        mean      median       lower       upper</span></span>
-<span><span class="co">#&gt; 1         Se[A] - Se[B]  0.14444783  0.14404575  0.08734674  0.20242919</span></span>
-<span><span class="co">#&gt; 2         Sp[A] - Sp[B] -0.04801876 -0.04786343 -0.06274528 -0.03311421</span></span>
-<span><span class="co">#&gt; 3 Youden[A] - Youden[B]  0.09642907  0.09640268  0.03669696  0.15810207</span></span>
-<span><span class="co">#&gt; 4       TPR[A] / TPR[B]  1.20465244  1.20330108  1.11887265  1.29968150</span></span>
-<span><span class="co">#&gt; 5       FPR[A] / FPR[B]  1.99119139  1.97583106  1.58699670  2.44507637</span></span>
+<span><span class="co">#&gt; 1         Se[A] - Se[B]  0.14428780  0.14407244  0.08575199  0.20292284</span></span>
+<span><span class="co">#&gt; 2         Sp[A] - Sp[B] -0.04765883 -0.04768340 -0.06186712 -0.03302215</span></span>
+<span><span class="co">#&gt; 3 Youden[A] - Youden[B]  0.09662897  0.09599801  0.03327349  0.16095959</span></span>
+<span><span class="co">#&gt; 4       TPR[A] / TPR[B]  1.20441856  1.20290136  1.11430831  1.30229072</span></span>
+<span><span class="co">#&gt; 5       FPR[A] / FPR[B]  1.98087009  1.96932528  1.59054553  2.42322247</span></span>
 <span><span class="co">#&gt;   identified probability</span></span>
 <span><span class="co">#&gt; 1       TRUE     1.00000</span></span>
 <span><span class="co">#&gt; 2       TRUE     0.00000</span></span>
@@ -917,13 +936,13 @@ larger; only values near 0.5 leave the question open.</p>
 <li>
 <code>Se[A] - Se[B]</code>: <code>A</code> detects on average 0.144
 more of the diseased subjects than <code>B</code>, with a 95% interval
-from 0.085 to 0.202. The posterior probability is 100%: in every draw
+from 0.085 to 0.203. The posterior probability is 100%: in every draw
 <code>A</code> is the more sensitive test. This agrees with the
 sensitivities of <a href="#fitting">Section 3</a>, 0.855 for
 <code>A</code> and 0.711 for <code>B</code>.</li>
 <li>
 <code>Sp[A] - Sp[B]</code>: the difference is negative, -0.048 on
-average, with an interval from -0.062 to -0.034 that does not include 0.
+average, with an interval from -0.063 to -0.033 that does not include 0.
 The posterior probability is 0%: in no draw is <code>A</code> more
 specific, so <code>B</code> is the more specific test with posterior
 probability 100%. Again this agrees with Section 3, where the
@@ -932,7 +951,7 @@ specificities are 0.903 for <code>A</code> and 0.951 for
 <li>
 <code>Youden[A] - Youden[B]</code>: the Youden index weighs a missed
 diseased subject and a false alarm equally. The difference is 0.096
-(interval 0.034 to 0.157) with posterior probability 99.95%, so under
+(interval 0.035 to 0.159) with posterior probability 99.95%, so under
 this weighting the sensitivity that <code>A</code> gains outweighs the
 specificity it loses.</li>
 <li>
@@ -985,20 +1004,21 @@ has verification probability 0, and build <code>d_never</code> with
 <span>  data <span class="op">=</span> <span class="va">study_never</span>,</span>
 <span>  tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>,</span>
 <span>  verified <span class="op">=</span> <span class="st">"verified"</span>,</span>
-<span>  disease <span class="op">=</span> <span class="st">"disease"</span>,</span>
+<span>  reference <span class="op">=</span> <span class="st">"reference"</span>,</span>
 <span>  counts <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">d_never</span></span>
 <span><span class="co">#&gt; &lt;baysesp_data&gt; 2 tests, 4 profiles, 5000 subjects, 1284 verified</span></span>
 <span><span class="co">#&gt; never-verified profiles: (0,0)</span></span>
+<span><span class="co">#&gt; complete verification: no</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  A B diseased healthy unverified</span></span>
-<span><span class="co">#&gt;  0 0        0       0       3615</span></span>
-<span><span class="co">#&gt;  1 0      156     386         67</span></span>
-<span><span class="co">#&gt;  0 1       61     184         34</span></span>
-<span><span class="co">#&gt;  1 1      465      32          0</span></span></code></pre></div>
+<span><span class="co">#&gt;  A B positive negative unverified</span></span>
+<span><span class="co">#&gt;  0 0        0        0       3615</span></span>
+<span><span class="co">#&gt;  1 0      156      386         67</span></span>
+<span><span class="co">#&gt;  0 1       61      184         34</span></span>
+<span><span class="co">#&gt;  1 1      465       32          0</span></span></code></pre></div>
 <p>Printing <code>d_never</code> shows 5000 subjects, 1284 verified, and
-flags <code>(0,0)</code> as never verified (0 diseased, 0 healthy, 3615
+flags <code>(0,0)</code> as never verified (0 positive, 0 negative, 3615
 unverified), while <code>(1,0)</code>, <code>(0,1)</code>, and
 <code>(1,1)</code> have verified counts.</p>
 <p>How many diseased subjects are among the 3615 with both tests
@@ -1072,7 +1092,7 @@ so that the whole model is visible:</p>
 <span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span></span>
 <span>    frequency_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_dirichlet.html">prior_dirichlet</a></span><span class="op">(</span>concentration <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
 <span>    verified_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.5</span>, precision <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span>
-<span>    profile_prevalence_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.5</span>, precision <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
+<span>    positive_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.5</span>, precision <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
 <span>    unverified_prevalence_prior <span class="op">=</span> <span class="va">q_prior</span>,</span>
 <span>    verification <span class="op">=</span> <span class="fu"><a href="../reference/mar.html">mar</a></span><span class="op">(</span><span class="op">)</span></span>
 <span>  <span class="op">)</span>,</span>
@@ -1082,21 +1102,21 @@ so that the whole model is visible:</p>
 <div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_never</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     quantity      mean    median     lower     upper identified</span></span>
-<span><span class="co">#&gt; 1 prevalence 0.1495835 0.1482998 0.1355250 0.1710428      FALSE</span></span>
-<span><span class="co">#&gt; 2      Se[A] 0.8591001 0.8701860 0.7501779 0.9095316      FALSE</span></span>
-<span><span class="co">#&gt; 3      Sp[A] 0.8903306 0.8904161 0.8806635 0.8996459      FALSE</span></span>
-<span><span class="co">#&gt; 4     PPV[A] 0.5789228 0.5792059 0.5494842 0.6084434       TRUE</span></span>
-<span><span class="co">#&gt; 5     NPV[A] 0.9725644 0.9753479 0.9458009 0.9835119      FALSE</span></span>
-<span><span class="co">#&gt; 6      Se[B] 0.7175012 0.7240621 0.6250460 0.7729930      FALSE</span></span>
-<span><span class="co">#&gt; 7      Sp[B] 0.9429434 0.9430512 0.9357072 0.9496244      FALSE</span></span>
-<span><span class="co">#&gt; 8     PPV[B] 0.6881849 0.6882615 0.6547812 0.7198999       TRUE</span></span>
-<span><span class="co">#&gt; 9     NPV[B] 0.9496652 0.9519299 0.9255477 0.9619986      FALSE</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 prevalence 0.1495770 0.1484470 0.1360021 0.1704194      FALSE</span></span>
+<span><span class="co">#&gt; 2      Se[A] 0.8592396 0.8696934 0.7570602 0.9100758      FALSE</span></span>
+<span><span class="co">#&gt; 3      Sp[A] 0.8904003 0.8905259 0.8809333 0.8996943      FALSE</span></span>
+<span><span class="co">#&gt; 4     PPV[A] 0.5791591 0.5792031 0.5499184 0.6079992       TRUE</span></span>
+<span><span class="co">#&gt; 5     NPV[A] 0.9726232 0.9751790 0.9475012 0.9834422      FALSE</span></span>
+<span><span class="co">#&gt; 6      Se[B] 0.7177523 0.7243729 0.6284275 0.7714037      FALSE</span></span>
+<span><span class="co">#&gt; 7      Sp[B] 0.9428598 0.9429250 0.9356137 0.9496932      FALSE</span></span>
+<span><span class="co">#&gt; 8     PPV[B] 0.6879806 0.6880938 0.6547643 0.7197905       TRUE</span></span>
+<span><span class="co">#&gt; 9     NPV[B] 0.9497288 0.9518734 0.9260603 0.9616505      FALSE</span></span></code></pre></div>
 <p>Now <code>identified</code> is <code>FALSE</code> for
-<code>prevalence</code> (0.150), <code>Se[A]</code> (0.859),
+<code>prevalence</code> (0.149), <code>Se[A]</code> (0.859),
 <code>Se[B]</code> (0.718), both specificities, and both negative
 predictive values: they depend on <code>q</code>, so more data would not
 shrink their intervals to a point. Only <code>PPV[A]</code> (0.579) and
-<code>PPV[B]</code> (0.689) have <code>identified</code> equal to
+<code>PPV[B]</code> (0.688) have <code>identified</code> equal to
 <code>TRUE</code>, since test-positive subjects never have
 <code>(0,0)</code>.</p>
 </div>
@@ -1119,12 +1139,12 @@ computes these ratios for <code>"A"</code>, <code>"B"</code>, and
 <span>  level <span class="op">=</span> <span class="fl">0.95</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;                     quantity      mean    median     lower     upper</span></span>
-<span><span class="co">#&gt; 1            TPR[A] / TPR[B] 1.1980540 1.1982454 1.1323025 1.2652051</span></span>
-<span><span class="co">#&gt; 2            FPR[A] / FPR[B] 1.9291916 1.9238576 1.6638724 2.2249148</span></span>
-<span><span class="co">#&gt; 3 TPR[A] / TPR[any positive] 0.9015306 0.9019235 0.8777452 0.9221210</span></span>
-<span><span class="co">#&gt; 4 FPR[A] / FPR[any positive] 0.6893784 0.6898009 0.6541186 0.7236518</span></span>
-<span><span class="co">#&gt; 5 TPR[B] / TPR[any positive] 0.7529197 0.7530840 0.7204553 0.7852323</span></span>
-<span><span class="co">#&gt; 6 FPR[B] / FPR[any positive] 0.3586426 0.3582599 0.3235193 0.3944191</span></span>
+<span><span class="co">#&gt; 1            TPR[A] / TPR[B] 1.1978556 1.1969830 1.1338339 1.2651162</span></span>
+<span><span class="co">#&gt; 2            FPR[A] / FPR[B] 1.9255018 1.9227459 1.6516082 2.2230614</span></span>
+<span><span class="co">#&gt; 3 TPR[A] / TPR[any positive] 0.9014932 0.9018964 0.8776258 0.9222941</span></span>
+<span><span class="co">#&gt; 4 FPR[A] / FPR[any positive] 0.6889148 0.6893534 0.6529191 0.7235348</span></span>
+<span><span class="co">#&gt; 5 TPR[B] / TPR[any positive] 0.7530127 0.7532095 0.7201933 0.7858433</span></span>
+<span><span class="co">#&gt; 6 FPR[B] / FPR[any positive] 0.3591629 0.3584956 0.3238662 0.3958091</span></span>
 <span><span class="co">#&gt;   probability</span></span>
 <span><span class="co">#&gt; 1           1</span></span>
 <span><span class="co">#&gt; 2           1</span></span>
@@ -1146,10 +1166,10 @@ diseased and healthy subjects (<a href="#mnar">Section 8</a>);
 <li>
 <code>level</code>: the probability of the credible intervals.</li>
 </ul>
-<p><code>TPR[A] / TPR[B]</code> has mean 1.197 (1.135 to 1.265):
+<p><code>TPR[A] / TPR[B]</code> has mean 1.198 (1.134 to 1.266):
 <code>A</code> detects about 20% more diseased subjects than
 <code>B</code> (posterior probability 100%). Likewise,
-<code>FPR[A] / FPR[B]</code> (1.933, posterior probability 100%) shows
+<code>FPR[A] / FPR[B]</code> (1.931, posterior probability 100%) shows
 <code>B</code> is more specific. Regardless of the prior on
 <code>q</code>, the data identify which test is more sensitive and which
 more specific.</p>
@@ -1159,11 +1179,11 @@ any prior via <code><a href="../reference/accuracy_bounds.html">accuracy_bounds(
 <div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/accuracy_bounds.html">accuracy_bounds</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_never</span>, rules <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>, odds_ratio <span class="op">=</span> <span class="cn">NULL</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     quantity lower_bound upper_bound     lower     upper</span></span>
-<span><span class="co">#&gt; 1 prevalence   0.1423110   0.8646793 0.1327297 0.8742681</span></span>
-<span><span class="co">#&gt; 2      Se[A]   0.1483609   0.9019235 0.1374477 0.9221210</span></span>
-<span><span class="co">#&gt; 3      Sp[A]   0.3101991   0.8913656 0.2763482 0.9004133</span></span>
-<span><span class="co">#&gt; 4      Se[B]   0.1238541   0.7530840 0.1142552 0.7852323</span></span>
-<span><span class="co">#&gt; 5      Sp[B]   0.6417401   0.9435184 0.6055809 0.9500453</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 prevalence   0.1422155   0.8647101 0.1328991 0.8740796</span></span>
+<span><span class="co">#&gt; 2      Se[A]   0.1483395   0.9018964 0.1376593 0.9222941</span></span>
+<span><span class="co">#&gt; 3      Sp[A]   0.3106466   0.8914272 0.2764652 0.9005359</span></span>
+<span><span class="co">#&gt; 4      Se[B]   0.1239174   0.7532095 0.1142345 0.7858433</span></span>
+<span><span class="co">#&gt; 5      Sp[B]   0.6415044   0.9434329 0.6041909 0.9500716</span></span></code></pre></div>
 <p>The arguments match <code><a href="../reference/accuracy_ratios.html">accuracy_ratios()</a></code>, with
 <code>rules</code> defaulting to individual tests. Here
 <code>lower_bound</code> and <code>upper_bound</code> give the bounds
@@ -1201,25 +1221,25 @@ number generator samples the new priors), we compare priors at
 <span><span class="va">sens</span><span class="op">[</span><span class="va">sens</span><span class="op">$</span><span class="va">quantity</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"prevalence"</span>, <span class="st">"Se[A]"</span>, <span class="st">"Se[B]"</span><span class="op">)</span>,</span>
 <span>     <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"unverified_prior"</span>, <span class="st">"quantity"</span>, <span class="st">"mean"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;                         unverified_prior   quantity      mean     lower</span></span>
-<span><span class="co">#&gt; 1  Beta(mean = 0.005, precision = 197.8) prevalence 0.1458048 0.1348200</span></span>
-<span><span class="co">#&gt; 2  Beta(mean = 0.005, precision = 197.8)      Se[A] 0.8798548 0.8246277</span></span>
-<span><span class="co">#&gt; 6  Beta(mean = 0.005, precision = 197.8)      Se[B] 0.7348303 0.6815365</span></span>
-<span><span class="co">#&gt; 10  Beta(mean = 0.01, precision = 98.19) prevalence 0.1495253 0.1359049</span></span>
-<span><span class="co">#&gt; 11  Beta(mean = 0.01, precision = 98.19)      Se[A] 0.8593084 0.7583793</span></span>
-<span><span class="co">#&gt; 15  Beta(mean = 0.01, precision = 98.19)      Se[B] 0.7176711 0.6293875</span></span>
-<span><span class="co">#&gt; 19  Beta(mean = 0.03, precision = 44.65) prevalence 0.1639462 0.1395020</span></span>
-<span><span class="co">#&gt; 20  Beta(mean = 0.03, precision = 44.65)      Se[A] 0.7906569 0.6009929</span></span>
-<span><span class="co">#&gt; 24  Beta(mean = 0.03, precision = 44.65)      Se[B] 0.6603407 0.5050427</span></span>
+<span><span class="co">#&gt; 1  Beta(mean = 0.005, precision = 197.8) prevalence 0.1458545 0.1350447</span></span>
+<span><span class="co">#&gt; 2  Beta(mean = 0.005, precision = 197.8)      Se[A] 0.8798046 0.8246821</span></span>
+<span><span class="co">#&gt; 6  Beta(mean = 0.005, precision = 197.8)      Se[B] 0.7349141 0.6819153</span></span>
+<span><span class="co">#&gt; 10  Beta(mean = 0.01, precision = 98.19) prevalence 0.1495742 0.1361756</span></span>
+<span><span class="co">#&gt; 11  Beta(mean = 0.01, precision = 98.19)      Se[A] 0.8592919 0.7595477</span></span>
+<span><span class="co">#&gt; 15  Beta(mean = 0.01, precision = 98.19)      Se[B] 0.7177778 0.6286495</span></span>
+<span><span class="co">#&gt; 19  Beta(mean = 0.03, precision = 44.65) prevalence 0.1639942 0.1396863</span></span>
+<span><span class="co">#&gt; 20  Beta(mean = 0.03, precision = 44.65)      Se[A] 0.7906374 0.6022695</span></span>
+<span><span class="co">#&gt; 24  Beta(mean = 0.03, precision = 44.65)      Se[B] 0.6604462 0.5012712</span></span>
 <span><span class="co">#&gt;        upper</span></span>
-<span><span class="co">#&gt; 1  0.1586794</span></span>
-<span><span class="co">#&gt; 2  0.9142206</span></span>
-<span><span class="co">#&gt; 6  0.7759112</span></span>
-<span><span class="co">#&gt; 10 0.1706715</span></span>
-<span><span class="co">#&gt; 11 0.9103841</span></span>
-<span><span class="co">#&gt; 15 0.7711247</span></span>
-<span><span class="co">#&gt; 19 0.2130955</span></span>
-<span><span class="co">#&gt; 20 0.8962051</span></span>
-<span><span class="co">#&gt; 24 0.7574537</span></span></code></pre></div>
+<span><span class="co">#&gt; 1  0.1584496</span></span>
+<span><span class="co">#&gt; 2  0.9143218</span></span>
+<span><span class="co">#&gt; 6  0.7767757</span></span>
+<span><span class="co">#&gt; 10 0.1706723</span></span>
+<span><span class="co">#&gt; 11 0.9111322</span></span>
+<span><span class="co">#&gt; 15 0.7720402</span></span>
+<span><span class="co">#&gt; 19 0.2127717</span></span>
+<span><span class="co">#&gt; 20 0.8960298</span></span>
+<span><span class="co">#&gt; 24 0.7556423</span></span></code></pre></div>
 <ul>
 <li>
 <code>fit</code>: the fitted model;</li>
@@ -1240,8 +1260,8 @@ individual tests;</li>
 <p>From <code>Beta(mean = 0.005, precision = 197.8)</code> to
 <code>Beta(mean = 0.03, precision = 44.65)</code>, placing more diseased
 subjects in <code>(0,0)</code> raises <code>prevalence</code> (0.146 to
-0.164) and lowers <code>Se[A]</code> (0.880 to 0.790) and
-<code>Se[B]</code> (0.735 to 0.661).</p>
+0.164) and lowers <code>Se[A]</code> (0.880 to 0.791) and
+<code>Se[B]</code> (0.735 to 0.660).</p>
 <p>To see this graphically, we call <code><a href="../reference/prior_posterior.html">prior_posterior()</a></code> on
 <code>fit = fit_never</code> (<code>rules = NULL</code>,
 <code>level = 0.95</code>, <code>seed = 1</code>):</p>
@@ -1304,7 +1324,7 @@ same population (<code>prevalence = 0.15</code>,
 <span>  data <span class="op">=</span> <span class="va">study_mnar</span>,</span>
 <span>  tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>,</span>
 <span>  verified <span class="op">=</span> <span class="st">"verified"</span>,</span>
-<span>  disease <span class="op">=</span> <span class="st">"disease"</span>,</span>
+<span>  reference <span class="op">=</span> <span class="st">"reference"</span>,</span>
 <span>  counts <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Next, we fit the saturated model to <code>d_mnar</code> while
@@ -1521,22 +1541,23 @@ sensitivities 0.9, 0.8, 0.7, true specificities 0.85, 0.9, 0.95,
 <span>  data <span class="op">=</span> <span class="va">study3</span>,</span>
 <span>  tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span><span class="op">)</span>,</span>
 <span>  verified <span class="op">=</span> <span class="st">"verified"</span>,</span>
-<span>  disease <span class="op">=</span> <span class="st">"disease"</span>,</span>
+<span>  reference <span class="op">=</span> <span class="st">"reference"</span>,</span>
 <span>  counts <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">d3</span></span>
 <span><span class="co">#&gt; &lt;baysesp_data&gt; 3 tests, 8 profiles, 10000 subjects, 4041 verified</span></span>
 <span><span class="co">#&gt; never-verified profiles: none</span></span>
+<span><span class="co">#&gt; complete verification: no</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  A B C diseased healthy unverified</span></span>
-<span><span class="co">#&gt;  0 0 0        4     598       5360</span></span>
-<span><span class="co">#&gt;  1 0 0       87     758        219</span></span>
-<span><span class="co">#&gt;  0 1 0       27     461        127</span></span>
-<span><span class="co">#&gt;  1 1 0      304     149        126</span></span>
-<span><span class="co">#&gt;  0 0 1       34     232         75</span></span>
-<span><span class="co">#&gt;  1 0 1      150      40         36</span></span>
-<span><span class="co">#&gt;  0 1 1       44      24         16</span></span>
-<span><span class="co">#&gt;  1 1 1     1121       8          0</span></span></code></pre></div>
+<span><span class="co">#&gt;  A B C positive negative unverified</span></span>
+<span><span class="co">#&gt;  0 0 0        4      598       5360</span></span>
+<span><span class="co">#&gt;  1 0 0       87      758        219</span></span>
+<span><span class="co">#&gt;  0 1 0       27      461        127</span></span>
+<span><span class="co">#&gt;  1 1 0      304      149        126</span></span>
+<span><span class="co">#&gt;  0 0 1       34      232         75</span></span>
+<span><span class="co">#&gt;  1 0 1      150       40         36</span></span>
+<span><span class="co">#&gt;  0 1 1       44       24         16</span></span>
+<span><span class="co">#&gt;  1 1 1     1121        8          0</span></span></code></pre></div>
 <p>The two arguments of <code><a href="../reference/latent_dependence.html">latent_dependence()</a></code> are:</p>
 <ul>
 <li>
@@ -1601,7 +1622,7 @@ sign). In <code>d3</code>, look at the totals (3 tests, 8 profiles,
 <span>  <span class="op">)</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">1</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>For <code><a href="../reference/loglinear.html">loglinear()</a></code>, the six arguments are:</p>
+<p>For <code><a href="../reference/loglinear.html">loglinear()</a></code>, the seven arguments are:</p>
 <ul>
 <li>
 <code>interaction_order</code>: largest number of tests in an
@@ -1626,9 +1647,14 @@ ratios between tests); unused with order 1;</li>
 <code>verification</code>: verification assumption
 (<code>verification = mar()</code> or
 <code>verification = mnar()</code>), as in
-<code><a href="../reference/saturated.html">saturated()</a></code>.</li>
+<code><a href="../reference/saturated.html">saturated()</a></code>;</li>
+<li>
+<code>reference</code>: the reference standard,
+<code>reference = perfect()</code> (default) or
+<code>reference = imperfect()</code> (<a href="#imperfect">Section
+11</a>), as in <code><a href="../reference/saturated.html">saturated()</a></code>.</li>
 </ul>
-<p>For <code><a href="../reference/random_effects.html">random_effects()</a></code>, the six arguments are:</p>
+<p>For <code><a href="../reference/random_effects.html">random_effects()</a></code>, the seven arguments are:</p>
 <ul>
 <li>
 <code>prevalence_prior</code>: prior on the prevalence;</li>
@@ -1646,7 +1672,10 @@ make the MCMC sampler unreliable;</li>
 <li>
 <code>verification</code>: verification assumption
 (<code>verification = mar()</code> or
-<code>verification = mnar()</code>).</li>
+<code>verification = mnar()</code>);</li>
+<li>
+<code>reference</code>: the reference standard, as in
+<code><a href="../reference/loglinear.html">loglinear()</a></code>.</li>
 </ul>
 <p>To compare the four fits, a small helper <code>sensitivities()</code>
 calls <code><a href="../reference/test_accuracy.html">test_accuracy()</a></code> and extracts <code>prevalence</code>,
@@ -1663,10 +1692,10 @@ calls <code><a href="../reference/test_accuracy.html">test_accuracy()</a></code>
 <span><span class="fu">sensitivities</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>saturated <span class="op">=</span> <span class="va">fit3_sat</span>, independence <span class="op">=</span> <span class="va">fit3_ci</span>,</span>
 <span>                   order_2 <span class="op">=</span> <span class="va">fit3_ll2</span>, random_effects <span class="op">=</span> <span class="va">fit3_re</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;              model   quantity      mean     lower     upper</span></span>
-<span><span class="co">#&gt; 1        saturated prevalence 0.1975380 0.1890112 0.2066978</span></span>
-<span><span class="co">#&gt; 2        saturated      Se[A] 0.9100854 0.8861893 0.9294005</span></span>
-<span><span class="co">#&gt; 6        saturated      Se[B] 0.8090805 0.7852423 0.8309561</span></span>
-<span><span class="co">#&gt; 10       saturated      Se[C] 0.7076932 0.6823671 0.7312651</span></span>
+<span><span class="co">#&gt; 1        saturated prevalence 0.1975868 0.1890037 0.2070433</span></span>
+<span><span class="co">#&gt; 2        saturated      Se[A] 0.9100126 0.8853297 0.9297047</span></span>
+<span><span class="co">#&gt; 6        saturated      Se[B] 0.8090733 0.7841821 0.8303680</span></span>
+<span><span class="co">#&gt; 10       saturated      Se[C] 0.7076716 0.6827422 0.7324380</span></span>
 <span><span class="co">#&gt; 11    independence prevalence 0.1945184 0.1868211 0.2026585</span></span>
 <span><span class="co">#&gt; 21    independence      Se[A] 0.9292717 0.9165834 0.9413578</span></span>
 <span><span class="co">#&gt; 61    independence      Se[B] 0.8289812 0.8115444 0.8460859</span></span>
@@ -1680,7 +1709,7 @@ calls <code><a href="../reference/test_accuracy.html">test_accuracy()</a></code>
 <span><span class="co">#&gt; 63  random_effects      Se[B] 0.8111520 0.7898761 0.8306977</span></span>
 <span><span class="co">#&gt; 103 random_effects      Se[C] 0.7087627 0.6870552 0.7312027</span></span></code></pre></div>
 <p>Look at how each model compares with the true values (0.2, 0.9, 0.8,
-0.7): <code>saturated</code> (0.197, 0.910, 0.809, 0.708),
+0.7): <code>saturated</code> (0.198, 0.910, 0.809, 0.708),
 <code>order_2</code> (0.197, 0.911, 0.811, 0.709), and
 <code>random_effects</code> (0.197, 0.912, 0.811, 0.709) recover them
 well. <code>independence</code> (<code>interaction_order = 1</code>)
@@ -1706,14 +1735,14 @@ it”) and compare <code>"A"</code> with <code>confirmed</code> via
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/rule_accuracy.html">rule_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_sat</span>, rules <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="va">confirmed</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;           quantity      mean    median     lower     upper identified</span></span>
-<span><span class="co">#&gt; 1            Se[A] 0.9100854 0.9108013 0.8861893 0.9294005       TRUE</span></span>
-<span><span class="co">#&gt; 2            Sp[A] 0.8502606 0.8502973 0.8424440 0.8580337       TRUE</span></span>
-<span><span class="co">#&gt; 3           PPV[A] 0.5993613 0.5993672 0.5815472 0.6172088       TRUE</span></span>
-<span><span class="co">#&gt; 4           NPV[A] 0.9746062 0.9748726 0.9672208 0.9804080       TRUE</span></span>
-<span><span class="co">#&gt; 5  Se[A confirmed] 0.8543712 0.8549194 0.8300146 0.8750599       TRUE</span></span>
-<span><span class="co">#&gt; 6  Sp[A confirmed] 0.9691841 0.9692131 0.9650192 0.9731322       TRUE</span></span>
-<span><span class="co">#&gt; 7 PPV[A confirmed] 0.8721890 0.8721911 0.8551674 0.8883135       TRUE</span></span>
-<span><span class="co">#&gt; 8 NPV[A confirmed] 0.9643112 0.9644969 0.9572948 0.9699126       TRUE</span></span></code></pre></div>
+<span><span class="co">#&gt; 1            Se[A] 0.9100126 0.9110225 0.8853297 0.9297047       TRUE</span></span>
+<span><span class="co">#&gt; 2            Sp[A] 0.8502528 0.8502589 0.8423825 0.8576693       TRUE</span></span>
+<span><span class="co">#&gt; 3           PPV[A] 0.5993937 0.5995036 0.5814815 0.6170628       TRUE</span></span>
+<span><span class="co">#&gt; 4           NPV[A] 0.9745750 0.9748771 0.9669782 0.9804640       TRUE</span></span>
+<span><span class="co">#&gt; 5  Se[A confirmed] 0.8543964 0.8552998 0.8287026 0.8757106       TRUE</span></span>
+<span><span class="co">#&gt; 6  Sp[A confirmed] 0.9691660 0.9692148 0.9648662 0.9731721       TRUE</span></span>
+<span><span class="co">#&gt; 7 PPV[A confirmed] 0.8721592 0.8723020 0.8548828 0.8884455       TRUE</span></span>
+<span><span class="co">#&gt; 8 NPV[A confirmed] 0.9643044 0.9645591 0.9570782 0.9700670       TRUE</span></span></code></pre></div>
 <p>In <code><a href="../reference/test_rule.html">test_rule()</a></code>, the two arguments are:</p>
 <ul>
 <li>
@@ -1723,7 +1752,7 @@ it”) and compare <code>"A"</code> with <code>confirmed</code> via
 positive profiles and <code>FALSE</code> otherwise.</li>
 </ul>
 <p>In the output, confirmation lowers sensitivity (<code>Se[A]</code>
-0.910 to <code>Se[A confirmed]</code> 0.855) while raising specificity
+0.910 to <code>Se[A confirmed]</code> 0.854) while raising specificity
 (<code>Sp[A]</code> 0.850 to 0.969) and <code>PPV</code> (0.599 to
 0.872, with <code>NPV</code> moving from 0.975 to 0.964), and
 <code>identified</code> is <code>TRUE</code> throughout. Combined rules
@@ -1758,7 +1787,7 @@ subjects (<code>0 0 0</code>) are never verified, and build
 <span>  data <span class="op">=</span> <span class="va">study3_never</span>,</span>
 <span>  tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span><span class="op">)</span>,</span>
 <span>  verified <span class="op">=</span> <span class="st">"verified"</span>,</span>
-<span>  disease <span class="op">=</span> <span class="st">"disease"</span>,</span>
+<span>  reference <span class="op">=</span> <span class="st">"reference"</span>,</span>
 <span>  counts <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Now we fit <code>model = loglinear(interaction_order = 1)</code>,
@@ -1833,13 +1862,13 @@ compatible with the data, which we inspect via
 <div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/accuracy_bounds.html">accuracy_bounds</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3n_sat</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     quantity lower_bound upper_bound     lower     upper</span></span>
-<span><span class="co">#&gt; 1 prevalence   0.1947315   0.7907839 0.1870471 0.7988810</span></span>
-<span><span class="co">#&gt; 2      Se[A]   0.2283014   0.9275771 0.2193182 0.9394865</span></span>
-<span><span class="co">#&gt; 3      Sp[A]   0.4300551   0.8518511 0.4093438 0.8594808</span></span>
-<span><span class="co">#&gt; 4      Se[B]   0.2044284   0.8304001 0.1959884 0.8473537</span></span>
-<span><span class="co">#&gt; 5      Sp[B]   0.6216856   0.9016274 0.5996531 0.9083369</span></span>
-<span><span class="co">#&gt; 6      Se[C]   0.1765709   0.7171430 0.1682307 0.7368904</span></span>
-<span><span class="co">#&gt; 7      Sp[C]   0.8155839   0.9520613 0.7975060 0.9568603</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 prevalence   0.1947730   0.7906172 0.1870416 0.7984846</span></span>
+<span><span class="co">#&gt; 2      Se[A]   0.2284660   0.9274812 0.2190242 0.9391424</span></span>
+<span><span class="co">#&gt; 3      Sp[A]   0.4301776   0.8518883 0.4088486 0.8596628</span></span>
+<span><span class="co">#&gt; 4      Se[B]   0.2045237   0.8301409 0.1957153 0.8475305</span></span>
+<span><span class="co">#&gt; 5      Sp[B]   0.6214616   0.9016596 0.5997606 0.9083200</span></span>
+<span><span class="co">#&gt; 6      Se[C]   0.1765615   0.7168516 0.1681971 0.7375715</span></span>
+<span><span class="co">#&gt; 7      Sp[C]   0.8153309   0.9520483 0.7979150 0.9567550</span></span></code></pre></div>
 <p>Look at <code>lower_bound</code> and <code>upper_bound</code> (and
 credible limits <code>lower</code> and <code>upper</code>):
 <code>prevalence</code> can lie from 0.195 to 0.791 (0.187 to 0.799),
@@ -1916,17 +1945,21 @@ an elicited <code>odds_ratio_prior</code>.</td>
 <p>When several models are fitted to the same study,
 <code><a href="../reference/compare_models.html">compare_models()</a></code> evaluates how well each one predicts the
 observed data. Every model assigns probabilities to the cells of the
-observed table—for each profile, the counts of verified diseased,
-verified healthy, and unverified subjects. Predictive performance is
-measured by the <em>expected log predictive density</em> (elpd) of a new
-subject, estimated by leave-one-out cross-validation: each subject is
-predicted from all the others, and the log predictive probabilities are
-summed <span class="citation">(Vehtari et al. 2017)</span>, with higher
-values indicating better predictions. For
-<code>model = saturated()</code>, leave-one-out is computed in closed
-form; for structured models, it is estimated by Pareto smoothed
-importance sampling <span class="citation">(Vehtari et al. 2024)</span>,
-refitting exactly for any cell where the importance-sampling estimate is
+observed table—for each profile, the counts of verified subjects with a
+positive and with a negative reference result (<code>positive</code> and
+<code>negative</code>; with a perfect reference standard, the verified
+diseased and healthy), and of unverified subjects. Predictive
+performance is measured by the <em>expected log predictive density</em>
+(elpd) of a new subject, estimated by leave-one-out cross-validation:
+each subject is predicted from all the others, and the log predictive
+probabilities are summed <span class="citation">(Vehtari et al.
+2017)</span>, with higher values indicating better predictions. For
+<code>model = saturated()</code> with a perfect reference standard, or
+with fixed values of its accuracy, leave-one-out is computed in closed
+form; for structured models, and for the saturated model with priors on
+the reference accuracy, it is estimated by Pareto smoothed importance
+sampling <span class="citation">(Vehtari et al. 2024)</span>, refitting
+exactly for any cell where the importance-sampling estimate is
 unreliable. The widely applicable information criterion (WAIC) <span class="citation">(Watanabe 2010)</span> is reported alongside as a
 second estimate. Each model is also evaluated with <em>posterior
 predictive checks</em> <span class="citation">(Gelman et al.
@@ -1960,20 +1993,20 @@ of order 2 where verification may depend on the disease
 <span><span class="co">#&gt; Expected log predictive density of a new subject (leave-one-out)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  model           elpd_loo se_loo elpd_diff se_diff p_loo</span></span>
-<span><span class="co">#&gt;  random_effects -18138.86 144.17      0.00    0.00 17.93</span></span>
-<span><span class="co">#&gt;  order_2        -18140.21 144.22     -1.35    1.21 19.64</span></span>
-<span><span class="co">#&gt;  order_2_mnar   -18141.28 144.26     -2.42    1.38 20.25</span></span>
-<span><span class="co">#&gt;  saturated      -18142.39 144.22     -3.53    1.19 21.98</span></span>
-<span><span class="co">#&gt;  independence   -18188.03 144.73    -49.17   10.95 14.01</span></span>
+<span><span class="co">#&gt;  random_effects -18138.84 144.17      0.00    0.00 17.92</span></span>
+<span><span class="co">#&gt;  order_2        -18140.27 144.21     -1.43    1.20 19.69</span></span>
+<span><span class="co">#&gt;  order_2_mnar   -18141.28 144.26     -2.44    1.38 20.25</span></span>
+<span><span class="co">#&gt;  saturated      -18142.39 144.22     -3.55    1.19 21.97</span></span>
+<span><span class="co">#&gt;  independence   -18188.08 144.72    -49.24   10.95 14.04</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Reliability of the estimates and fit to the data</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  model          loo_method high_k elpd_waic p_waic ppc_pvalue</span></span>
-<span><span class="co">#&gt;  random_effects psis            0 -18138.84  17.91       0.62</span></span>
-<span><span class="co">#&gt;  order_2        psis            0 -18140.19  19.62       0.58</span></span>
-<span><span class="co">#&gt;  order_2_mnar   psis            0 -18141.26  20.23       0.52</span></span>
-<span><span class="co">#&gt;  saturated      exact           - -18142.27  21.86       0.49</span></span>
-<span><span class="co">#&gt;  independence   psis            0 -18188.01  14.00       0.00</span></span>
+<span><span class="co">#&gt;  random_effects psis            0 -18138.82  17.90       0.61</span></span>
+<span><span class="co">#&gt;  order_2        psis            0 -18140.24  19.66       0.56</span></span>
+<span><span class="co">#&gt;  order_2_mnar   psis            0 -18141.26  20.23       0.51</span></span>
+<span><span class="co">#&gt;  saturated      exact           - -18142.40  21.98       0.48</span></span>
+<span><span class="co">#&gt;  independence   psis            0 -18188.06  14.03       0.00</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; elpd_diff: difference from the first model, with standard error se_diff.</span></span>
 <span><span class="co">#&gt; high_k: cells with Pareto k &gt; 0.7 (- for exact leave-one-out, which has no k).</span></span>
@@ -2019,11 +2052,12 @@ compares out-of-sample predictive performance:</p>
 <code>elpd_loo</code>: expected log predictive density from
 leave-one-out cross-validation—the sum over all subjects of the log
 predictive probability assigned to each subject’s observed cell (for
-instance, verified diseased with profile <code>(1,1,0)</code>) when that
-subject is left out. Because <code>elpd_loo</code> is always negative
-and scales with sample size, its absolute value carries little meaning
-on its own; only differences between models matter, with higher (less
-negative) values being better;</li>
+instance, verified <code>positive</code> with profile
+<code>(1,1,0)</code>) when that subject is left out. Because
+<code>elpd_loo</code> is always negative and scales with sample size,
+its absolute value carries little meaning on its own; only differences
+between models matter, with higher (less negative) values being
+better;</li>
 <li>
 <code>se_loo</code>: standard error of <code>elpd_loo</code>,
 reflecting subject-to-subject variability shared by all models; do not
@@ -2077,21 +2111,21 @@ from 0 (such as 0.3 or 0.6) indicate no detectable misfit rather than
 the probability that a model is true.</li>
 </ul>
 <p>In the output, <code>random_effects</code>—the model that simulated
-<code>d3</code>—ranks first (<code>elpd_loo</code> -18138.68). Both
-<code>order_2</code> (<code>elpd_diff</code> -1.66, <code>se_diff</code>
-1.19) and <code>order_2_mnar</code> (-2.54, <code>se_diff</code> 1.37)
-predict essentially as well. <code>saturated</code> is 3.70 lower
+<code>d3</code>—ranks first (<code>elpd_loo</code> -18138.80). Both
+<code>order_2</code> (<code>elpd_diff</code> -1.50, <code>se_diff</code>
+1.19) and <code>order_2_mnar</code> (-2.43, <code>se_diff</code> 1.37)
+predict essentially as well. <code>saturated</code> is 3.59 lower
 (<code>se_diff</code> 1.19), more than twice <code>se_diff</code>: it
 reproduces the table just as well but uses more parameters
-(<code>p_loo</code> 21.98 versus 17.78), and here the extra parameters
+(<code>p_loo</code> 21.98 versus 17.87), and here the extra parameters
 cost some predictive accuracy. The difference is still small on the
 scale of <code>elpd_loo</code> (about 4 units over 10000 subjects), so
 it is a preference for the structured models, not a sign that
 <code>saturated</code> misfits. <code>independence</code> is clearly
-worse, trailing by 49.30 (<code>se_diff</code> 10.95). Across the
+worse, trailing by 49.20 (<code>se_diff</code> 10.95). Across the
 structured models, <code>high_k</code> is 0 so no refits were needed,
 <code>elpd_waic</code> agrees with <code>elpd_loo</code> within 0.2 for
-all five models, and <code>ppc_pvalue</code> lies between 0.48 and 0.63
+all five models, and <code>ppc_pvalue</code> lies between 0.49 and 0.61
 for four models but drops to 0.00 for <code>independence</code>:
 conditional independence fails to reproduce the observed table. Allowing
 verification to depend on the disease (<code>order_2_mnar</code>) does
@@ -2104,20 +2138,22 @@ per model and cell) and filter for <code>p_value &lt; 0.05</code>:</p>
 <div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">checks</span> <span class="op">&lt;-</span> <span class="va">comparison</span><span class="op">$</span><span class="va">checks</span></span>
 <span><span class="va">checks</span><span class="op">[</span><span class="va">checks</span><span class="op">$</span><span class="va">model</span> <span class="op">==</span> <span class="st">"independence"</span> <span class="op">&amp;</span> <span class="va">checks</span><span class="op">$</span><span class="va">p_value</span> <span class="op">&lt;</span> <span class="fl">0.05</span>, <span class="op">]</span></span>
-<span><span class="co">#&gt;           model profile     cell observed expected lower upper p_value</span></span>
-<span><span class="co">#&gt; 25 independence (0,0,0) diseased        4  0.67575     0     3  0.0100</span></span>
-<span><span class="co">#&gt; 35 independence (1,1,0)  healthy      149 87.70600    69   109  0.0000</span></span>
-<span><span class="co">#&gt; 37 independence (0,0,1) diseased       34 13.14225     6    22  0.0000</span></span>
-<span><span class="co">#&gt; 43 independence (0,1,1) diseased       44 65.35075    45    87  0.0415</span></span></code></pre></div>
+<span><span class="co">#&gt;           model profile     cell observed  expected lower   upper p_value</span></span>
+<span><span class="co">#&gt; 25 independence (0,0,0) positive        4   0.67150     0   3.000  0.0045</span></span>
+<span><span class="co">#&gt; 35 independence (1,1,0) negative      149  87.50500    68 109.000  0.0000</span></span>
+<span><span class="co">#&gt; 37 independence (0,0,1) positive       34  13.16975     6  22.000  0.0000</span></span>
+<span><span class="co">#&gt; 40 independence (1,0,1) positive      150 185.22225   151 222.025  0.0480</span></span>
+<span><span class="co">#&gt; 43 independence (0,1,1) positive       44  65.30150    46  87.000  0.0330</span></span></code></pre></div>
 <p>Each row reports the <code>observed</code> count, the
 <code>expected</code> count under the model, the 95% interval of
 replicated counts (<code>lower</code> and <code>upper</code>), and the
 two-sided cell <code>p_value</code>. Five cells fall outside their
 intervals. The largest discrepancies are in <code>(1,1,0)</code>
-verified healthy—149 observed against 87.2 expected (68 to 108), because
-<code>A</code> and <code>B</code> err together among healthy
-subjects—and <code>(0,0,1)</code> verified diseased—34 observed against
-13.1 expected (6 to 21). In <code>(0,0,0)</code> verified diseased, 4
+<code>negative</code> (verified healthy)—149 observed against 87.5
+expected (68 to 108), because <code>A</code> and <code>B</code> err
+together among healthy subjects—and <code>(0,0,1)</code>
+<code>positive</code> (verified diseased)—34 observed against 13.1
+expected (6 to 21). In <code>(0,0,0)</code> <code>positive</code>, 4
 observed subjects also exceed what conditional independence allows (0 to
 3): when tests are dependent, a diseased subject missed by one test is
 more likely to be missed by the others too.</p>
@@ -2168,14 +2204,14 @@ and compare it with <code>fit3n_sat</code>:</p>
 <span><span class="co">#&gt; Expected log predictive density of a new subject (leave-one-out)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  model       elpd_loo se_loo elpd_diff se_diff p_loo</span></span>
-<span><span class="co">#&gt;  low_prior  -16167.90 148.65      0.00    0.00 19.97</span></span>
-<span><span class="co">#&gt;  high_prior -16167.90 148.65      0.00    0.00 19.94</span></span>
+<span><span class="co">#&gt;  low_prior  -16167.90 148.65      0.00    0.00 19.96</span></span>
+<span><span class="co">#&gt;  high_prior -16167.90 148.65      0.00    0.00 19.95</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Reliability of the estimates and fit to the data</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  model      loo_method high_k elpd_waic p_waic ppc_pvalue</span></span>
-<span><span class="co">#&gt;  low_prior  exact           - -16167.87  19.93       0.49</span></span>
-<span><span class="co">#&gt;  high_prior exact           - -16167.74  19.78       0.49</span></span>
+<span><span class="co">#&gt;  low_prior  exact           - -16167.97  20.02       0.49</span></span>
+<span><span class="co">#&gt;  high_prior exact           - -16167.81  19.86       0.49</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; elpd_diff: difference from the first model, with standard error se_diff.</span></span>
 <span><span class="co">#&gt; high_k: cells with Pareto k &gt; 0.7 (- for exact leave-one-out, which has no k).</span></span>
@@ -2194,6 +2230,216 @@ the two priors even though they yield different accuracy estimates.</p>
 cells does not confirm what a structured model implies about
 never-verified profiles or about <code>odds_ratio</code> under
 <code>verification = mnar()</code>.</p>
+</div>
+</div>
+<div class="section level2">
+<h2 id="imperfect">11. An imperfect reference standard<a class="anchor" aria-label="anchor" href="#imperfect"></a>
+</h2>
+<div class="section level3">
+<h3 id="why-it-matters">Why it matters<a class="anchor" aria-label="anchor" href="#why-it-matters"></a>
+</h3>
+<p>So far the reference standard was assumed to have no errors: a
+verified subject with a positive reference result was diseased, and one
+with a negative result was healthy. Many reference standards misclassify
+some subjects, and treating them as perfect biases the accuracy of the
+tests <span class="citation">(Joseph et al. 1995)</span>. The verified
+subjects of a profile then show only the proportion of <em>positive
+reference results</em>, which mixes the diseased detected by the
+reference standard with the healthy it wrongly calls positive. To
+separate the two, the sensitivity and specificity of the reference
+standard are needed, and the data alone cannot estimate them <span class="citation">(Gustafson 2015)</span>: they enter as known values or
+as priors.</p>
+<p>We simulate the population of <a href="#data">Section 2</a> once
+more, now with a reference standard of sensitivity 0.95 and specificity
+0.98. <code><a href="../reference/simulate_study.html">simulate_study()</a></code> returns both <code>disease</code>,
+the true status that a real study does not observe, and
+<code>reference</code>, the result of the reference standard. We build
+the data without <code>verified</code>: a missing <code>reference</code>
+then means that the subject was not verified, and
+<code><a href="../reference/baysesp_data.html">baysesp_data()</a></code> reports how many were.</p>
+<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2027</span><span class="op">)</span></span>
+<span><span class="va">study_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_study.html">simulate_study</a></span><span class="op">(</span></span>
+<span>  n <span class="op">=</span> <span class="fl">3000</span>,</span>
+<span>  prevalence <span class="op">=</span> <span class="fl">0.15</span>,</span>
+<span>  sensitivity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.85</span>, B <span class="op">=</span> <span class="fl">0.70</span><span class="op">)</span>,</span>
+<span>  specificity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.90</span>, B <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span>,</span>
+<span>  verification_prob <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.8</span>, <span class="fl">0.8</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>  reference_sensitivity <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  reference_specificity <span class="op">=</span> <span class="fl">0.98</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">d_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp_data.html">baysesp_data</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">study_ref</span>, tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>, reference <span class="op">=</span> <span class="st">"reference"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; verified subjects (reference not NA): 932</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="known-accuracy">Known accuracy<a class="anchor" aria-label="anchor" href="#known-accuracy"></a>
+</h3>
+<p>If the accuracy of the reference standard is known, for example from
+a validation study,
+<code>imperfect(sensitivity = , specificity = )</code> fixes it. We fit
+the model that treats the reference standard as perfect and the one that
+uses its accuracy:</p>
+<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_naive</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">d_ref</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">fit_known</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span></span>
+<span>  data <span class="op">=</span> <span class="va">d_ref</span>,</span>
+<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span>reference <span class="op">=</span> <span class="fu"><a href="../reference/imperfect.html">imperfect</a></span><span class="op">(</span>sensitivity <span class="op">=</span> <span class="fl">0.95</span>, specificity <span class="op">=</span> <span class="fl">0.98</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">1</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">acc_naive</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_naive</span><span class="op">)</span></span>
+<span><span class="va">acc_known</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_known</span><span class="op">)</span></span>
+<span><span class="va">fit_known</span></span>
+<span><span class="co">#&gt; &lt;baysesp_fit&gt; saturated model, MAR verification, 4 chains x 1000 draws (rstan)</span></span>
+<span><span class="co">#&gt; Convergence: max R-hat 1.002, min bulk ESS 2828, min tail ESS 1191, 0 divergent transitions</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;    quantity  mean median lower upper identified</span></span>
+<span><span class="co">#&gt;  prevalence 0.160  0.159 0.141 0.185      FALSE</span></span>
+<span><span class="co">#&gt;       Se[A] 0.807  0.810 0.708 0.889      FALSE</span></span>
+<span><span class="co">#&gt;       Sp[A] 0.906  0.906 0.892 0.918      FALSE</span></span>
+<span><span class="co">#&gt;      PPV[A] 0.619  0.619 0.575 0.664      FALSE</span></span>
+<span><span class="co">#&gt;      NPV[A] 0.961  0.962 0.934 0.979      FALSE</span></span>
+<span><span class="co">#&gt;       Se[B] 0.681  0.685 0.593 0.758      FALSE</span></span>
+<span><span class="co">#&gt;       Sp[B] 0.944  0.944 0.934 0.954      FALSE</span></span>
+<span><span class="co">#&gt;      PPV[B] 0.699  0.699 0.652 0.745      FALSE</span></span>
+<span><span class="co">#&gt;      NPV[B] 0.939  0.941 0.912 0.958      FALSE</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Odds ratio of verification fixed at 1 (MAR).</span></span>
+<span><span class="co">#&gt; Reference standard with sensitivity fixed at 0.95 and specificity fixed at 0.98: the results depend on these values.</span></span></code></pre></div>
+<p>Treating the reference standard as perfect gives a sensitivity of
+<code>A</code> of 0.741 and a prevalence of 0.168; with its accuracy,
+0.807 and 0.16, against the true 0.85 and 0.15. The false positives of
+the reference standard fall mostly in the profile <code>(0,0)</code>,
+the most frequent, where they add diseased subjects that both tests miss
+and lower the sensitivities. The printout ends with a note: the column
+<code>identified</code> is now <code>FALSE</code> everywhere, because
+every result depends on the values assumed for the reference standard,
+as it depends on a fixed odds ratio in <a href="#mnar">Section
+8</a>.</p>
+</div>
+<div class="section level3">
+<h3 id="uncertain-accuracy">Uncertain accuracy<a class="anchor" aria-label="anchor" href="#uncertain-accuracy"></a>
+</h3>
+<p>More often the accuracy of the reference standard is known only
+approximately.
+<code>imperfect(sensitivity_prior = , specificity_prior = )</code> gives
+it priors, which are required and have no default;
+<code><a href="../reference/elicit_beta.html">elicit_beta()</a></code> turns a plausible value and a bound into
+one:</p>
+<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_prior</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span></span>
+<span>  data <span class="op">=</span> <span class="va">d_ref</span>,</span>
+<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span>reference <span class="op">=</span> <span class="fu"><a href="../reference/imperfect.html">imperfect</a></span><span class="op">(</span></span>
+<span>    sensitivity_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.95</span>, precision <span class="op">=</span> <span class="fl">100</span><span class="op">)</span>,</span>
+<span>    specificity_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.98</span>, precision <span class="op">=</span> <span class="fl">300</span><span class="op">)</span></span>
+<span>  <span class="op">)</span><span class="op">)</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">1</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">acc_prior</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_prior</span><span class="op">)</span></span>
+<span><span class="va">acc_prior</span><span class="op">[</span><span class="va">acc_prior</span><span class="op">$</span><span class="va">quantity</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"prevalence"</span>, <span class="st">"Se[A]"</span>, <span class="st">"Sp[A]"</span>, <span class="st">"Se[reference]"</span>,</span>
+<span>                                    <span class="st">"Sp[reference]"</span><span class="op">)</span>, <span class="op">]</span></span>
+<span><span class="co">#&gt;         quantity      mean    median     lower     upper identified</span></span>
+<span><span class="co">#&gt; 1     prevalence 0.1607142 0.1597408 0.1389215 0.1876056      FALSE</span></span>
+<span><span class="co">#&gt; 2          Se[A] 0.8015672 0.8042360 0.6939901 0.8885230      FALSE</span></span>
+<span><span class="co">#&gt; 3          Sp[A] 0.9050818 0.9050808 0.8915955 0.9180380      FALSE</span></span>
+<span><span class="co">#&gt; 10 Se[reference] 0.9532364 0.9546648 0.9153547 0.9836639      FALSE</span></span>
+<span><span class="co">#&gt; 11 Sp[reference] 0.9812688 0.9818732 0.9659099 0.9928484      FALSE</span></span></code></pre></div>
+<p>The intervals are wider than with known values: the uncertainty on
+the reference standard carries over to the tests. The last two rows are
+the posterior of the sensitivity and specificity of the reference
+standard. The data cannot estimate them, but they exclude some values.
+Among the verified subjects with profile <code>(1,1)</code> most results
+are positive, and a reference standard less sensitive than that
+proportion could not produce them, even among diseased subjects only;
+likewise the profile <code>(0,0)</code> bounds the specificity from
+below. <code><a href="../reference/reference_bounds.html">reference_bounds()</a></code> gives these limits, which are
+estimated from the data. It works from the fit that treats the reference
+standard as perfect, <code>fit_naive</code>, whose proportions of
+positive results are not restricted by an assumed accuracy:</p>
+<div class="sourceCode" id="cb58"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/reference_bounds.html">reference_bounds</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_naive</span><span class="op">)</span></span>
+<span><span class="co">#&gt;            quantity      mean    median     lower     upper identified</span></span>
+<span><span class="co">#&gt; 1 min Se[reference] 0.9112706 0.9120746 0.8759797 0.9415853       TRUE</span></span>
+<span><span class="co">#&gt; 2 min Sp[reference] 0.9631776 0.9645322 0.9346900 0.9835772       TRUE</span></span></code></pre></div>
+<p>Any pair of values above both limits explains the data equally well;
+the priors decide among them.</p>
+</div>
+<div class="section level3">
+<h3 id="how-much-the-results-depend-on-the-reference-standard">How much the results depend on the reference standard<a class="anchor" aria-label="anchor" href="#how-much-the-results-depend-on-the-reference-standard"></a>
+</h3>
+<p><code><a href="../reference/sensitivity_analysis.html">sensitivity_analysis()</a></code> recomputes the accuracy for other
+reference standards without a new fit. The proportions of positive
+reference results estimated by <code>fit_naive</code> are paired with
+each sensitivity and specificity of the reference standard;
+<code><a href="../reference/reference_grid.html">reference_grid()</a></code> builds the pairs:</p>
+<div class="sourceCode" id="cb59"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sa</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sensitivity_analysis.html">sensitivity_analysis</a></span><span class="op">(</span></span>
+<span>  fit <span class="op">=</span> <span class="va">fit_naive</span>,</span>
+<span>  reference <span class="op">=</span> <span class="fu"><a href="../reference/reference_grid.html">reference_grid</a></span><span class="op">(</span>sensitivity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.95</span>, <span class="fl">1</span><span class="op">)</span>, specificity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.97</span>, <span class="fl">0.98</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">sa</span><span class="op">[</span><span class="va">sa</span><span class="op">$</span><span class="va">quantity</span> <span class="op">==</span> <span class="st">"Se[A]"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"reference"</span>, <span class="st">"discarded"</span>, <span class="st">"mean"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;               reference discarded      mean     lower     upper</span></span>
+<span><span class="co">#&gt; 2  Se = 0.95, Sp = 0.97   0.32475 0.8293262 0.7290397 0.8991607</span></span>
+<span><span class="co">#&gt; 11    Se = 1, Sp = 0.97   0.32200 0.8293505 0.7294332 0.8991384</span></span>
+<span><span class="co">#&gt; 20 Se = 0.95, Sp = 0.98   0.07200 0.8074566 0.7063851 0.8874885</span></span>
+<span><span class="co">#&gt; 29    Se = 1, Sp = 0.98   0.06850 0.8074762 0.7064454 0.8874496</span></span>
+<span><span class="co">#&gt; 38    Se = 0.95, Sp = 1   0.00350 0.7408594 0.6540836 0.8170446</span></span>
+<span><span class="co">#&gt; 47              perfect   0.00000 0.7408667 0.6540862 0.8169917</span></span></code></pre></div>
+<p>The sensitivity of <code>A</code> depends mostly on the specificity
+of the reference standard and hardly on its sensitivity: a few false
+positives of the reference standard in the large profile
+<code>(0,0)</code> move it far. The column <code>discarded</code> gives
+the proportion of posterior draws that a pair of values does not fit; a
+large proportion means that the data contradict that reference
+standard.</p>
+<p><code><a href="../reference/accuracy_bounds.html">accuracy_bounds()</a></code>, again from <code>fit_naive</code>,
+gives the range of each quantity when the accuracy of the reference
+standard varies over intervals, here every sensitivity compatible with
+the data and a specificity of at least 0.95:</p>
+<div class="sourceCode" id="cb60"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/accuracy_bounds.html">accuracy_bounds</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_naive</span>, reference_sensitivity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>                reference_specificity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.95</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;     quantity lower_bound upper_bound     lower     upper</span></span>
+<span><span class="co">#&gt; 1 prevalence   0.1365278   0.1831985 0.1235982 0.2107562</span></span>
+<span><span class="co">#&gt; 2      Se[A]   0.7425461   0.8855233 0.6540862 0.9202350</span></span>
+<span><span class="co">#&gt; 3      Sp[A]   0.8991996   0.9120367 0.8866718 0.9237301</span></span>
+<span><span class="co">#&gt; 4      Se[B]   0.6231935   0.7484259 0.5447496 0.7967206</span></span>
+<span><span class="co">#&gt; 5      Sp[B]   0.9383189   0.9495273 0.9281996 0.9583823</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="dependence-between-the-reference-standard-and-the-tests">Dependence between the reference standard and the tests<a class="anchor" aria-label="anchor" href="#dependence-between-the-reference-standard-and-the-tests"></a>
+</h3>
+<p>The models above assume that, given the disease, the errors of the
+reference standard do not depend on the test results. When the cases
+that the tests miss are also harder for the reference standard,
+<code>imperfect(dependence = "test")</code> lets its accuracy change
+with each test result, and
+<code>imperfect(dependence = "profile")</code> lets each profile have
+its own accuracy around a typical value <span class="citation">(Dendukuri and Joseph 2001)</span>. Both need a further
+prior, with no default, and <code><a href="../reference/reference_accuracy.html">reference_accuracy()</a></code> shows the
+accuracy of the reference standard by profile:</p>
+<div class="sourceCode" id="cb61"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_dep</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span></span>
+<span>  data <span class="op">=</span> <span class="va">d_ref</span>,</span>
+<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span>reference <span class="op">=</span> <span class="fu"><a href="../reference/imperfect.html">imperfect</a></span><span class="op">(</span></span>
+<span>    sensitivity_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.95</span>, precision <span class="op">=</span> <span class="fl">100</span><span class="op">)</span>,</span>
+<span>    specificity_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_beta.html">prior_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.98</span>, precision <span class="op">=</span> <span class="fl">300</span><span class="op">)</span>,</span>
+<span>    dependence <span class="op">=</span> <span class="st">"test"</span>,</span>
+<span>    dependence_prior <span class="op">=</span> <span class="fu"><a href="../reference/prior_normal.html">prior_normal</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
+<span>  <span class="op">)</span><span class="op">)</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">1</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/reference_accuracy.html">reference_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_dep</span><span class="op">)</span></span></code></pre></div>
+<p>The models of this section, <code><a href="../reference/imperfect.html">imperfect()</a></code> with fixed
+values, priors and dependence, and <code><a href="../reference/reference_accuracy.html">reference_accuracy()</a></code> are
+available for <code><a href="../reference/loglinear.html">loglinear()</a></code> and <code><a href="../reference/random_effects.html">random_effects()</a></code>
+too; <code><a href="../reference/reference_bounds.html">reference_bounds()</a></code>, <code><a href="../reference/accuracy_bounds.html">accuracy_bounds()</a></code> and
+<code>sensitivity_analysis(reference = )</code> are available for
+<code><a href="../reference/saturated.html">saturated()</a></code> with a perfect reference standard. There, the
+structure assumed for the tests can make the accuracy of the reference
+standard estimable, as a further test of a latent class model; as in <a href="#structured">Section 9</a>, this information comes from the
+assumed structure, not from the data alone <span class="citation">(Albert and Dodd 2004)</span>.</p>
 </div>
 </div>
 <div class="section level2 unnumbered">
@@ -2249,6 +2495,12 @@ Discrepancies.”</span> <em>Statistica Sinica</em> 6 (4): 733–807. <a href="h
 Gustafson, Paul. 2015. <em>Bayesian Inference for Partially Identified
 Models: Exploring the Limits of Limited Data</em>. Monographs on
 Statistics and Applied Probability. Chapman &amp; Hall/CRC.
+</div>
+<div id="ref-joseph1995" class="csl-entry">
+Joseph, Lawrence, Theresa W. Gyorkos, and Louis Coupal. 1995.
+<span>“Bayesian Estimation of Disease Prevalence and the Parameters of
+Diagnostic Tests in the Absence of a Gold Standard.”</span> <em>American
+Journal of Epidemiology</em> 141 (3): 263–72. <a href="https://doi.org/10.1093/oxfordjournals.aje.a117428" class="external-link">https://doi.org/10.1093/oxfordjournals.aje.a117428</a>.
 </div>
 <div id="ref-kosinski2003statmed" class="csl-entry">
 Kosinski, Andrzej S., and Huiman X. Barnhart. 2003a. <span>“A Global

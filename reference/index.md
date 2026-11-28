@@ -41,6 +41,21 @@
 - [`verification_mechanism()`](https://giovannitinervia9.github.io/baysesp/reference/verification_mechanism.md)
   : Verification mechanisms
 
+## Reference standard
+
+- [`perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.md)
+  : Perfect reference standard
+- [`imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.md)
+  : Imperfect reference standard
+- [`reference_standard()`](https://giovannitinervia9.github.io/baysesp/reference/reference_standard.md)
+  : Reference standards
+- [`reference_grid()`](https://giovannitinervia9.github.io/baysesp/reference/reference_grid.md)
+  : Grid of reference standards of known accuracy
+- [`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.md)
+  : Values of the reference accuracy compatible with the data
+- [`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.md)
+  : Accuracy of the reference standard in each response profile
+
 ## Priors
 
 - [`prior_beta()`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.md)
@@ -87,7 +102,7 @@
   : Ratios between the accuracy of tests when some profiles are never
   verified
 - [`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.md)
-  : Sensitivity analysis for the assumptions the data cannot check
+  : Sensitivity analysis for the parameters that are not identified
 - [`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.md)
   : Compare prior and posterior
 - [`plot(`*`<prior_posterior>`*`)`](https://giovannitinervia9.github.io/baysesp/reference/plot.prior_posterior.md)

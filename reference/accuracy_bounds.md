@@ -7,7 +7,14 @@ diseased subjects in the response profiles that are never verified.
 ## Usage
 
 ``` r
-accuracy_bounds(fit, rules = fit@data@tests, odds_ratio = NULL, level = 0.95)
+accuracy_bounds(
+  fit,
+  rules = fit@data@tests,
+  odds_ratio = NULL,
+  reference_sensitivity = NULL,
+  reference_specificity = NULL,
+  level = 0.95
+)
 ```
 
 ## Arguments
@@ -17,7 +24,12 @@ accuracy_bounds(fit, rules = fit@data@tests, odds_ratio = NULL, level = 0.95)
   A model fitted with
   [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
   and
-  [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md).
+  [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md),
+  with `reference = perfect()`: the accuracy of the reference standard
+  is given here, not in the model. A model fitted with
+  `reference = imperfect()` restricts the proportions of positive
+  reference results to the values compatible with its reference
+  standard, so it is not accepted.
 
 - rules:
 
@@ -29,17 +41,26 @@ accuracy_bounds(fit, rules = fit@data@tests, odds_ratio = NULL, level = 0.95)
 
   The odds ratio of verification between diseased and healthy subjects
   with the same response profile, \\\exp(\beta)\\: a single positive
-  number (one value only; to compare several values, call the function
-  once for each). 1 means that verification does not depend on the
-  disease status (missing at random); values above 1 mean that the
-  diseased are verified more often. The default, `NULL`, uses 1 for a
-  model fitted with `verification = mar()`, and gives an error for a
-  model fitted with `verification = mnar()`, for which a value must be
+  number, or, in `accuracy_bounds()` only, an interval `c(lower, upper)`
+  over which the bounds are taken. 1 means that verification does not
+  depend on the disease status (missing at random); values above 1 mean
+  that the diseased are verified more often. The default, `NULL`, uses 1
+  for a model fitted with `verification = mar()`, and gives an error for
+  a model fitted with `verification = mnar()`, for which a value must be
   given.
+
+- reference_sensitivity, reference_specificity:
+
+  Sensitivity and specificity of the reference standard
+  (`accuracy_bounds()` only): each a single number in (0, 1\], an
+  interval `c(lower, upper)`, or `NULL` (the default), which means 1, a
+  reference standard without errors. Use `c(0, 1)` for every value
+  compatible with the data.
 
 - level:
 
-  Probability of the credible intervals.
+  Probability of the equal-tailed credible intervals, a single number in
+  (0, 1). Default `0.95`.
 
 ## Value
 
@@ -61,10 +82,13 @@ mostly determined by the assumption on the never-verified profiles.
 
 The bounds also depend on the odds ratio of verification between
 diseased and healthy subjects with the same profile, which the data
-cannot estimate either: they are computed for one fixed value,
+cannot estimate either: they are computed for one fixed value of
 `odds_ratio` (by default 1, verification that does not depend on the
-disease). Call the function again with other values to see how the
-bounds move.
+disease), or over an interval of values. They can also take into account
+a reference standard that misclassifies, with `reference_sensitivity`
+and `reference_specificity`. The result gives, for each quantity, the
+posterior medians of its two bounds and a credible region for the
+interval between them.
 
 **Bounds**. Let \\\psi_t = P(D = 1 \mid T = t)\\ be the proportion of
 diseased in profile \\t\\ and \\\omega_t = P(T = t)\\ its frequency. For
@@ -94,6 +118,33 @@ posterior medians and a credible region that contains the whole
 identification interval with probability at least `level` (Gustafson,
 2015). For rules that declare a never-verified profile positive the
 bounds are `NA`.
+
+**Imperfect reference standard.** When the reference standard can
+misclassify, with the same sensitivity \\Se\_{Ref}\\ and specificity
+\\Sp\_{Ref}\\ in every profile, the data estimate the proportion
+\\\rho_t\\ of positive reference results among the verified subjects of
+each profile, and the proportion of diseased among them is \\\phi_t =
+(\rho_t - 1 + Sp\_{Ref}) / (Se\_{Ref} + Sp\_{Ref} - 1)\\. The bounds are
+then the smallest and largest value of each quantity when, at the same
+time, the proportion of diseased in the never-verified profiles ranges
+from 0 to 1, \\(Se\_{Ref}, Sp\_{Ref})\\ ranges over the values
+compatible with the data, \\Se\_{Ref} \ge \max_t \rho_t\\ and
+\\Sp\_{Ref} \ge 1 - \min_t \rho_t\\ (see
+[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.md)),
+restricted to the intervals `reference_sensitivity` and
+`reference_specificity`, and the odds ratio ranges over `odds_ratio`.
+Every quantity is monotone in the proportion of diseased of each
+never-verified profile, so the extremes are at 0 or 1. With
+`odds_ratio = 1` each quantity is a ratio of two linear functions of
+\\Se\_{Ref}\\ and \\1 - Sp\_{Ref}\\, so the extremes are at the four
+corners of the rectangle of their values. With another odds ratio, or an
+interval, the extremes can be inside the box: they are found, for every
+posterior draw, by evaluating the quantity on a coarse grid of the box
+and refining the best point with a local optimization
+([`stats::optim()`](https://rdrr.io/r/stats/optim.html)). This takes
+about a minute for 4000 draws. Draws for which no value of the reference
+accuracy within the intervals given is compatible with the data are left
+out, with a warning.
 
 The accuracy is defined for a *rule* \\R\\, which declares a subject
 positive or negative from the response profile \\t\\, the vector of the
@@ -133,10 +184,6 @@ the accuracy depends on the joint distribution of the tests, not only on
 their individual sensitivities and specificities (Torrance-Rynard and
 Walter, 1997; Vacek, 1985).
 
-Each quantity is computed from every posterior draw of \\\pi\\,
-\\\theta_0\\ and \\\theta_1\\. The results report its posterior mean and
-median and an equal-tailed credible interval with probability `level`.
-
 ## References
 
 Buzoianu, M. and Kadane, J. B. (2008). Adjusting for verification bias
@@ -172,22 +219,22 @@ d <- simulate_study(n = 2000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0, 0.9, 0.9, 1))
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 fit <- baysesp(d, saturated(unverified_prevalence_prior = elicit_beta(0.03, 0.06)),
                seed = 1)
 accuracy_bounds(fit)
 #>     quantity lower_bound upper_bound     lower     upper
-#> 1 prevalence   0.1998029   0.8397389 0.1825565 0.8555800
-#> 2      Se[A]   0.2150756   0.9045453 0.1958355 0.9325346
-#> 3      Sp[A]   0.2154108   0.8429136 0.1716957 0.8601760
-#> 4      Se[B]   0.1912372   0.8044312 0.1726520 0.8420550
-#> 5      Sp[B]   0.7360968   0.9472660 0.6848990 0.9580449
+#> 1 prevalence   0.1996510   0.8396443 0.1821340 0.8556048
+#> 2      Se[A]   0.2148271   0.9042925 0.1953914 0.9325673
+#> 3      Sp[A]   0.2152678   0.8429320 0.1722781 0.8604884
+#> 4      Se[B]   0.1909172   0.8044199 0.1723750 0.8423135
+#> 5      Sp[B]   0.7366895   0.9473047 0.6866524 0.9574051
 accuracy_bounds(fit, odds_ratio = 2)
 #>     quantity lower_bound upper_bound     lower     upper
-#> 1 prevalence   0.1965725   0.8365040 0.1795691 0.8525168
-#> 2      Se[A]   0.2132777   0.9082051 0.1941214 0.9353522
-#> 3      Sp[A]   0.2174917   0.8408455 0.1741221 0.8579767
-#> 4      Se[B]   0.1906394   0.8123313 0.1721827 0.8492972
-#> 5      Sp[B]   0.7348246   0.9461930 0.6850631 0.9568404
+#> 1 prevalence   0.1964331   0.8364446 0.1790662 0.8524752
+#> 2      Se[A]   0.2130677   0.9079979 0.1937014 0.9354826
+#> 3      Sp[A]   0.2171819   0.8408668 0.1754697 0.8585438
+#> 4      Se[B]   0.1903834   0.8123386 0.1717604 0.8493934
+#> 5      Sp[B]   0.7353439   0.9462202 0.6859756 0.9562702
 # }
 ```

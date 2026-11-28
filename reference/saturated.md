@@ -20,9 +20,10 @@ parameters from the non-identified ones:
 saturated(
   frequency_prior = prior_dirichlet(1),
   verified_prior = prior_beta(0.5, 2),
-  profile_prevalence_prior = prior_beta(0.5, 1),
+  positive_prior = prior_beta(0.5, 1),
   unverified_prevalence_prior = NULL,
-  verification = mar()
+  verification = mar(),
+  reference = perfect()
 )
 ```
 
@@ -55,12 +56,15 @@ saturated(
   uniform distribution on (0, 1). Never-verified profiles have no such
   parameter.
 
-- profile_prevalence_prior:
+- positive_prior:
 
-  Prior on \\\phi^{(1)}\_t\\, the proportion of diseased among the
-  verified subjects of each profile with at least one verified subject.
-  The same prior is used, independently, for each such profile, with the
-  same rules as `verified_prior`: a prior on a probability acts on the
+  Prior on \\\rho_t = P(R = 1 \mid T = t, V = 1)\\, the proportion of
+  positive results of the reference standard among the verified subjects
+  of each profile with at least one verified subject. With
+  `reference = perfect()` the result is the disease status, so \\\rho_t
+  = \phi^{(1)}\_t\\, the proportion of diseased among them. The same
+  prior is used, independently, for each such profile, with the same
+  rules as `verified_prior`: a prior on a probability acts on the
   proportion, a prior on the real line on its logit. Default
   `prior_beta(0.5, 1)`, the Jeffreys prior Beta(1/2, 1/2). It matters in
   profiles with few verified subjects and almost all of one class,
@@ -100,6 +104,16 @@ saturated(
   [`mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.md),
   where it also depends on the disease status. See Details for what
   changes.
+
+- reference:
+
+  Reference standard:
+  [`perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.md)
+  (the default), a reference standard without errors, or
+  [`imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.md),
+  one that can misclassify. With `reference = perfect()` the result of
+  the reference standard is the disease status, which is the case
+  described in Details.
 
 ## Value
 
@@ -169,6 +183,17 @@ profiles with a negative result. Under both mechanisms the
 never-verified profiles enter \\\pi\\ through \\q_t\\, whose posterior
 equals its prior.
 
+**Reference standard and complete verification.** With
+`reference = imperfect()` the result of the reference standard \\R\\ on
+a verified subject may differ from the disease status: the data
+estimate, for each profile with verified subjects, the proportion of
+positive reference results \\\rho_t = s\_{0,t} + (s\_{1,t} - s\_{0,t})\\
+\phi^{(1)}\_t\\, with \\s\_{d,t} = P(R = 1 \mid D = d, T = t)\\, and
+`positive_prior` is the prior on \\\rho_t\\ (Joseph et al., 1995). The
+accuracy of the reference standard is not identified: it has fixed
+values or priors. When every subject is verified, \\v_t = 1\\ has no
+parameter, and `verification = mnar()` is not allowed.
+
 ## References
 
 Begg, C. B. and Greenes, R. A. (1983). Assessment of diagnostic tests
@@ -178,6 +203,11 @@ when disease verification is subject to selection bias. *Biometrics*,
 Gustafson, P. (2015). *Bayesian Inference for Partially Identified
 Models: Exploring the Limits of Limited Data*. Chapman & Hall/CRC, Boca
 Raton, FL.
+
+Joseph, L., Gyorkos, T. W. and Coupal, L. (1995). Bayesian estimation of
+disease prevalence and the parameters of diagnostic tests in the absence
+of a gold standard. *American Journal of Epidemiology*, 141(3), 263–272.
+[doi:10.1093/oxfordjournals.aje.a117428](https://doi.org/10.1093/oxfordjournals.aje.a117428)
 
 Kosinski, A. S. and Barnhart, H. X. (2003a). Accounting for nonignorable
 verification bias in assessment of diagnostic tests. *Biometrics*,
@@ -201,21 +231,24 @@ saturated()
 #> <saturated> saturated model, transparent parametrization
 #>   frequency_prior:             Dirichlet(concentration = 1)
 #>   verified_prior:              Beta(mean = 0.5, precision = 2)
-#>   profile_prevalence_prior:    Beta(mean = 0.5, precision = 1)
+#>   positive_prior:              Beta(mean = 0.5, precision = 1)
 #>   unverified_prevalence_prior: none
 #>   verification:                mar
+#>   reference:                   perfect
 saturated(unverified_prevalence_prior = elicit_beta(mean = 0.005, upper = 0.015))
 #> <saturated> saturated model, transparent parametrization
 #>   frequency_prior:             Dirichlet(concentration = 1)
 #>   verified_prior:              Beta(mean = 0.5, precision = 2)
-#>   profile_prevalence_prior:    Beta(mean = 0.5, precision = 1)
+#>   positive_prior:              Beta(mean = 0.5, precision = 1)
 #>   unverified_prevalence_prior: Beta(mean = 0.005, precision = 197.8)
 #>   verification:                mar
+#>   reference:                   perfect
 saturated(verification = mnar())
 #> <saturated> saturated model, transparent parametrization
 #>   frequency_prior:             Dirichlet(concentration = 1)
 #>   verified_prior:              Beta(mean = 0.5, precision = 2)
-#>   profile_prevalence_prior:    Beta(mean = 0.5, precision = 1)
+#>   positive_prior:              Beta(mean = 0.5, precision = 1)
 #>   unverified_prevalence_prior: none
 #>   verification:                mnar
+#>   reference:                   perfect
 ```

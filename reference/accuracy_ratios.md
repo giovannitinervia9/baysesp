@@ -9,7 +9,14 @@ by the data even when some response profiles are never verified (Alonzo,
 ## Usage
 
 ``` r
-accuracy_ratios(fit, rules = fit@data@tests, odds_ratio = NULL, level = 0.95)
+accuracy_ratios(
+  fit,
+  rules = fit@data@tests,
+  odds_ratio = NULL,
+  reference_sensitivity = NULL,
+  reference_specificity = NULL,
+  level = 0.95
+)
 ```
 
 ## Arguments
@@ -19,7 +26,12 @@ accuracy_ratios(fit, rules = fit@data@tests, odds_ratio = NULL, level = 0.95)
   A model fitted with
   [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
   and
-  [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md).
+  [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md),
+  with `reference = perfect()`: the accuracy of the reference standard
+  is given here, not in the model. A model fitted with
+  `reference = imperfect()` restricts the proportions of positive
+  reference results to the values compatible with its reference
+  standard, so it is not accepted.
 
 - rules:
 
@@ -31,17 +43,33 @@ accuracy_ratios(fit, rules = fit@data@tests, odds_ratio = NULL, level = 0.95)
 
   The odds ratio of verification between diseased and healthy subjects
   with the same response profile, \\\exp(\beta)\\: a single positive
-  number (one value only; to compare several values, call the function
-  once for each). 1 means that verification does not depend on the
-  disease status (missing at random); values above 1 mean that the
-  diseased are verified more often. The default, `NULL`, uses 1 for a
-  model fitted with `verification = mar()`, and gives an error for a
-  model fitted with `verification = mnar()`, for which a value must be
-  given.
+  number, or, in
+  [`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.md)
+  only, an interval `c(lower, upper)` over which the bounds are taken. 1
+  means that verification does not depend on the disease status (missing
+  at random); values above 1 mean that the diseased are verified more
+  often. The default, `NULL`, uses 1 for a model fitted with
+  `verification = mar()`, and gives an error for a model fitted with
+  `verification = mnar()`, for which a value must be given.
+
+- reference_sensitivity, reference_specificity:
+
+  Sensitivity and specificity of the reference standard: each a single
+  number in (0, 1\], or `NULL` (the default). With both `NULL` the
+  reference standard is taken as perfect. `reference_specificity` alone
+  gives the ratios of the sensitivities (rTPR), `reference_sensitivity`
+  alone those of the false positive rates (rFPR); with `odds_ratio`
+  different from 1 both are required, with
+  `reference_sensitivity + reference_specificity > 1`. The model must be
+  fitted with `reference = perfect()`: a model fitted with
+  `reference = imperfect()` restricts the proportions of positive
+  reference results to the values compatible with its reference
+  standard, so it is not accepted.
 
 - level:
 
-  Probability of the credible intervals.
+  Probability of the equal-tailed credible intervals, a single number in
+  (0, 1). Default `0.95`.
 
 ## Value
 
@@ -88,6 +116,27 @@ are therefore estimated from the data alone (Alonzo, 2005; Pepe and
 Alonzo, 2001; Schatzkin et al., 1987). \\rTPR \> 1\\ means that \\R\\ is
 more sensitive than \\R'\\, \\rFPR \> 1\\ that it is less specific,
 whatever the proportion of diseased in the never-verified profiles.
+
+**Imperfect reference standard.** When the reference standard can
+misclassify, with the same sensitivity \\Se\_{Ref}\\ and specificity
+\\Sp\_{Ref}\\ in every profile, the data estimate the proportion
+\\\rho_t\\ of positive reference results among the verified subjects
+with profile \\t\\, and the proportion of diseased among them is
+\\\phi_t = (\rho_t - 1 + Sp\_{Ref}) / (Se\_{Ref} + Sp\_{Ref} - 1)\\.
+With verification that does not depend on the disease (`odds_ratio = 1`)
+the common factor \\Se\_{Ref} + Sp\_{Ref} - 1\\ cancels out, and
+\$\$rTPR = \frac{\sum\_{t: r_R(t) = 1} \omega_t (\rho_t - 1 +
+Sp\_{Ref})}{\sum\_{t: r\_{R'}(t) = 1} \omega_t (\rho_t - 1 +
+Sp\_{Ref})}, \qquad rFPR = \frac{\sum\_{t: r_R(t) = 1} \omega_t
+(Se\_{Ref} - \rho_t)}{\sum\_{t: r\_{R'}(t) = 1} \omega_t (Se\_{Ref} -
+\rho_t)}:\$\$ the ratios of the sensitivities depend only on the
+specificity of the reference standard, the ratios of the false positive
+rates only on its sensitivity. With `odds_ratio` different from 1 both
+ratios depend on both. The data cannot estimate the accuracy of the
+reference standard, so the ratios are computed for fixed values,
+`reference_sensitivity` and `reference_specificity`. Posterior draws in
+which the values given are not compatible with the data (a proportion of
+diseased outside 0 and 1 in some profile) are left out, with a warning.
 
 The accuracy is defined for a *rule* \\R\\, which declares a subject
 positive or negative from the response profile \\t\\, the vector of the
@@ -176,23 +225,23 @@ d <- simulate_study(n = 2000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0, 0.9, 0.9, 1))
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 fit <- baysesp(d, saturated(unverified_prevalence_prior = elicit_beta(0.03, 0.06)),
                seed = 1)
 accuracy_ratios(fit, rules = list("A", "B", any_positive()))
 #>                     quantity      mean    median     lower     upper
-#> 1            TPR[A] / TPR[B] 1.1257133 1.1244594 1.0542048 1.2023885
-#> 2            FPR[A] / FPR[B] 3.0049022 2.9699549 2.3516809 3.8055525
-#> 3 TPR[A] / TPR[any positive] 0.9038729 0.9045453 0.8711354 0.9325346
-#> 4 FPR[A] / FPR[any positive] 0.7841286 0.7845892 0.7366917 0.8283043
-#> 5 TPR[B] / TPR[any positive] 0.8035287 0.8044312 0.7618647 0.8420550
-#> 6 FPR[B] / FPR[any positive] 0.2640154 0.2639032 0.2171594 0.3151010
+#> 1            TPR[A] / TPR[B] 1.1253053 1.1254462 1.0535604 1.2023663
+#> 2            FPR[A] / FPR[B] 2.9996549 2.9794013 2.3550364 3.7654894
+#> 3 TPR[A] / TPR[any positive] 0.9037464 0.9042925 0.8711913 0.9325673
+#> 4 FPR[A] / FPR[any positive] 0.7838802 0.7847322 0.7358568 0.8277219
+#> 5 TPR[B] / TPR[any positive] 0.8037135 0.8044199 0.7625254 0.8423135
+#> 6 FPR[B] / FPR[any positive] 0.2643020 0.2633105 0.2193059 0.3133476
 #>   probability
-#> 1      0.9995
-#> 2      1.0000
-#> 3      0.0000
-#> 4      0.0000
-#> 5      0.0000
-#> 6      0.0000
+#> 1       0.999
+#> 2       1.000
+#> 3       0.000
+#> 4       0.000
+#> 5       0.000
+#> 6       0.000
 # }
 ```

@@ -4,7 +4,8 @@ Fits a Bayesian model for the sensitivity and specificity of one or more
 binary tests when not all subjects have been verified with the reference
 standard (Baker, 1995; Buzoianu and Kadane, 2008; Martinez et al.,
 2006). The objects of the model classes passed to `model` contain the
-specification of the priors and of the verification mechanism.
+specification of the priors, of the verification mechanism and of the
+accuracy of the reference standard.
 
 ## Usage
 
@@ -27,8 +28,8 @@ baysesp(
 
   A `baysesp_data` object, created by
   [`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md),
-  with the results of the tests, the verification indicator and the
-  disease status of each subject. Any other object gives an error.
+  with the results of the tests and the verification and result of the
+  reference standard of each subject. Any other object gives an error.
 
 - model:
 
@@ -37,11 +38,13 @@ baysesp(
   [`loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.md)
   or
   [`random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.md).
-  It holds the priors on the model parameters and the verification
-  mechanism, which is `verification = mar()` or `verification = mnar()`
-  given to the constructor. Default
+  It holds the priors on the model parameters, the verification
+  mechanism (`verification = mar()` or `verification = mnar()`) and the
+  reference standard (`reference = perfect()` or
+  `reference = imperfect()`) given to the constructor. Default
   [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md),
-  with MAR verification. Any other object gives an error.
+  with MAR verification and a reference standard without errors. Any
+  other object gives an error.
 
 - backend:
 
@@ -92,8 +95,7 @@ baysesp(
   (for example `parallel_chains`, or `adapt_delta`). With
   [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
   the target acceptance rate `adapt_delta` is 0.95 unless given here,
-  instead of the Stan default 0.8: see the `profile_prevalence_prior`
-  argument of
+  instead of the Stan default 0.8: see the `positive_prior` argument of
   [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md).
   Do not repeat `chains`, `iter_warmup`, `iter_sampling` or `seed`,
   which `baysesp()` already passes to the backend.
@@ -159,6 +161,32 @@ are:
   subjects with the \\i\\-th profile that has verified subjects, in
   binary order.
 
+With `reference = imperfect()`, where \\s\_{d,t} = P(R = 1 \mid D = d, T
+= t)\\ is the probability of a positive result of the reference standard
+\\R\\:
+
+- `rho[j]`, only for the saturated model: the proportion of positive
+  reference results among the verified subjects with profile \\j\\, 0
+  for profiles with no verified subjects.
+
+- `reference_sensitivity` and `reference_specificity`, with priors on
+  the accuracy of the reference standard: its sensitivity \\\sum_j
+  \theta\_{1,j} s\_{1,j}\\ and specificity \\1 - \sum_j \theta\_{0,j}
+  s\_{0,j}\\ over all subjects.
+
+- `reference_positive[d, j]`, with `dependence = "test"` or `"profile"`:
+  \\s\_{0,j}\\ (row 1) and \\s\_{1,j}\\ (row 2) for each profile.
+
+- `reference_intercepts[d]` and `reference_dependence[d, k]`, with
+  `dependence = "test"`: the intercepts \\\mu_0\\, \\\mu_1\\ and the log
+  odds ratios \\\gamma\_{d,k}\\ between the reference standard and test
+  \\k\\, row 1 for the healthy and row 2 for the diseased.
+
+- `reference_location[d]` and `reference_heterogeneity[d]`, with
+  `dependence = "profile"`: \\m_0\\, \\m_1\\ (the logit of the typical
+  specificity and sensitivity) and \\\tau_0\\, \\\tau_1\\ (their
+  standard deviations across profiles).
+
 ## Details
 
 The posterior distribution of the parameters of `model`, given `data`,
@@ -216,18 +244,18 @@ d <- simulate_study(n = 1000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0.2, 0.9, 0.9, 1))
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 fit <- baysesp(d, seed = 1)
 test_accuracy(fit)
 #>     quantity      mean    median     lower     upper identified
-#> 1 prevalence 0.2032967 0.2029564 0.1776183 0.2304198       TRUE
-#> 2      Se[A] 0.8949437 0.8973944 0.8408835 0.9370849       TRUE
-#> 3      Sp[A] 0.8497024 0.8498352 0.8236039 0.8748486       TRUE
-#> 4     PPV[A] 0.6030221 0.6031086 0.5445309 0.6599996       TRUE
-#> 5     NPV[A] 0.9693508 0.9702629 0.9513761 0.9822349       TRUE
-#> 6      Se[B] 0.7975647 0.7987924 0.7329281 0.8545418       TRUE
-#> 7      Sp[B] 0.9472373 0.9474472 0.9303955 0.9620185       TRUE
-#> 8     PPV[B] 0.7940863 0.7951280 0.7353305 0.8484074       TRUE
-#> 9     NPV[B] 0.9482413 0.9488913 0.9291204 0.9637223       TRUE
+#> 1 prevalence 0.2031710 0.2027093 0.1786662 0.2301614       TRUE
+#> 2      Se[A] 0.8953101 0.8976383 0.8435458 0.9360034       TRUE
+#> 3      Sp[A] 0.8493657 0.8495990 0.8221272 0.8755194       TRUE
+#> 4     PPV[A] 0.6025216 0.6018577 0.5442920 0.6603759       TRUE
+#> 5     NPV[A] 0.9694884 0.9703081 0.9531989 0.9817360       TRUE
+#> 6      Se[B] 0.7981176 0.7998641 0.7356280 0.8552386       TRUE
+#> 7      Sp[B] 0.9471236 0.9475374 0.9302150 0.9619461       TRUE
+#> 8     PPV[B] 0.7937580 0.7946456 0.7343284 0.8477220       TRUE
+#> 9     NPV[B] 0.9484167 0.9489920 0.9295934 0.9642848       TRUE
 # }
 ```

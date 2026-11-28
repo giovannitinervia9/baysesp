@@ -15,7 +15,8 @@ random_effects(
   specificity_prior = prior_beta(0.5, 2),
   loadings_prior = prior_normal(0, 1),
   positive_loadings = TRUE,
-  verification = mar()
+  verification = mar(),
+  reference = perfect()
 )
 ```
 
@@ -71,6 +72,14 @@ random_effects(
   The priors of the verification mechanism (for example
   `verification = mnar(odds_ratio_prior = prior_normal(0, 1), by_profile = TRUE)`)
   are set in that object, not in this function.
+
+- reference:
+
+  Reference standard:
+  [`perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.md)
+  (the default), a reference standard without errors, or
+  [`imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.md),
+  one that can misclassify.
 
 ## Value
 
@@ -194,6 +203,19 @@ available:
   dependence is plausible, with several chains, and check that the
   chains agree.
 
+**Reference standard and complete verification.** With
+`reference = imperfect()` the result \\R\\ of the reference standard on
+a verified subject may differ from the disease status \\D\\: with
+\\s\_{d,t} = P(R = 1 \mid D = d, T = t)\\, the verified subjects with
+profile \\t\\ and result \\r\\ have probability \\\sum_d \pi_d\\
+\theta\_{d,t}\\ s\_{d,t}^r (1 - s\_{d,t})^{1 - r} \lambda\_{t,d}\\ in
+place of \\\pi_r\\ \theta\_{r,t}\\ \lambda\_{t,r}\\, while the
+unverified subjects keep their probability (Joseph et al., 1995). The
+accuracy of the reference standard has fixed values or priors, the same
+in every profile or depending on the tests. When every subject is
+verified, the verification probabilities are 1 and have no parameters,
+and `verification = mnar()` is not allowed.
+
 ## References
 
 Albert, P. S. and Dodd, L. E. (2004). A cautionary note on the
@@ -210,6 +232,11 @@ Dendukuri, N. and Joseph, L. (2001). Bayesian approaches to modeling the
 conditional dependence between multiple diagnostic tests. *Biometrics*,
 57(1), 158–167.
 [doi:10.1111/j.0006-341X.2001.00158.x](https://doi.org/10.1111/j.0006-341X.2001.00158.x)
+
+Joseph, L., Gyorkos, T. W. and Coupal, L. (1995). Bayesian estimation of
+disease prevalence and the parameters of diagnostic tests in the absence
+of a gold standard. *American Journal of Epidemiology*, 141(3), 263–272.
+[doi:10.1093/oxfordjournals.aje.a117428](https://doi.org/10.1093/oxfordjournals.aje.a117428)
 
 Kosinski, A. S. and Barnhart, H. X. (2003). Accounting for nonignorable
 verification bias in assessment of diagnostic tests. *Biometrics*,
@@ -235,6 +262,7 @@ random_effects()
 #>   specificity_prior: Beta(mean = 0.5, precision = 2)
 #>   loadings_prior:    Normal(mean = 0, sd = 1), all loadings positive
 #>   verification:      mar
+#>   reference:         perfect
 random_effects(positive_loadings = FALSE)
 #> <random_effects> random effects model, Gauss-Hermite quadrature
 #>   prevalence_prior:  Beta(mean = 0.5, precision = 2)
@@ -242,4 +270,5 @@ random_effects(positive_loadings = FALSE)
 #>   specificity_prior: Beta(mean = 0.5, precision = 2)
 #>   loadings_prior:    Normal(mean = 0, sd = 1), first loading positive
 #>   verification:      mar
+#>   reference:         perfect
 ```

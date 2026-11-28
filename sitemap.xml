@@ -18,6 +18,7 @@
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/compare_tests.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/compile_models.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.html</loc></url>
+<url><loc>https://giovannitinervia9.github.io/baysesp/reference/imperfect.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/independence.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/index.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/latent_dependence.html</loc></url>
@@ -25,6 +26,7 @@
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/mar.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/min_positive.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/mnar.html</loc></url>
+<url><loc>https://giovannitinervia9.github.io/baysesp/reference/perfect.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/plot.model_comparison.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/plot.prior_posterior.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/prior_beta.html</loc></url>
@@ -35,6 +37,10 @@
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/prior_student.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/probit_dependence.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/random_effects.html</loc></url>
+<url><loc>https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html</loc></url>
+<url><loc>https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.html</loc></url>
+<url><loc>https://giovannitinervia9.github.io/baysesp/reference/reference_grid.html</loc></url>
+<url><loc>https://giovannitinervia9.github.io/baysesp/reference/reference_standard.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/saturated.html</loc></url>
 <url><loc>https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html</loc></url>

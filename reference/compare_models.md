@@ -35,12 +35,15 @@ compare_models(
 - refit:
 
   `TRUE` or `FALSE`, a single value. With `TRUE` (default), for the
-  log-linear and random effects models, each cell with Pareto \\k \>
+  models whose leave-one-out is estimated by PSIS (the log-linear and
+  random effects models, and the saturated model with priors on the
+  accuracy of the reference standard), each cell with Pareto \\k \>
   0.7\\ is estimated exactly with a new fit; with `FALSE`, no new fit is
   run and a warning lists the models with unreliable cells. A new fit is
-  also skipped, with a warning, when with `verification = mnar()`
-  leaving out the subject would leave its profile with no verified
-  subject.
+  also skipped, with a warning, when leaving out the subject would leave
+  its profile with no verified subject (with `verification = mnar()` or
+  in the saturated model) or, with `verification = mnar()`, every
+  subject verified.
 
 - verified_prior:
 
@@ -76,16 +79,18 @@ data frames:
   log predictive density of the data minus `elpd_loo`), `elpd_waic` and
   `p_waic`, `loo_method` (`"exact"`, `"psis"` or `"psis"` followed by
   the number of new fits), `high_k` (number of cells with Pareto \\k \>
-  0.7\\; `NA` for the saturated model, whose leave-one-out is exact and
-  has no Pareto \\k\\, printed as `-`) and `ppc_pvalue` (the p-value of
+  0.7\\; `NA` when the leave-one-out is exact and has no Pareto \\k\\,
+  printed as `-`: the saturated model with a perfect reference standard
+  or with fixed values of its accuracy) and `ppc_pvalue` (the p-value of
   the chi-square discrepancy).
 
 - `checks`: one row per model and cell, with `model`, `profile` (written
-  as `"(0,1)"`), `cell` (`"diseased"`, `"healthy"` or `"unverified"`),
-  `observed` (the count), `expected` (posterior predictive mean of the
-  count), `lower` and `upper` (interval of the replicated count with
-  probability `level`) and `p_value` (two-sided posterior predictive
-  p-value of the cell).
+  as `"(0,1)"`), `cell` (`"positive"` or `"negative"`, the verified
+  subjects with a positive or negative reference result, or
+  `"unverified"`), `observed` (the count), `expected` (posterior
+  predictive mean of the count), `lower` and `upper` (interval of the
+  replicated count with probability `level`) and `p_value` (two-sided
+  posterior predictive p-value of the cell).
 
 ## Details
 
@@ -101,6 +106,18 @@ P(V = 1 \mid T = t, D = d)\\, \$\$P(t, V = 1, D = d) = \pi_d\\
 \theta\_{d,t}\\ \lambda\_{t,d}, \qquad P(t, V = 0) = \sum_d \pi_d\\
 \theta\_{d,t}\\ (1 - \lambda\_{t,d}),\$\$ with \\\pi_1 = \pi\\ and
 \\\pi_0 = 1 - \pi\\.
+
+With `reference = imperfect()` the verified cells are the subjects with
+a positive and with a negative result of the reference standard \\R\\,
+and \$\$P(t, V = 1, R = r) = \sum_d \pi_d\\ \theta\_{d,t}\\ s\_{d,t}^r
+(1 - s\_{d,t})^{1 - r} \lambda\_{t,d},\$\$ where \\s\_{d,t} = P(R = 1
+\mid D = d, T = t)\\; with a perfect reference standard \\R = D\\. In
+the cells of the result, `"positive"` and `"negative"` are the verified
+subjects with each reference result. In the saturated model the accuracy
+of the reference standard does not enter the likelihood: saturated
+models that differ only in it predict the data alike (with fixed values,
+up to the restriction of the proportion of positive reference results to
+the values they allow).
 
 **The part of verification.** The probability of the observed table
 includes which subjects were verified, also under
@@ -153,6 +170,12 @@ ratios of Dirichlet-multinomial and Beta-binomial marginal likelihoods
 computed by numerical integration. The proportion of diseased in the
 never-verified profiles and the odds ratio of verification do not enter
 the likelihood of the saturated model and do not change its predictions.
+With `reference = imperfect()`, the proportion of positive reference
+results among the verified takes the place of \\\phi^{(1)}\_t\\: with
+fixed values of the reference accuracy it is restricted to the values
+they allow, and the predictions are still exact; with priors on the
+reference accuracy they are estimated by PSIS-LOO, as for the structured
+models.
 
 For the log-linear and random effects models, leave-one-out is estimated
 by Pareto smoothed importance sampling (PSIS-LOO) from the posterior
@@ -193,8 +216,11 @@ on the proportion of diseased in the never-verified profiles
 (`verification = mar()` or `verification = mnar()`) or in their own
 `verified_prior`, replaced here by the common one, give the same
 probability to the observed data: the comparison cannot tell them apart,
-and a warning says so. The effect of these choices is shown by varying
-them, as
+and a warning says so. The accuracy of the reference standard is not
+identified either: saturated models that differ only in it give nearly
+the same probability to the data, unless an assumed accuracy excludes
+the proportions of positive reference results that the data show. The
+effect of these choices is shown by varying them, as
 [`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.md)
 does. In the same way, a structured model that predicts the observed
 cells well is not confirmed in what it assumes about the unobserved
@@ -235,7 +261,7 @@ d <- simulate_study(n = 1000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0.2, 0.9, 0.9, 1))
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 fit <- baysesp(d, seed = 1)
 fit_ci <- update(fit, model = loglinear(interaction_order = 1))
 cmp <- compare_models(saturated = fit, independence = fit_ci)
@@ -243,14 +269,14 @@ cmp
 #> Expected log predictive density of a new subject (leave-one-out)
 #> 
 #>  model        elpd_loo se_loo elpd_diff se_diff p_loo
-#>  independence -1572.98  32.91      0.00    0.00  7.87
-#>  saturated    -1573.28  32.86     -0.30    0.76  8.93
+#>  independence -1573.04  32.91      0.00    0.00  7.92
+#>  saturated    -1573.28  32.86     -0.24    0.76  8.94
 #> 
 #> Reliability of the estimates and fit to the data
 #> 
 #>  model        loo_method high_k elpd_waic p_waic ppc_pvalue
-#>  independence psis            0  -1572.96   7.86       0.53
-#>  saturated    exact           -  -1573.32   8.98       0.49
+#>  independence psis            0  -1573.02   7.91       0.50
+#>  saturated    exact           -  -1573.33   9.00       0.50
 #> 
 #> elpd_diff: difference from the first model, with standard error se_diff.
 #> high_k: cells with Pareto k > 0.7 (- for exact leave-one-out, which has no k).

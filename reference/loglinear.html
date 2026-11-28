@@ -60,7 +60,8 @@ object is passed to <code><a href="baysesp.html">baysesp()</a></code> as its <co
 <span>  sensitivity_prior <span class="op">=</span> <span class="fu"><a href="prior_beta.html">prior_beta</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">2</span><span class="op">)</span>,</span>
 <span>  specificity_prior <span class="op">=</span> <span class="fu"><a href="prior_beta.html">prior_beta</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">2</span><span class="op">)</span>,</span>
 <span>  interactions_prior <span class="op">=</span> <span class="fu"><a href="prior_normal.html">prior_normal</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,</span>
-<span>  verification <span class="op">=</span> <span class="fu"><a href="mar.html">mar</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  verification <span class="op">=</span> <span class="fu"><a href="mar.html">mar</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  reference <span class="op">=</span> <span class="fu"><a href="perfect.html">perfect</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -104,6 +105,12 @@ class-specific interaction of order 2 or higher. Default
 <dd><p>The verification mechanism: <code><a href="mar.html">mar()</a></code> (default), with
 verification that depends only on the test profile, or <code><a href="mnar.html">mnar()</a></code>, with
 verification that may also depend on the disease status.</p></dd>
+
+
+<dt id="arg-reference">reference<a class="anchor" aria-label="anchor" href="#arg-reference"></a></dt>
+<dd><p>Reference standard: <code><a href="perfect.html">perfect()</a></code> (the default), a
+reference standard without errors, or <code><a href="imperfect.html">imperfect()</a></code>, one that can
+misclassify.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -201,6 +208,18 @@ close to the uniform, but the interactions move the marginal sensitivity
 slightly up and the marginal specificity slightly down (medians about 0.54
 and 0.46). An informative <code>sensitivity_prior</code> or <code>specificity_prior</code> should
 be set with this in mind.</p>
+<p><strong>Reference standard and complete verification.</strong> With
+<code>reference = imperfect()</code> the result \(R\) of the reference standard on a
+verified subject may differ from the disease status \(D\): with
+\(s_{d,t} = P(R = 1 \mid D = d, T = t)\), the verified subjects with
+profile \(t\) and result \(r\) have probability
+\(\sum_d \pi_d\, \theta_{d,t}\, s_{d,t}^r (1 - s_{d,t})^{1 - r} \lambda_{t,d}\)
+in place of \(\pi_r\, \theta_{r,t}\, \lambda_{t,r}\), while the unverified
+subjects keep their probability (Joseph et al., 1995). The accuracy of the
+reference standard has fixed values or priors, the same in every profile or
+depending on the tests. When every subject is verified, the verification
+probabilities are 1 and have no parameters, and <code>verification = mnar()</code> is
+not allowed.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -209,6 +228,7 @@ be set with this in mind.</p>
 <p>Baker, S. G. (1995). Evaluating multiple diagnostic tests with partial verification. <em>Biometrics</em>, 51(1), 330–337. <a href="https://doi.org/10.2307/2533339" class="external-link">doi:10.2307/2533339</a></p>
 <p>Dendukuri, N. and Joseph, L. (2001). Bayesian approaches to modeling the conditional dependence between multiple diagnostic tests. <em>Biometrics</em>, 57(1), 158–167. <a href="https://doi.org/10.1111/j.0006-341X.2001.00158.x" class="external-link">doi:10.1111/j.0006-341X.2001.00158.x</a></p>
 <p>Gustafson, P. (2015). <em>Bayesian Inference for Partially Identified Models: Exploring the Limits of Limited Data</em>. Chapman &amp; Hall/CRC, Boca Raton, FL.</p>
+<p>Joseph, L., Gyorkos, T. W. and Coupal, L. (1995). Bayesian estimation of disease prevalence and the parameters of diagnostic tests in the absence of a gold standard. <em>American Journal of Epidemiology</em>, 141(3), 263–272. <a href="https://doi.org/10.1093/oxfordjournals.aje.a117428" class="external-link">doi:10.1093/oxfordjournals.aje.a117428</a></p>
 <p>Kosinski, A. S. and Barnhart, H. X. (2003). Accounting for nonignorable verification bias in assessment of diagnostic tests. <em>Biometrics</em>, 59(1), 163–171. <a href="https://doi.org/10.1111/1541-0420.00019" class="external-link">doi:10.1111/1541-0420.00019</a></p>
 <p>Rubin, D. B. (1976). Inference and missing data. <em>Biometrika</em>, 63(3), 581–592. <a href="https://doi.org/10.1093/biomet/63.3.581" class="external-link">doi:10.1093/biomet/63.3.581</a></p>
 <p>Torrance-Rynard, V. L. and Walter, S. D. (1997). Effects of dependent errors in the assessment of diagnostic test performance. <em>Statistics in Medicine</em>, 16(19), 2157–2175. <a href="https://doi.org/10.1002/%28SICI%291097-0258%2819971015%2916%3A19%3C2157%3A%3AAID-SIM653%3E3.0.CO%3B2-X" class="external-link">doi:10.1002/(SICI)1097-0258(19971015)16:19&lt;2157::AID-SIM653&gt;3.0.CO;2-X</a></p>
@@ -229,6 +249,7 @@ distribution, <code><a href="mar.html">mar()</a></code> and <code><a href="mnar.
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity_prior:  Beta(mean = 0.5, precision = 2)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   interactions_prior: Normal(mean = 0, sd = 1)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   verification:       mar</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   reference:          perfect</span>
 <span class="r-in"><span><span class="fu">loglinear</span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>  <span class="co"># pairwise dependence</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;loglinear&gt; log-linear model of order 2</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   prevalence_prior:   Beta(mean = 0.5, precision = 2)</span>
@@ -236,6 +257,7 @@ distribution, <code><a href="mar.html">mar()</a></code> and <code><a href="mnar.
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity_prior:  Beta(mean = 0.5, precision = 2)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   interactions_prior: Normal(mean = 0, sd = 1)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   verification:       mar</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   reference:          perfect</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

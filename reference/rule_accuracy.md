@@ -27,13 +27,15 @@ rule_accuracy(fit, rules, level = 0.95)
 
 - level:
 
-  Probability of the credible intervals.
+  Probability of the equal-tailed credible intervals, a single number in
+  (0, 1). Default `0.95`.
 
 ## Value
 
 A data frame as in
 [`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.md),
-without the row of the prevalence.
+without the row of the prevalence and without the rows of the reference
+standard.
 
 ## Details
 
@@ -112,17 +114,17 @@ d <- simulate_study(n = 1000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0.2, 0.9, 0.9, 1))
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 fit <- baysesp(d, seed = 1)
 rule_accuracy(fit, list(any_positive(), all_positive()))
 #>            quantity      mean    median     lower     upper identified
-#> 1  Se[any positive] 0.9891497 0.9953785 0.9468068 0.9999939       TRUE
-#> 2  Sp[any positive] 0.8037203 0.8040117 0.7748167 0.8314678       TRUE
-#> 3 PPV[any positive] 0.5624813 0.5624924 0.5081414 0.6151883       TRUE
-#> 4 NPV[any positive] 0.9965089 0.9985393 0.9822992 0.9999981       TRUE
-#> 5  Se[all positive] 0.7033587 0.7042886 0.6338550 0.7687375       TRUE
-#> 6  Sp[all positive] 0.9932194 0.9936070 0.9867010 0.9975990       TRUE
-#> 7 PPV[all positive] 0.9635747 0.9655511 0.9297147 0.9869545       TRUE
-#> 8 NPV[all positive] 0.9291343 0.9296021 0.9086617 0.9464525       TRUE
+#> 1  Se[any positive] 0.9895068 0.9950700 0.9513351 0.9999876       TRUE
+#> 2  Sp[any positive] 0.8033869 0.8036184 0.7730222 0.8321761       TRUE
+#> 3 PPV[any positive] 0.5620561 0.5617217 0.5092134 0.6156112       TRUE
+#> 4 NPV[any positive] 0.9966289 0.9984461 0.9843316 0.9999961       TRUE
+#> 5  Se[all positive] 0.7039209 0.7045822 0.6341184 0.7676602       TRUE
+#> 6  Sp[all positive] 0.9931023 0.9935590 0.9859157 0.9976143       TRUE
+#> 7 PPV[all positive] 0.9629842 0.9652885 0.9265658 0.9869317       TRUE
+#> 8 NPV[all positive] 0.9293250 0.9299754 0.9090438 0.9466213       TRUE
 # }
 ```

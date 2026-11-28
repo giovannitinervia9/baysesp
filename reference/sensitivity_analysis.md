@@ -1,13 +1,14 @@
-# Sensitivity analysis for the assumptions the data cannot check
+# Sensitivity analysis for the parameters that are not identified
 
-Shows how the accuracy of the tests changes with the two assumptions of
-the saturated model that the data cannot check: the odds ratio of
-verification between diseased and healthy subjects (set with
-`verification = mnar()` in the model) and the prior on the proportion of
-diseased in the never-verified profiles (Buzoianu and Kadane, 2008). For
-the saturated model no new fit is needed: these parameters do not enter
-the likelihood (Gustafson, 2015), so the draws of the identified
-parameters are reused and only the assumptions are changed.
+Shows how the accuracy of the tests changes with the parameters of the
+saturated model that are not identified: the odds ratio of verification
+between diseased and healthy subjects (set with `verification = mnar()`
+in the model), the prior on the proportion of diseased in the
+never-verified profiles (Buzoianu and Kadane, 2008) and the accuracy of
+the reference standard. For the saturated model no new fit is needed:
+these parameters do not enter the likelihood (Gustafson, 2015), so the
+draws of the identified parameters are reused and only the values of the
+parameters that are not identified are changed.
 
 ## Usage
 
@@ -16,6 +17,7 @@ sensitivity_analysis(
   fit,
   odds_ratios = NULL,
   unverified_priors = NULL,
+  reference = NULL,
   rules = NULL,
   level = 0.95,
   ...
@@ -32,15 +34,31 @@ sensitivity_analysis(
 - odds_ratios:
 
   Values of the odds ratio of verification between diseased and healthy
-  subjects, \\\exp(\beta)\\; 1 is MAR. `NULL` keeps the assumption of
-  the fitted model.
+  subjects with the same profile, \\\exp(\beta)\\: a numeric vector of
+  one or more positive finite numbers, each giving one scenario; 1 means
+  that verification does not depend on the disease (missing at random).
+  `NULL` (the default) keeps the assumption of the fitted model.
 
 - unverified_priors:
 
-  List of alternative priors on the proportion of diseased in the
-  never-verified profiles. Each element is a prior, or a list with one
-  prior per never-verified profile. `NULL` keeps the prior of the fitted
+  Alternative priors on the proportion of diseased in the never-verified
+  profiles: a single prior on a probability, or a non-empty list whose
+  elements are each a prior, or a list with one prior per never-verified
+  profile, each giving one scenario. Allowed only when some profile is
+  never verified. `NULL` (the default) keeps the prior of the fitted
   model.
+
+- reference:
+
+  Alternative reference standards: one reference standard, such as
+  [`perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.md),
+  `imperfect(sensitivity = 0.9, specificity = 0.98)` or
+  `imperfect(sensitivity_prior = , specificity_prior = )` with
+  `dependence = "none"`, or a list of them, such as the result of
+  [`reference_grid()`](https://giovannitinervia9.github.io/baysesp/reference/reference_grid.md).
+  `NULL` (the default) keeps the reference standard of the fitted model.
+  Available for the saturated model fitted with `reference = perfect()`
+  only.
 
 - rules:
 
@@ -51,7 +69,8 @@ sensitivity_analysis(
 
 - level:
 
-  Probability of the credible intervals.
+  Probability of the equal-tailed credible intervals, a single number in
+  (0, 1). Default `0.95`.
 
 - ...:
 
@@ -63,7 +82,10 @@ sensitivity_analysis(
 
 A data frame with the columns `odds_ratio` (`NA` when it follows the
 prior of a model with `verification = mnar()`) and `unverified_prior`,
-which describe the assumptions, followed by the columns of
+which describe the assumptions; with `reference`, the columns
+`reference` (a description of the reference standard) and `discarded`
+(the proportion of posterior draws left out as not compatible with it);
+then the columns of
 [`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.md)
 or
 [`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.md),
@@ -100,6 +122,28 @@ in the profile is then \$\$\psi_t = v_t\\ \phi^{(1)}\_t + (1 - v_t)\\
 never-verified profile. From these, \\\pi = \sum_t \omega_t \psi_t\\,
 \\\theta\_{1,t} = \omega_t \psi_t / \pi\\ and \\\theta\_{0,t} = \omega_t
 (1 - \psi_t) / (1 - \pi)\\, and the accuracy measures below.
+
+**Reference standard.** With `reference`, the accuracy of the reference
+standard changes too, again without a new fit. Among the verified
+subjects of profile \\t\\, the data estimate the proportion of positive
+reference results, \\\rho_t\\; with a reference standard of sensitivity
+\\Se\_{Ref}\\ and specificity \\Sp\_{Ref}\\, the same in every profile,
+the proportion of diseased among them is \$\$\phi^{(1)}\_t =
+\frac{\rho_t - (1 - Sp\_{Ref})}{Se\_{Ref} + Sp\_{Ref} - 1}.\$\$ The
+model must be fitted with `reference = perfect()`, so that \\\rho_t\\ is
+the proportion of diseased of the fit; a model fitted with
+`reference = imperfect()` restricts \\\rho_t\\ to the values compatible
+with its reference standard, and is not accepted. Each posterior draw of
+\\\rho\\ is paired with the fixed values of the reference standard, or
+with values drawn from its priors, and the pairs that give some
+\\\phi^{(1)}\_t\\ outside 0 and 1 are left out: they are not compatible
+with the data. With priors, the result is a sample of the posterior that
+a fit with `reference = imperfect()` and these priors would give, as
+long as `positive_prior` is the same (Gustafson, 2015). When more than
+90% of the draws are left out, the priors contradict the data, and a
+warning suggests fitting the model with this reference standard instead.
+The priors are sampled with the random number generator of R: set the
+seed for reproducible results.
 
 The accuracy is defined for a *rule* \\R\\, which declares a subject
 positive or negative from the response profile \\t\\, the vector of the
@@ -182,82 +226,82 @@ d <- simulate_study(n = 2000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0.2, 0.9, 0.9, 1), odds_ratio = 2)
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 fit <- baysesp(d, seed = 1)
 sensitivity_analysis(fit, odds_ratios = c(1, 1.5, 2, 3))
 #>    odds_ratio unverified_prior   quantity      mean    median     lower
-#> 1         1.0             <NA> prevalence 0.2082286 0.2079712 0.1893950
-#> 2         1.0             <NA>      Se[A] 0.8762867 0.8785089 0.8260178
-#> 3         1.0             <NA>      Sp[A] 0.8435602 0.8437649 0.8243615
-#> 4         1.0             <NA>     PPV[A] 0.5955891 0.5955906 0.5564420
-#> 5         1.0             <NA>     NPV[A] 0.9627779 0.9635954 0.9457191
-#> 6         1.0             <NA>      Se[B] 0.7660146 0.7677679 0.7121700
-#> 7         1.0             <NA>      Sp[B] 0.9449760 0.9451315 0.9336026
-#> 8         1.0             <NA>     PPV[B] 0.7853938 0.7857336 0.7453550
-#> 9         1.0             <NA>     NPV[B] 0.9387860 0.9394644 0.9215035
-#> 10        1.5             <NA> prevalence 0.2048240 0.2046451 0.1864402
-#> 11        1.5             <NA>      Se[A] 0.8855456 0.8872652 0.8425733
-#> 12        1.5             <NA>      Sp[A] 0.8428985 0.8431162 0.8236745
-#> 13        1.5             <NA>     PPV[A] 0.5921307 0.5920850 0.5529181
-#> 14        1.5             <NA>     NPV[A] 0.9661582 0.9667204 0.9522381
-#> 15        1.5             <NA>      Se[B] 0.7767573 0.7781269 0.7267921
-#> 16        1.5             <NA>      Sp[B] 0.9447324 0.9448851 0.9334296
-#> 17        1.5             <NA>     PPV[B] 0.7835142 0.7839017 0.7431078
-#> 18        1.5             <NA>     NPV[B] 0.9425792 0.9430994 0.9275236
-#> 19        2.0             <NA> prevalence 0.2029912 0.2028133 0.1847511
-#> 20        2.0             <NA>      Se[A] 0.8904596 0.8918907 0.8518888
-#> 21        2.0             <NA>      Sp[A] 0.8424890 0.8427305 0.8231370
-#> 22        2.0             <NA>     PPV[A] 0.5901248 0.5901812 0.5511408
-#> 23        2.0             <NA>     NPV[A] 0.9679143 0.9684844 0.9555194
-#> 24        2.0             <NA>      Se[B] 0.7825642 0.7839111 0.7354772
-#> 25        2.0             <NA>      Sp[B] 0.9445662 0.9447018 0.9333302
-#> 26        2.0             <NA>     PPV[B] 0.7823615 0.7826878 0.7418470
-#> 27        2.0             <NA>     NPV[B] 0.9445853 0.9450387 0.9303725
-#> 28        3.0             <NA> prevalence 0.2010462 0.2009173 0.1832823
-#> 29        3.0             <NA>      Se[A] 0.8956048 0.8969019 0.8600836
-#> 30        3.0             <NA>      Sp[A] 0.8420107 0.8422476 0.8227577
-#> 31        3.0             <NA>     PPV[A] 0.5878774 0.5879977 0.5488226
-#> 32        3.0             <NA>     NPV[A] 0.9697255 0.9701466 0.9584984
-#> 33        3.0             <NA>      Se[B] 0.7887133 0.7896355 0.7440247
-#> 34        3.0             <NA>      Sp[B] 0.9443553 0.9445156 0.9331566
-#> 35        3.0             <NA>     PPV[B] 0.7809997 0.7813678 0.7403787
-#> 36        3.0             <NA>     NPV[B] 0.9466789 0.9471055 0.9335824
+#> 1         1.0             <NA> prevalence 0.2082591 0.2080709 0.1894639
+#> 2         1.0             <NA>      Se[A] 0.8766916 0.8787604 0.8275592
+#> 3         1.0             <NA>      Sp[A] 0.8435308 0.8436813 0.8243379
+#> 4         1.0             <NA>     PPV[A] 0.5957089 0.5956340 0.5566423
+#> 5         1.0             <NA>     NPV[A] 0.9628877 0.9637045 0.9462999
+#> 6         1.0             <NA>      Se[B] 0.7660388 0.7674710 0.7128168
+#> 7         1.0             <NA>      Sp[B] 0.9449274 0.9451267 0.9332963
+#> 8         1.0             <NA>     PPV[B] 0.7852859 0.7857561 0.7438623
+#> 9         1.0             <NA>     NPV[B] 0.9387846 0.9393241 0.9219595
+#> 10        1.5             <NA> prevalence 0.2048607 0.2048074 0.1866747
+#> 11        1.5             <NA>      Se[A] 0.8859295 0.8875585 0.8442745
+#> 12        1.5             <NA>      Sp[A] 0.8428676 0.8430644 0.8235968
+#> 13        1.5             <NA>     PPV[A] 0.5922506 0.5921630 0.5533201
+#> 14        1.5             <NA>     NPV[A] 0.9662589 0.9668728 0.9526021
+#> 15        1.5             <NA>      Se[B] 0.7767527 0.7778502 0.7276724
+#> 16        1.5             <NA>      Sp[B] 0.9446816 0.9448851 0.9331473
+#> 17        1.5             <NA>     PPV[B] 0.7833988 0.7839084 0.7422908
+#> 18        1.5             <NA>     NPV[B] 0.9425681 0.9429381 0.9278176
+#> 19        2.0             <NA> prevalence 0.2030310 0.2030144 0.1852600
+#> 20        2.0             <NA>      Se[A] 0.8908323 0.8920983 0.8525897
+#> 21        2.0             <NA>      Sp[A] 0.8424571 0.8426780 0.8231242
+#> 22        2.0             <NA>     PPV[A] 0.5902446 0.5902565 0.5511973
+#> 23        2.0             <NA>     NPV[A] 0.9680104 0.9685614 0.9557561
+#> 24        2.0             <NA>      Se[B] 0.7825439 0.7835213 0.7357278
+#> 25        2.0             <NA>      Sp[B] 0.9445141 0.9447034 0.9329883
+#> 26        2.0             <NA>     PPV[B] 0.7822419 0.7826422 0.7410765
+#> 27        2.0             <NA>     NPV[B] 0.9445694 0.9448936 0.9307915
+#> 28        3.0             <NA> prevalence 0.2010891 0.2010991 0.1833801
+#> 29        3.0             <NA>      Se[A] 0.8959658 0.8970376 0.8605835
+#> 30        3.0             <NA>      Sp[A] 0.8419779 0.8422085 0.8227530
+#> 31        3.0             <NA>     PPV[A] 0.5879970 0.5880188 0.5489491
+#> 32        3.0             <NA>     NPV[A] 0.9698169 0.9702243 0.9586910
+#> 33        3.0             <NA>      Se[B] 0.7886766 0.7893806 0.7439573
+#> 34        3.0             <NA>      Sp[B] 0.9443018 0.9445124 0.9327768
+#> 35        3.0             <NA>     PPV[B] 0.7808753 0.7813263 0.7394839
+#> 36        3.0             <NA>     NPV[B] 0.9466581 0.9469423 0.9338833
 #>        upper
-#> 1  0.2275395
-#> 2  0.9156483
-#> 3  0.8612695
-#> 4  0.6342342
-#> 5  0.9752787
-#> 6  0.8123563
-#> 7  0.9552643
-#> 8  0.8227042
-#> 9  0.9527518
-#> 10 0.2235666
-#> 11 0.9201676
-#> 12 0.8605234
-#> 13 0.6308545
-#> 14 0.9768598
-#> 15 0.8199500
-#> 16 0.9551056
-#> 17 0.8210365
-#> 18 0.9551448
-#> 19 0.2214544
-#> 20 0.9225797
-#> 21 0.8601487
-#> 22 0.6287071
-#> 23 0.9777076
-#> 24 0.8241869
-#> 25 0.9549732
-#> 26 0.8201899
-#> 27 0.9564633
-#> 28 0.2193333
-#> 29 0.9255052
-#> 30 0.8597946
-#> 31 0.6264751
-#> 32 0.9787697
-#> 33 0.8289792
-#> 34 0.9547125
-#> 35 0.8188682
-#> 36 0.9579274
+#> 1  0.2274110
+#> 2  0.9158974
+#> 3  0.8615229
+#> 4  0.6342974
+#> 5  0.9753352
+#> 6  0.8130672
+#> 7  0.9554821
+#> 8  0.8232114
+#> 9  0.9527974
+#> 10 0.2230972
+#> 11 0.9201636
+#> 12 0.8607128
+#> 13 0.6310227
+#> 14 0.9768969
+#> 15 0.8205245
+#> 16 0.9552080
+#> 17 0.8213635
+#> 18 0.9551127
+#> 19 0.2211536
+#> 20 0.9228626
+#> 21 0.8602746
+#> 22 0.6290428
+#> 23 0.9778386
+#> 24 0.8249661
+#> 25 0.9550033
+#> 26 0.8204326
+#> 27 0.9564462
+#> 28 0.2190163
+#> 29 0.9256965
+#> 30 0.8598546
+#> 31 0.6266913
+#> 32 0.9788624
+#> 33 0.8298329
+#> 34 0.9547948
+#> 35 0.8192041
+#> 36 0.9578842
 # }
 ```

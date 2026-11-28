@@ -54,7 +54,10 @@ created directly: the concrete models are <code><a href="saturated.html">saturat
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">accuracy_model</span><span class="op">(</span>verification <span class="op">=</span> <span class="fu"><a href="verification_mechanism.html">verification_mechanism</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">accuracy_model</span><span class="op">(</span></span>
+<span>  verification <span class="op">=</span> <span class="fu"><a href="verification_mechanism.html">verification_mechanism</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  reference <span class="op">=</span> <span class="fu"><a href="reference_standard.html">reference_standard</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -65,14 +68,22 @@ created directly: the concrete models are <code><a href="saturated.html">saturat
 <dd><p>Verification mechanism: an object created with <code><a href="mar.html">mar()</a></code>
 or <code><a href="mnar.html">mnar()</a></code>.</p></dd>
 
+
+<dt id="arg-reference">reference<a class="anchor" aria-label="anchor" href="#arg-reference"></a></dt>
+<dd><p>Reference standard: an object created with <code><a href="perfect.html">perfect()</a></code> or
+<code><a href="imperfect.html">imperfect()</a></code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Every model has the property <code>verification</code>, an object of class
 <code>verification_mechanism</code> (<code><a href="mar.html">mar()</a></code> or <code><a href="mnar.html">mnar()</a></code>) that states how the
 probability of being verified depends on the test results and on the
-disease status. A model object holds the priors and the verification
-mechanism; the data are supplied to <code><a href="baysesp.html">baysesp()</a></code>, which fits the model.</p>
+disease status. Every model also has the property <code>reference</code>, an object of
+class <code>reference_standard</code> (<code><a href="perfect.html">perfect()</a></code> or <code><a href="imperfect.html">imperfect()</a></code>) that states the
+accuracy of the reference standard. A model object holds the priors, the
+verification mechanism and the reference standard; the data are supplied to
+<code><a href="baysesp.html">baysesp()</a></code>, which fits the model.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

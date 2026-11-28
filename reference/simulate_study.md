@@ -3,10 +3,11 @@
 Generates individual data for a study in which `K` binary tests are
 applied to all subjects, but only some of them are verified by the
 reference standard. For each subject the disease status is drawn first,
-then the `K` test results and finally the verification, which depends on
-the response profile (the vector of test results) and, when `odds_ratio`
-is not 1, also on the disease status. Useful for examples, tests and
-simulation studies.
+then the `K` test results, the verification, which depends on the
+response profile (the vector of test results) and, when `odds_ratio` is
+not 1, also on the disease status, and finally the result of the
+reference standard, which may misclassify. Useful for examples, tests
+and simulation studies.
 
 ## Usage
 
@@ -18,7 +19,9 @@ simulate_study(
   specificity,
   verification_prob,
   odds_ratio = 1,
-  dependence = independence()
+  dependence = independence(),
+  reference_sensitivity = 1,
+  reference_specificity = 1
 )
 ```
 
@@ -38,7 +41,7 @@ simulate_study(
   1\]\\, one element per test, of length `K >= 1`. No default. The names
   of `sensitivity`, if present, become the names of the test columns of
   the output; if it has no names, the tests are called `T1`, ..., `TK`.
-  The names `verified` and `disease` are not allowed.
+  The names `verified`, `disease` and `reference` are not allowed.
 
 - specificity:
 
@@ -81,12 +84,26 @@ simulate_study(
   Whatever the mechanism, `sensitivity` and `specificity` remain the
   marginal sensitivity and specificity of each test.
 
+- reference_sensitivity, reference_specificity:
+
+  Sensitivity and specificity of the reference standard: each a single
+  number in \\\[0, 1\]\\, the same for all response profiles, or a
+  vector of length \\2^K\\ with one number per profile, in the binary
+  order of `verification_prob`. In every profile the sum of the two must
+  be greater than 1. Default `1` for both, a reference standard without
+  errors.
+
 ## Value
 
 A data frame with one row per subject and the following columns: one 0/1
 column for each test, always observed, named as described in
-`sensitivity`; `verified` (0/1); `disease` (0/1 for verified subjects,
-`NA` for unverified subjects).
+`sensitivity`; `verified` (0/1); `disease`, the disease status (0/1 for
+verified subjects, `NA` for unverified subjects), which an actual study
+does not observe when the reference standard can misclassify;
+`reference`, the result of the reference standard (0/1 for verified
+subjects, `NA` for unverified subjects). With the default
+`reference_sensitivity = 1` and `reference_specificity = 1` the columns
+`disease` and `reference` are equal.
 
 ## Details
 
@@ -102,7 +119,14 @@ For each subject the function simulates:
   between tests below);
 
 - the verification \\V\\, Bernoulli with probability \\\lambda\_{t,d} =
-  P(V = 1 \mid T = t, D = d)\\.
+  P(V = 1 \mid T = t, D = d)\\;
+
+- the result \\R\\ of the reference standard, Bernoulli with probability
+  \\s\_{1,t} = P(R = 1 \mid D = 1, T = t)\\ = `reference_sensitivity`
+  for a diseased subject with profile \\t\\ and \\s\_{0,t} = P(R = 1
+  \mid D = 0, T = t)\\ = 1 - `reference_specificity` for a healthy one.
+  With the defaults, both 1, the reference standard has no errors and
+  \\R = D\\.
 
 The verification probability of a healthy subject with profile \\t\\ is
 \\\lambda\_{t,0}\\ = `verification_prob` for that profile. The
@@ -225,13 +249,13 @@ d <- simulate_study(n = 500, prevalence = 0.2,
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0.1, 0.9, 0.9, 1))
 head(d)
-#>   A B verified disease
-#> 1 0 0        0      NA
-#> 2 0 0        0      NA
-#> 3 0 0        0      NA
-#> 4 1 0        1       1
-#> 5 0 0        0      NA
-#> 6 0 1        1       1
+#>   A B verified disease reference
+#> 1 0 0        0      NA        NA
+#> 2 0 0        0      NA        NA
+#> 3 0 0        0      NA        NA
+#> 4 1 0        1       1         1
+#> 5 0 0        0      NA        NA
+#> 6 0 1        1       1         1
 # proportion of verified subjects by profile
 tapply(d$verified, paste(d$A, d$B), mean)
 #>       0 0       0 1       1 0       1 1 
@@ -269,6 +293,19 @@ d_mnar <- simulate_study(n = 5000, prevalence = 0.2,
 mean(d_mnar$disease, na.rm = TRUE)   # well above the prevalence 0.2
 #> [1] 0.3348066
 
+# An imperfect reference standard: sensitivity 0.9 and specificity 0.95
+d_ref <- simulate_study(n = 5000, prevalence = 0.2,
+                        sensitivity = c(A = 0.9, B = 0.7),
+                        specificity = c(A = 0.85, B = 0.95),
+                        verification_prob = 1,
+                        reference_sensitivity = 0.9,
+                        reference_specificity = 0.95)
+table(disease = d_ref$disease, reference = d_ref$reference)
+#>        reference
+#> disease    0    1
+#>       0 3836  220
+#>       1   96  848
+
 # Three tests without names: the columns are called T1, T2, T3, and there
 # are 2^3 = 8 profiles, so verification_prob has 8 values
 d3 <- simulate_study(n = 500, prevalence = 0.1,
@@ -276,7 +313,7 @@ d3 <- simulate_study(n = 500, prevalence = 0.1,
                      specificity = c(0.9, 0.9, 0.95),
                      verification_prob = c(0.05, rep(0.8, 6), 1))
 names(d3)
-#> [1] "T1"       "T2"       "T3"       "verified" "disease" 
+#> [1] "T1"        "T2"        "T3"        "verified"  "disease"   "reference"
 
 # Three tests dependent given the disease: among the diseased tests A and B
 # share a latent severity, C much less; among the healthy only A and B
@@ -290,10 +327,10 @@ d_dep <- simulate_study(n = 5000, prevalence = 0.2,
                           healthy_loadings = c(0.5, 0.5, 0)))
 sick <- which(d_dep$disease == 1)
 cor(d_dep[sick, c("A", "B", "C")])
-#>            A          B          C
-#> A 1.00000000 0.10113242 0.02708195
-#> B 0.10113242 1.00000000 0.07264363
-#> C 0.02708195 0.07264363 1.00000000
+#>            A          B           C
+#> A  1.0000000 0.20883406 -0.03205150
+#> B  0.2088341 1.00000000  0.07888952
+#> C -0.0320515 0.07888952  1.00000000
 
 # Correlation 0.4 between every pair of tests among the diseased and -0.2
 # among the healthy

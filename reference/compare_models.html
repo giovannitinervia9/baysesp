@@ -80,11 +80,15 @@ different data give an error.</p></dd>
 
 <dt id="arg-refit">refit<a class="anchor" aria-label="anchor" href="#arg-refit"></a></dt>
 <dd><p><code>TRUE</code> or <code>FALSE</code>, a single value. With <code>TRUE</code> (default), for
-the log-linear and random effects models, each cell with Pareto
+the models whose leave-one-out is estimated by PSIS (the log-linear and
+random effects models, and the saturated model with priors on the
+accuracy of the reference standard), each cell with Pareto
 \(k &gt; 0.7\) is estimated exactly with a new fit; with <code>FALSE</code>, no new
 fit is run and a warning lists the models with unreliable cells. A new
-fit is also skipped, with a warning, when with <code>verification = mnar()</code>
-leaving out the subject would leave its profile with no verified subject.</p></dd>
+fit is also skipped, with a warning, when leaving out the subject would
+leave its profile with no verified subject (with <code>verification = mnar()</code>
+or in the saturated model) or, with <code>verification = mnar()</code>, every subject
+verified.</p></dd>
 
 
 <dt id="arg-verified-prior">verified_prior<a class="anchor" aria-label="anchor" href="#arg-verified-prior"></a></dt>
@@ -113,11 +117,13 @@ standard error <code>se_diff</code>, <code>p_loo</code> (effective number of par
 log predictive density of the data minus <code>elpd_loo</code>), <code>elpd_waic</code> and
 <code>p_waic</code>, <code>loo_method</code> (<code>"exact"</code>, <code>"psis"</code> or <code>"psis"</code> followed by the
 number of new fits), <code>high_k</code> (number of cells with Pareto
-\(k &gt; 0.7\); <code>NA</code> for the saturated model, whose leave-one-out is
-exact and has no Pareto \(k\), printed as <code>-</code>) and <code>ppc_pvalue</code> (the
+\(k &gt; 0.7\); <code>NA</code> when the leave-one-out is exact and has no Pareto
+\(k\), printed as <code>-</code>: the saturated model with a perfect reference
+standard or with fixed values of its accuracy) and <code>ppc_pvalue</code> (the
 p-value of the chi-square discrepancy).</p></li>
 <li><p><code>checks</code>: one row per model and cell, with <code>model</code>, <code>profile</code> (written
-as <code>"(0,1)"</code>), <code>cell</code> (<code>"diseased"</code>, <code>"healthy"</code> or <code>"unverified"</code>),
+as <code>"(0,1)"</code>), <code>cell</code> (<code>"positive"</code> or <code>"negative"</code>, the verified
+subjects with a positive or negative reference result, or <code>"unverified"</code>),
 <code>observed</code> (the count), <code>expected</code> (posterior predictive mean of the
 count), <code>lower</code> and <code>upper</code> (interval of the replicated count with
 probability <code>level</code>) and <code>p_value</code> (two-sided posterior predictive
@@ -137,6 +143,16 @@ a probability: with prevalence \(\pi\), distributions of the profiles
 $$P(t, V = 1, D = d) = \pi_d\, \theta_{d,t}\, \lambda_{t,d}, \qquad
 P(t, V = 0) = \sum_d \pi_d\, \theta_{d,t}\, (1 - \lambda_{t,d}),$$
 with \(\pi_1 = \pi\) and \(\pi_0 = 1 - \pi\).</p>
+<p>With <code>reference = imperfect()</code> the verified cells are the subjects with a
+positive and with a negative result of the reference standard \(R\), and
+$$P(t, V = 1, R = r) = \sum_d \pi_d\, \theta_{d,t}\, s_{d,t}^r (1 - s_{d,t})^{1 - r} \lambda_{t,d},$$
+where \(s_{d,t} = P(R = 1 \mid D = d, T = t)\); with a perfect reference
+standard \(R = D\). In the cells of the result, <code>"positive"</code> and
+<code>"negative"</code> are the verified subjects with each reference result. In the
+saturated model the accuracy of the reference standard does not enter the
+likelihood: saturated models that differ only in it predict the data alike
+(with fixed values, up to the restriction of the proportion of positive
+reference results to the values they allow).</p>
 <p><strong>The part of verification.</strong> The probability of the observed table
 includes which subjects were verified, also under <code>verification = mar()</code>,
 where this part is ignored when the model is fitted: this makes the models
@@ -183,7 +199,12 @@ prior on the logit scale (normal or Student-t) the one-dimensional marginal
 likelihoods are computed by numerical integration. The proportion of
 diseased in the never-verified profiles and the odds ratio of verification
 do not enter the likelihood of the saturated model and do not change its
-predictions.</p>
+predictions. With <code>reference = imperfect()</code>, the proportion of positive
+reference results among the verified takes the place of \(\phi^{(1)}_t\):
+with fixed values of the reference accuracy it is restricted to the values
+they allow, and the predictions are still exact; with priors on the
+reference accuracy they are estimated by PSIS-LOO, as for the structured
+models.</p>
 <p>For the log-linear and random effects models, leave-one-out is estimated by
 Pareto smoothed importance sampling (PSIS-LOO) from the posterior draws
 (Vehtari et al., 2024). The estimated shape \(k\) of the Pareto
@@ -217,7 +238,10 @@ proportion of diseased in the never-verified profiles
 (<code>verification = mar()</code> or <code>verification = mnar()</code>) or in their own
 <code>verified_prior</code>, replaced here by the common one, give the same
 probability to the observed data: the comparison cannot tell them apart, and
-a warning says so. The effect of these choices is shown by varying them,
+a warning says so. The accuracy of the reference standard is not
+identified either: saturated models that differ only in it give nearly the
+same probability to the data, unless an assumed accuracy excludes the
+proportions of positive reference results that the data show. The effect of these choices is shown by varying them,
 as <code><a href="sensitivity_analysis.html">sensitivity_analysis()</a></code> does. In the same way, a structured model that
 predicts the observed cells well is not confirmed in what it assumes about
 the unobserved disease status of the unverified subjects.</p>
@@ -242,7 +266,7 @@ the unobserved disease status of the unverified subjects.</p>
 <span class="r-in"><span>                    sensitivity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.9</span>, B <span class="op">=</span> <span class="fl">0.8</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                    specificity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.85</span>, B <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                    verification_prob <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.2</span>, <span class="fl">0.9</span>, <span class="fl">0.9</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="baysesp_data.html">baysesp_data</a></span><span class="op">(</span><span class="va">d</span>, tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>, verified <span class="op">=</span> <span class="st">"verified"</span>, disease <span class="op">=</span> <span class="st">"disease"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="baysesp_data.html">baysesp_data</a></span><span class="op">(</span><span class="va">d</span>, tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>, verified <span class="op">=</span> <span class="st">"verified"</span>, reference <span class="op">=</span> <span class="st">"reference"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="baysesp.html">baysesp</a></span><span class="op">(</span><span class="va">d</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">fit_ci</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit</span>, model <span class="op">=</span> <span class="fu"><a href="loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">cmp</span> <span class="op">&lt;-</span> <span class="fu">compare_models</span><span class="op">(</span>saturated <span class="op">=</span> <span class="va">fit</span>, independence <span class="op">=</span> <span class="va">fit_ci</span><span class="op">)</span></span></span>
@@ -250,14 +274,14 @@ the unobserved disease status of the unverified subjects.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Expected log predictive density of a new subject (leave-one-out)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  model        elpd_loo se_loo elpd_diff se_diff p_loo</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  independence -1572.98  32.91      0.00    0.00  7.87</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  saturated    -1573.28  32.86     -0.30    0.76  8.93</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  independence -1573.04  32.91      0.00    0.00  7.92</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  saturated    -1573.28  32.86     -0.24    0.76  8.94</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Reliability of the estimates and fit to the data</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  model        loo_method high_k elpd_waic p_waic ppc_pvalue</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  independence psis            0  -1572.96   7.86       0.53</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  saturated    exact           -  -1573.32   8.98       0.49</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  independence psis            0  -1573.02   7.91       0.50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  saturated    exact           -  -1573.33   9.00       0.50</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> elpd_diff: difference from the first model, with standard error se_diff.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> high_k: cells with Pareto k &gt; 0.7 (- for exact leave-one-out, which has no k).</span>

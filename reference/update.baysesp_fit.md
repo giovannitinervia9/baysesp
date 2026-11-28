@@ -30,9 +30,11 @@ update(object, model = object@model, ...)
   [`loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.md)
   or
   [`random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.md),
-  with its priors and its verification mechanism (`verification = mar()`
-  or `verification = mnar()`). Default `object@model`, the model of
-  `object`, which fits the same model again.
+  with its priors, its verification mechanism (`verification = mar()` or
+  `verification = mnar()`) and its reference standard
+  (`reference = perfect()` or `reference = imperfect()`). Default
+  `object@model`, the model of `object`, which fits the same model
+  again.
 
 - ...:
 
@@ -63,7 +65,7 @@ d <- simulate_study(n = 1000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0.2, 0.9, 0.9, 1))
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 fit <- baysesp(d, seed = 1)
 fit_ci <- update(fit, model = loglinear(interaction_order = 1))
 fit_ci

@@ -6,9 +6,11 @@ First release.
 
 - [`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md)
   prepares individual or aggregated data on one or more binary tests,
-  verification status and disease status;
+  the result of the reference standard and, optionally, the verification
+  status (a missing reference result means not verified);
   [`simulate_study()`](https://giovannitinervia9.github.io/baysesp/reference/simulate_study.md)
-  simulates partially verified studies with known accuracy.
+  simulates partially verified studies with known accuracy of the tests
+  and of the reference standard.
 - [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
   fits the models in Stan, with the precompiled
   [rstan](https://mc-stan.org/rstan/) models by default or with
@@ -27,7 +29,24 @@ First release.
 - Verification at random
   ([`mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.md))
   or depending on the disease
-  ([`mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.md)).
+  ([`mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.md));
+  complete verification is recognised from the data.
+- Reference standard without errors
+  ([`perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.md),
+  the default) or with errors
+  ([`imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.md)),
+  in all three models: known sensitivity and specificity, or priors on
+  them, the same in every profile, depending on each test
+  (`dependence = "test"`) or varying across profiles with a hierarchical
+  prior (`dependence = "profile"`).
+  [`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.md)
+  gives the values of the reference accuracy compatible with the data,
+  [`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.md)
+  its values by profile, and `sensitivity_analysis(reference = )` with
+  [`reference_grid()`](https://giovannitinervia9.github.io/baysesp/reference/reference_grid.md)
+  and
+  [`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.md)
+  show how the results change with it.
 - Priors:
   [`prior_beta()`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.md),
   [`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.md),

@@ -20,7 +20,8 @@ test_accuracy(fit, level = 0.95)
 
 - level:
 
-  Probability of the credible intervals.
+  Probability of the equal-tailed credible intervals, a single number in
+  (0, 1). Default `0.95`.
 
 ## Value
 
@@ -28,8 +29,20 @@ A data frame with one row per quantity and columns `quantity`, `mean`,
 `median`, `lower` and `upper` (equal-tailed credible interval) and
 `identified`: `TRUE` if the quantity is estimated from the data alone,
 `FALSE` if it also depends on the prior of a parameter that the data
-cannot estimate (the proportion of diseased in never-verified profiles)
-(Buzoianu and Kadane, 2008; Gustafson, 2015).
+cannot estimate (the proportion of diseased in never-verified profiles,
+the odds ratio of verification with `verification = mnar()`, the
+accuracy of the reference standard with `reference = imperfect()`) or on
+the value fixed for it (Buzoianu and Kadane, 2008; Gustafson, 2015).
+With `reference = perfect()` and `verification = mar()` the reference
+standard is assumed to have no errors; this assumption is not counted in
+`identified`. With `reference = imperfect()` and priors on its
+sensitivity and specificity, the table ends with the rows
+`Se[reference]` and `Sp[reference]`: the posterior of the sensitivity
+\\\sum_t \theta\_{1,t}\\ s\_{1,t}\\ and of the specificity \\\sum_t
+\theta\_{0,t}\\ (1 - s\_{0,t})\\ of the reference standard, where
+\\s\_{d,t} = P(R = 1 \mid D = d, T = t)\\ is the probability of a
+positive reference result in class \\d\\ and profile \\t\\. With fixed
+values these rows are left out, since they are the fixed values.
 
 ## Details
 
@@ -126,17 +139,17 @@ d <- simulate_study(n = 1000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0.2, 0.9, 0.9, 1))
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 test_accuracy(baysesp(d, seed = 1), level = 0.9)
 #>     quantity      mean    median     lower     upper identified
-#> 1 prevalence 0.2032967 0.2029564 0.1818824 0.2254947       TRUE
-#> 2      Se[A] 0.8949437 0.8973944 0.8506317 0.9317398       TRUE
-#> 3      Sp[A] 0.8497024 0.8498352 0.8282673 0.8705420       TRUE
-#> 4     PPV[A] 0.6030221 0.6031086 0.5549486 0.6504706       TRUE
-#> 5     NPV[A] 0.9693508 0.9702629 0.9548735 0.9804861       TRUE
-#> 6      Se[B] 0.7975647 0.7987924 0.7438641 0.8461167       TRUE
-#> 7      Sp[B] 0.9472373 0.9474472 0.9336387 0.9597483       TRUE
-#> 8     PPV[B] 0.7940863 0.7951280 0.7451814 0.8409058       TRUE
-#> 9     NPV[B] 0.9482413 0.9488913 0.9328772 0.9616369       TRUE
+#> 1 prevalence 0.2031710 0.2027093 0.1824208 0.2255902       TRUE
+#> 2      Se[A] 0.8953101 0.8976383 0.8533563 0.9307750       TRUE
+#> 3      Sp[A] 0.8493657 0.8495990 0.8263544 0.8715102       TRUE
+#> 4     PPV[A] 0.6025216 0.6018577 0.5548970 0.6514233       TRUE
+#> 5     NPV[A] 0.9694884 0.9703081 0.9560832 0.9802604       TRUE
+#> 6      Se[B] 0.7981176 0.7998641 0.7448990 0.8465211       TRUE
+#> 7      Sp[B] 0.9471236 0.9475374 0.9329783 0.9597028       TRUE
+#> 8     PPV[B] 0.7937580 0.7946456 0.7443705 0.8395259       TRUE
+#> 9     NPV[B] 0.9484167 0.9489920 0.9336138 0.9619803       TRUE
 # }
 ```

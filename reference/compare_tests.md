@@ -25,7 +25,8 @@ compare_tests(fit, first, second, level = 0.95)
 
 - level:
 
-  Probability of the credible intervals.
+  Probability of the equal-tailed credible intervals, a single number in
+  (0, 1). Default `0.95`.
 
 ## Value
 
@@ -97,6 +98,10 @@ is positive, or that a ratio is greater than 1. \\P(rTPR \> 1)\\ equals
 \\P(\Delta Se \> 0)\\, and \\P(rFPR \> 1)\\ equals \\P(\Delta Sp \<
 0)\\.
 
+What follows holds with `verification = mar()` and
+`reference = perfect()`; otherwise every difference and ratio depends on
+a parameter that is not identified, and `identified` is `FALSE`.
+
 When some profile is never verified, the differences depend on the prior
 of its proportion of diseased (Gustafson, 2015), but the ratios do not,
 as long as neither rule declares a never-verified profile positive
@@ -144,33 +149,33 @@ d <- simulate_study(n = 1000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0.2, 0.9, 0.9, 1))
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 fit <- baysesp(d, seed = 1)
 compare_tests(fit, "A", "B")
 #>                quantity          mean        median       lower       upper
-#> 1         Se[A] - Se[B]  0.0973789883  0.0964292438  0.02417792  0.17155312
-#> 2         Sp[A] - Sp[B] -0.0975348395 -0.0975532413 -0.12736462 -0.06761717
-#> 3 Youden[A] - Youden[B] -0.0001558511 -0.0003221472 -0.08388671  0.08097892
-#> 4       TPR[A] / TPR[B]  1.1237196494  1.1211319813  1.02874656  1.23025364
-#> 5       FPR[A] / FPR[B]  2.9172331397  2.8595559824  2.04731457  4.08945916
+#> 1         Se[A] - Se[B]  0.0971924905  0.0968264766  0.02312290  0.17134736
+#> 2         Sp[A] - Sp[B] -0.0977579092 -0.0976708864 -0.12840234 -0.06640411
+#> 3 Youden[A] - Youden[B] -0.0005654187 -0.0008964143 -0.08319094  0.08147552
+#> 4       TPR[A] / TPR[B]  1.1233620865  1.1211860550  1.02734408  1.22883198
+#> 5       FPR[A] / FPR[B]  2.9187671834  2.8587468330  2.03036029  4.13147228
 #>   identified probability
-#> 1       TRUE     0.99625
+#> 1       TRUE     0.99375
 #> 2       TRUE     0.00000
-#> 3       TRUE     0.49775
-#> 4       TRUE     0.99625
+#> 3       TRUE     0.48850
+#> 4       TRUE     0.99375
 #> 5       TRUE     1.00000
 compare_tests(fit, any_positive(), "A")
 #>                           quantity        mean      median        lower
-#> 1         Se[any positive] - Se[A]  0.09420604  0.09248344  0.056695901
-#> 2         Sp[any positive] - Sp[A] -0.04598212 -0.04553350 -0.061961373
-#> 3 Youden[any positive] - Youden[A]  0.04822392  0.04719800  0.006315887
-#> 4       TPR[any positive] / TPR[A]  1.10589169  1.10319126  1.061246362
-#> 5       FPR[any positive] / FPR[A]  1.30868275  1.30382676  1.206844399
+#> 1         Se[any positive] - Se[A]  0.09419667  0.09249847  0.058083193
+#> 2         Sp[any positive] - Sp[A] -0.04597874 -0.04566455 -0.061578448
+#> 3 Youden[any positive] - Youden[A]  0.04821793  0.04709354  0.007320305
+#> 4       TPR[any positive] / TPR[A]  1.10580363  1.10325823  1.062293647
+#> 5       FPR[any positive] / FPR[A]  1.30816914  1.30383827  1.205188936
 #>         upper identified probability
-#> 1  0.13898661       TRUE       1.000
-#> 2 -0.03252576       TRUE       0.000
-#> 3  0.09598884       TRUE       0.991
-#> 4  1.16270481       TRUE       1.000
-#> 5  1.43781302       TRUE       1.000
+#> 1  0.13915867       TRUE     1.00000
+#> 2 -0.03252189       TRUE     0.00000
+#> 3  0.09537493       TRUE     0.99225
+#> 4  1.16374421       TRUE     1.00000
+#> 5  1.44081205       TRUE     1.00000
 # }
 ```

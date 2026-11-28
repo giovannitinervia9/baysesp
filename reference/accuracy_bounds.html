@@ -51,7 +51,14 @@ diseased subjects in the response profiles that are never verified.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">accuracy_bounds</span><span class="op">(</span><span class="va">fit</span>, rules <span class="op">=</span> <span class="va">fit</span><span class="op">@</span><span class="va">data</span><span class="op">@</span><span class="va">tests</span>, odds_ratio <span class="op">=</span> <span class="cn">NULL</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">accuracy_bounds</span><span class="op">(</span></span>
+<span>  <span class="va">fit</span>,</span>
+<span>  rules <span class="op">=</span> <span class="va">fit</span><span class="op">@</span><span class="va">data</span><span class="op">@</span><span class="va">tests</span>,</span>
+<span>  odds_ratio <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  reference_sensitivity <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  reference_specificity <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  level <span class="op">=</span> <span class="fl">0.95</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -59,7 +66,11 @@ diseased subjects in the response profiles that are never verified.</p>
 
 
 <dl><dt id="arg-fit">fit<a class="anchor" aria-label="anchor" href="#arg-fit"></a></dt>
-<dd><p>A model fitted with <code><a href="baysesp.html">baysesp()</a></code> and <code><a href="saturated.html">saturated()</a></code>.</p></dd>
+<dd><p>A model fitted with <code><a href="baysesp.html">baysesp()</a></code> and <code><a href="saturated.html">saturated()</a></code>, with
+<code>reference = perfect()</code>: the accuracy of the reference standard is given
+here, not in the model. A model fitted with <code>reference = imperfect()</code>
+restricts the proportions of positive reference results to the values
+compatible with its reference standard, so it is not accepted.</p></dd>
 
 
 <dt id="arg-rules">rules<a class="anchor" aria-label="anchor" href="#arg-rules"></a></dt>
@@ -70,16 +81,25 @@ individual tests.</p></dd>
 <dt id="arg-odds-ratio">odds_ratio<a class="anchor" aria-label="anchor" href="#arg-odds-ratio"></a></dt>
 <dd><p>The odds ratio of verification between diseased and
 healthy subjects with the same response profile, \(\exp(\beta)\): a
-single positive number (one value only; to compare several values, call
-the function once for each). 1 means that verification does not depend on
+single positive number, or, in <code>accuracy_bounds()</code> only, an interval
+<code>c(lower, upper)</code> over which the bounds are taken. 1 means that verification does not depend on
 the disease status (missing at random); values above 1 mean that the
 diseased are verified more often. The default, <code>NULL</code>, uses 1 for a model
 fitted with <code>verification = mar()</code>, and gives an error for a model fitted
 with <code>verification = mnar()</code>, for which a value must be given.</p></dd>
 
 
+<dt id="arg-reference-sensitivity-reference-specificity">reference_sensitivity, reference_specificity<a class="anchor" aria-label="anchor" href="#arg-reference-sensitivity-reference-specificity"></a></dt>
+<dd><p>Sensitivity and
+specificity of the reference standard (<code>accuracy_bounds()</code> only): each a
+single number in (0, 1], an interval <code>c(lower, upper)</code>, or <code>NULL</code> (the
+default), which means 1, a reference standard without errors. Use
+<code>c(0, 1)</code> for every value compatible with the data.</p></dd>
+
+
 <dt id="arg-level">level<a class="anchor" aria-label="anchor" href="#arg-level"></a></dt>
-<dd><p>Probability of the credible intervals.</p></dd>
+<dd><p>Probability of the equal-tailed credible intervals, a single
+number in (0, 1). Default <code>0.95</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -100,9 +120,12 @@ They do not depend on the prior. Wide bounds mean that the absolute accuracy
 is mostly determined by the assumption on the never-verified profiles.</p>
 <p>The bounds also depend on the odds ratio of verification between diseased
 and healthy subjects with the same profile, which the data cannot estimate
-either: they are computed for one fixed value, <code>odds_ratio</code> (by default 1,
-verification that does not depend on the disease). Call the function again
-with other values to see how the bounds move.</p>
+either: they are computed for one fixed value of <code>odds_ratio</code> (by default 1,
+verification that does not depend on the disease), or over an interval of
+values. They can also take into account a reference standard that
+misclassifies, with <code>reference_sensitivity</code> and <code>reference_specificity</code>.
+The result gives, for each quantity, the posterior medians of its two
+bounds and a credible region for the interval between them.</p>
 <p><strong>Bounds</strong>. Let
 \(\psi_t = P(D = 1 \mid T = t)\) be the proportion of diseased in profile
 \(t\) and \(\omega_t = P(T = t)\) its frequency. For a profile with
@@ -132,6 +155,30 @@ so they have a posterior distribution: the result gives their posterior
 medians and a credible region that contains the whole identification
 interval with probability at least <code>level</code> (Gustafson, 2015). For rules that declare a
 never-verified profile positive the bounds are <code>NA</code>.</p>
+<p><strong>Imperfect reference standard.</strong> When the reference standard can
+misclassify, with the same sensitivity \(Se_{Ref}\) and specificity
+\(Sp_{Ref}\) in every profile, the data estimate the proportion
+\(\rho_t\) of positive reference results among the verified subjects of
+each profile, and the proportion of diseased among them is
+\(\phi_t = (\rho_t - 1 + Sp_{Ref}) / (Se_{Ref} + Sp_{Ref} - 1)\). The
+bounds are then the smallest and largest value of each quantity when, at
+the same time, the proportion of diseased in the never-verified profiles
+ranges from 0 to 1, \((Se_{Ref}, Sp_{Ref})\) ranges over the values
+compatible with the data,
+\(Se_{Ref} \ge \max_t \rho_t\) and \(Sp_{Ref} \ge 1 - \min_t \rho_t\)
+(see <code><a href="reference_bounds.html">reference_bounds()</a></code>), restricted to the intervals
+<code>reference_sensitivity</code> and <code>reference_specificity</code>, and the odds ratio
+ranges over <code>odds_ratio</code>. Every quantity is monotone in the proportion of
+diseased of each never-verified profile, so the extremes are at 0 or 1.
+With <code>odds_ratio = 1</code> each quantity is a ratio of two linear functions of
+\(Se_{Ref}\) and \(1 - Sp_{Ref}\), so the extremes are at the four
+corners of the rectangle of their values. With another odds ratio, or an
+interval, the extremes can be inside the box: they are found, for every
+posterior draw, by evaluating the quantity on a coarse grid of the box and
+refining the best point with a local optimization (<code><a href="https://rdrr.io/r/stats/optim.html" class="external-link">stats::optim()</a></code>). This
+takes about a minute for 4000 draws. Draws for which no value of the
+reference accuracy within the intervals given is compatible with the data
+are left out, with a warning.</p>
 <p>The accuracy is defined for a <em>rule</em> \(R\), which declares a subject
 positive or negative from the response profile \(t\), the vector of the
 results of the tests: \(r_R(t) = 1\) if the profile is declared positive,
@@ -158,9 +205,6 @@ subject, and change with the prevalence of the population. For combined
 rules, such as <code><a href="any_positive.html">any_positive()</a></code>, the accuracy depends on the joint
 distribution of the tests, not only on their individual sensitivities and
 specificities (Torrance-Rynard and Walter, 1997; Vacek, 1985).</p>
-<p>Each quantity is computed from every posterior draw of \(\pi\),
-\(\theta_0\) and \(\theta_1\). The results report its posterior mean
-and median and an equal-tailed credible interval with probability <code>level</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -183,23 +227,23 @@ and median and an equal-tailed credible interval with probability <code>level</c
 <span class="r-in"><span>                    sensitivity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.9</span>, B <span class="op">=</span> <span class="fl">0.8</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                    specificity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.85</span>, B <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                    verification_prob <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.9</span>, <span class="fl">0.9</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="baysesp_data.html">baysesp_data</a></span><span class="op">(</span><span class="va">d</span>, tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>, verified <span class="op">=</span> <span class="st">"verified"</span>, disease <span class="op">=</span> <span class="st">"disease"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="baysesp_data.html">baysesp_data</a></span><span class="op">(</span><span class="va">d</span>, tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>, verified <span class="op">=</span> <span class="st">"verified"</span>, reference <span class="op">=</span> <span class="st">"reference"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="baysesp.html">baysesp</a></span><span class="op">(</span><span class="va">d</span>, <span class="fu"><a href="saturated.html">saturated</a></span><span class="op">(</span>unverified_prevalence_prior <span class="op">=</span> <span class="fu"><a href="elicit_beta.html">elicit_beta</a></span><span class="op">(</span><span class="fl">0.03</span>, <span class="fl">0.06</span><span class="op">)</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>               seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">accuracy_bounds</span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     quantity lower_bound upper_bound     lower     upper</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 prevalence   0.1998029   0.8397389 0.1825565 0.8555800</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2      Se[A]   0.2150756   0.9045453 0.1958355 0.9325346</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3      Sp[A]   0.2154108   0.8429136 0.1716957 0.8601760</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4      Se[B]   0.1912372   0.8044312 0.1726520 0.8420550</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5      Sp[B]   0.7360968   0.9472660 0.6848990 0.9580449</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 prevalence   0.1996510   0.8396443 0.1821340 0.8556048</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2      Se[A]   0.2148271   0.9042925 0.1953914 0.9325673</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3      Sp[A]   0.2152678   0.8429320 0.1722781 0.8604884</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4      Se[B]   0.1909172   0.8044199 0.1723750 0.8423135</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5      Sp[B]   0.7366895   0.9473047 0.6866524 0.9574051</span>
 <span class="r-in"><span><span class="fu">accuracy_bounds</span><span class="op">(</span><span class="va">fit</span>, odds_ratio <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     quantity lower_bound upper_bound     lower     upper</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 prevalence   0.1965725   0.8365040 0.1795691 0.8525168</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2      Se[A]   0.2132777   0.9082051 0.1941214 0.9353522</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3      Sp[A]   0.2174917   0.8408455 0.1741221 0.8579767</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4      Se[B]   0.1906394   0.8123313 0.1721827 0.8492972</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5      Sp[B]   0.7348246   0.9461930 0.6850631 0.9568404</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 prevalence   0.1964331   0.8364446 0.1790662 0.8524752</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2      Se[A]   0.2130677   0.9079979 0.1937014 0.9354826</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3      Sp[A]   0.2171819   0.8408668 0.1754697 0.8585438</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4      Se[B]   0.1903834   0.8123386 0.1717604 0.8493934</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5      Sp[B]   0.7353439   0.9462202 0.6859756 0.9562702</span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

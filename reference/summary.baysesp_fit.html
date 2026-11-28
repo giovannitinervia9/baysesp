@@ -82,6 +82,8 @@ elements:</p><ul><li><p><code>model</code>: a description of the model, such as
 <code>"log-linear model of order 1"</code>.</p></li>
 <li><p><code>verification</code>: <code>"MAR"</code> or <code>"MNAR"</code>, followed by
 <code>"(one odds ratio per profile)"</code> with <code>by_profile = TRUE</code>.</p></li>
+<li><p><code>reference</code>: the reference standard, <code>"perfect"</code> or a description of
+<code><a href="imperfect.html">imperfect()</a></code> with its fixed values or its dependence.</p></li>
 <li><p><code>priors</code>: a data frame with the name of each argument that holds a
 prior (<code>argument</code>) and the prior (<code>prior</code>). The prior on the
 proportion of diseased in the never-verified profiles has one row per
@@ -90,7 +92,9 @@ never-verified profile, named after it, such as
 verification mechanism are included when they are used, with the name
 of the argument of <code><a href="mnar.html">mnar()</a></code>: <code>"mnar(odds_ratio_prior)"</code> with
 <code>verification = mnar()</code>, and <code>"mnar(intercepts_prior)"</code> with
-<code>verification = mnar()</code> in the log-linear and random effects models.</p></li>
+<code>verification = mnar()</code> in the log-linear and random effects models.
+The priors of <code><a href="imperfect.html">imperfect()</a></code> are named in the same way, such as
+<code>"imperfect(sensitivity_prior)"</code>.</p></li>
 <li><p><code>never_verified</code>: the never-verified profiles, written as <code>"(0,1)"</code>,
 or a character vector of length 0.</p></li>
 <li><p><code>diagnostics</code>: a one-row data frame with <code>chains</code>, <code>draws</code> (per chain),
@@ -98,6 +102,8 @@ or a character vector of length 0.</p></li>
 (number of divergent transitions; <code>NA</code> if not available).</p></li>
 <li><p><code>accuracy</code>: the result of <code><a href="test_accuracy.html">test_accuracy()</a></code>, with the odds ratio of
 verification added under <code>verification = mnar()</code>.</p></li>
+<li><p><code>note</code>: with fixed values of the sensitivity and specificity of the
+reference standard, a sentence that reports them; otherwise <code>NULL</code>.</p></li>
 <li><p><code>level</code>: the value of <code>level</code>.</p></li>
 </ul></div>
     <div class="section level2">
@@ -128,32 +134,33 @@ region of the posterior, and the draws may be biased.</p>
 <span class="r-in"><span>                    sensitivity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.9</span>, B <span class="op">=</span> <span class="fl">0.8</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                    specificity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.85</span>, B <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                    verification_prob <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.2</span>, <span class="fl">0.9</span>, <span class="fl">0.9</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="baysesp_data.html">baysesp_data</a></span><span class="op">(</span><span class="va">d</span>, tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>, verified <span class="op">=</span> <span class="st">"verified"</span>, disease <span class="op">=</span> <span class="st">"disease"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="baysesp_data.html">baysesp_data</a></span><span class="op">(</span><span class="va">d</span>, tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>, verified <span class="op">=</span> <span class="st">"verified"</span>, reference <span class="op">=</span> <span class="st">"reference"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="baysesp.html">baysesp</a></span><span class="op">(</span><span class="va">d</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Model:          saturated model, transparent parametrization</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Verification:   MAR</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Reference:      perfect</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Never verified: none</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Priors:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   frequency_prior           Dirichlet(concentration = 1)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   verified_prior            Beta(mean = 0.5, precision = 2)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   profile_prevalence_prior  Beta(mean = 0.5, precision = 1)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   frequency_prior  Dirichlet(concentration = 1)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   verified_prior   Beta(mean = 0.5, precision = 2)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   positive_prior   Beta(mean = 0.5, precision = 1)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Sampling: 4 chains x 1000 draws (rstan)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   max R-hat 1.003, min bulk ESS 2426, min tail ESS 989, divergent transitions 0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   max R-hat 1.004, min bulk ESS 3268, min tail ESS 1602, divergent transitions 0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Accuracy (95% credible intervals):</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    quantity  mean median lower upper identified</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  prevalence 0.203  0.203 0.178 0.230       TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       Se[A] 0.895  0.897 0.841 0.937       TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       Sp[A] 0.850  0.850 0.824 0.875       TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      PPV[A] 0.603  0.603 0.545 0.660       TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      NPV[A] 0.969  0.970 0.951 0.982       TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       Se[B] 0.798  0.799 0.733 0.855       TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       Sp[B] 0.947  0.947 0.930 0.962       TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      PPV[B] 0.794  0.795 0.735 0.848       TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      NPV[B] 0.948  0.949 0.929 0.964       TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  prevalence 0.203  0.203 0.179 0.230       TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       Se[A] 0.895  0.898 0.844 0.936       TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       Sp[A] 0.849  0.850 0.822 0.876       TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      PPV[A] 0.603  0.602 0.544 0.660       TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      NPV[A] 0.969  0.970 0.953 0.982       TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       Se[B] 0.798  0.800 0.736 0.855       TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       Sp[B] 0.947  0.948 0.930 0.962       TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      PPV[B] 0.794  0.795 0.734 0.848       TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      NPV[B] 0.948  0.949 0.930 0.964       TRUE</span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

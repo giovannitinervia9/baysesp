@@ -34,7 +34,8 @@ prior_posterior(fit, rules = NULL, level = 0.95, ...)
 
 - level:
 
-  Probability of the credible intervals.
+  Probability of the equal-tailed credible intervals, a single number in
+  (0, 1). Default `0.95`.
 
 - ...:
 
@@ -50,6 +51,23 @@ and `upper`. It has a
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) method.
 
 ## Details
+
+With `reference = imperfect()` and priors on the sensitivity and
+specificity of the reference standard, the same in every profile
+(`dependence = "none"`), the rows `Se[reference]` and `Sp[reference]` of
+the saturated model compare the posterior with these priors, restricted
+to \\Se_R + Sp_R \> 1\\, not with the draws of the prior fit. In the
+log-linear and random effects models, and with `dependence = "test"` or
+`"profile"`, the prior rows are the draws of the prior fit. In the
+saturated model the prior on the proportion of positive reference
+results among the verified subjects of each profile, `positive_prior`,
+restricts the joint prior to the values compatible with it: with \\J_v\\
+profiles with verified subjects and uniform `positive_prior`, the joint
+prior of the sensitivity \\Se_R\\ and specificity \\Sp_R\\ of the
+reference standard is proportional to \\p(Se_R)\\ p(Sp_R)\\ (Se_R +
+Sp_R - 1)^{J_v}\\, which favours accurate reference standards more than
+the priors given. With many subjects the posterior tends to the priors
+given, restricted to the values compatible with the data.
 
 The accuracy is defined for a *rule* \\R\\, which declares a subject
 positive or negative from the response profile \\t\\, the vector of the
@@ -127,32 +145,32 @@ d <- simulate_study(n = 2000, prevalence = 0.2,
                     sensitivity = c(A = 0.9, B = 0.8),
                     specificity = c(A = 0.85, B = 0.95),
                     verification_prob = c(0, 0.9, 0.9, 1))
-d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", disease = "disease")
+d <- baysesp_data(d, tests = c("A", "B"), verified = "verified", reference = "reference")
 fit <- baysesp(d, saturated(unverified_prevalence_prior = elicit_beta(0.03, 0.06)),
                seed = 1)
 pp <- prior_posterior(fit, seed = 1)
 pp
 #>    quantity distribution   mean median   lower  upper
-#>  prevalence        prior 0.3769 0.3525 0.05291 0.8161
-#>  prevalence    posterior 0.2191 0.2184 0.19574 0.2469
-#>       Se[A]        prior 0.6369 0.7104 0.04289 0.9901
-#>       Se[A]    posterior 0.8256 0.8293 0.73899 0.8910
-#>       Sp[A]        prior 0.5977 0.6245 0.08895 0.9856
-#>       Sp[A]    posterior 0.8388 0.8391 0.81930 0.8572
-#>      PPV[A]        prior 0.4968 0.4865 0.02429 0.9764
-#>      PPV[A]    posterior 0.5893 0.5894 0.54859 0.6287
-#>      NPV[A]        prior 0.7397 0.8227 0.16199 0.9890
-#>      NPV[A]    posterior 0.9444 0.9463 0.90977 0.9678
-#>       Se[B]        prior 0.6319 0.7031 0.04945 0.9917
-#>       Se[B]    posterior 0.7340 0.7362 0.65379 0.8005
-#>       Sp[B]        prior 0.5989 0.6344 0.08157 0.9839
-#>       Sp[B]    posterior 0.9457 0.9461 0.93364 0.9570
-#>      PPV[B]        prior 0.4937 0.4889 0.02383 0.9785
-#>      PPV[B]    posterior 0.7911 0.7917 0.74845 0.8317
-#>      NPV[B]        prior 0.7373 0.8200 0.15561 0.9901
-#>      NPV[B]    posterior 0.9265 0.9277 0.89612 0.9484
-#>        q[1]        prior 0.0303 0.0276 0.00742 0.0693
-#>        q[1]    posterior 0.0302 0.0278 0.00765 0.0671
+#>  prevalence        prior 0.3820 0.3600 0.04823 0.8220
+#>  prevalence    posterior 0.2189 0.2181 0.19446 0.2479
+#>       Se[A]        prior 0.6454 0.7213 0.04467 0.9917
+#>       Se[A]    posterior 0.8257 0.8293 0.73648 0.8921
+#>       Sp[A]        prior 0.5982 0.6280 0.08991 0.9849
+#>       Sp[A]    posterior 0.8389 0.8392 0.82007 0.8571
+#>      PPV[A]        prior 0.5016 0.4983 0.02477 0.9773
+#>      PPV[A]    posterior 0.5891 0.5887 0.55001 0.6288
+#>      NPV[A]        prior 0.7425 0.8243 0.16342 0.9894
+#>      NPV[A]    posterior 0.9445 0.9463 0.90819 0.9686
+#>       Se[B]        prior 0.6346 0.7080 0.04609 0.9918
+#>       Se[B]    posterior 0.7343 0.7368 0.65272 0.8009
+#>       Sp[B]        prior 0.5984 0.6312 0.09637 0.9818
+#>       Sp[B]    posterior 0.9457 0.9461 0.93376 0.9563
+#>      PPV[B]        prior 0.4958 0.4956 0.02443 0.9746
+#>      PPV[B]    posterior 0.7908 0.7916 0.74808 0.8299
+#>      NPV[B]        prior 0.7366 0.8156 0.14983 0.9907
+#>      NPV[B]    posterior 0.9267 0.9282 0.89554 0.9492
+#>        q[1]        prior 0.0298 0.0271 0.00685 0.0686
+#>        q[1]    posterior 0.0301 0.0276 0.00753 0.0675
 plot(pp)
 
 # }

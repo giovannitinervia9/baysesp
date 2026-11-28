@@ -63,7 +63,8 @@ they share \(Z\). The model needs at least two tests.</p>
 <span>  specificity_prior <span class="op">=</span> <span class="fu"><a href="prior_beta.html">prior_beta</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">2</span><span class="op">)</span>,</span>
 <span>  loadings_prior <span class="op">=</span> <span class="fu"><a href="prior_normal.html">prior_normal</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,</span>
 <span>  positive_loadings <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  verification <span class="op">=</span> <span class="fu"><a href="mar.html">mar</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  verification <span class="op">=</span> <span class="fu"><a href="mar.html">mar</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  reference <span class="op">=</span> <span class="fu"><a href="perfect.html">perfect</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -111,6 +112,12 @@ needed and how the two options behave.</p></dd>
 (default, <code><a href="mar.html">mar()</a></code>) or <code><a href="mnar.html">mnar()</a></code>. The priors of the verification mechanism
 (for example <code>verification = mnar(odds_ratio_prior = prior_normal(0, 1), by_profile = TRUE)</code>) are set in
 that object, not in this function.</p></dd>
+
+
+<dt id="arg-reference">reference<a class="anchor" aria-label="anchor" href="#arg-reference"></a></dt>
+<dd><p>Reference standard: <code><a href="perfect.html">perfect()</a></code> (the default), a
+reference standard without errors, or <code><a href="imperfect.html">imperfect()</a></code>, one that can
+misclassify.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -217,12 +224,25 @@ sampler can produce divergent transitions near the boundary. On simulated
 data with dependent tests this happens in most fits. Use this option only
 when negative dependence is plausible, with several chains, and check that
 the chains agree.</p></li>
-</ul></div>
+</ul><p><strong>Reference standard and complete verification.</strong> With
+<code>reference = imperfect()</code> the result \(R\) of the reference standard on a
+verified subject may differ from the disease status \(D\): with
+\(s_{d,t} = P(R = 1 \mid D = d, T = t)\), the verified subjects with
+profile \(t\) and result \(r\) have probability
+\(\sum_d \pi_d\, \theta_{d,t}\, s_{d,t}^r (1 - s_{d,t})^{1 - r} \lambda_{t,d}\)
+in place of \(\pi_r\, \theta_{r,t}\, \lambda_{t,r}\), while the unverified
+subjects keep their probability (Joseph et al., 1995). The accuracy of the
+reference standard has fixed values or priors, the same in every profile or
+depending on the tests. When every subject is verified, the verification
+probabilities are 1 and have no parameters, and <code>verification = mnar()</code> is
+not allowed.</p>
+    </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Albert, P. S. and Dodd, L. E. (2004). A cautionary note on the robustness of latent class models for estimating diagnostic error without a gold standard. <em>Biometrics</em>, 60(2), 427–435. <a href="https://doi.org/10.1111/j.0006-341X.2004.00187.x" class="external-link">doi:10.1111/j.0006-341X.2004.00187.x</a></p>
 <p>Albert, P. S. and Dodd, L. E. (2008). On estimating diagnostic accuracy from studies with multiple raters and partial gold standard evaluation. <em>Journal of the American Statistical Association</em>, 103(481), 61–73. <a href="https://doi.org/10.1198/016214507000000329" class="external-link">doi:10.1198/016214507000000329</a></p>
 <p>Dendukuri, N. and Joseph, L. (2001). Bayesian approaches to modeling the conditional dependence between multiple diagnostic tests. <em>Biometrics</em>, 57(1), 158–167. <a href="https://doi.org/10.1111/j.0006-341X.2001.00158.x" class="external-link">doi:10.1111/j.0006-341X.2001.00158.x</a></p>
+<p>Joseph, L., Gyorkos, T. W. and Coupal, L. (1995). Bayesian estimation of disease prevalence and the parameters of diagnostic tests in the absence of a gold standard. <em>American Journal of Epidemiology</em>, 141(3), 263–272. <a href="https://doi.org/10.1093/oxfordjournals.aje.a117428" class="external-link">doi:10.1093/oxfordjournals.aje.a117428</a></p>
 <p>Kosinski, A. S. and Barnhart, H. X. (2003). Accounting for nonignorable verification bias in assessment of diagnostic tests. <em>Biometrics</em>, 59(1), 163–171. <a href="https://doi.org/10.1111/1541-0420.00019" class="external-link">doi:10.1111/1541-0420.00019</a></p>
 <p>Qu, Y., Tan, M. and Kutner, M. H. (1996). Random effects models in latent class analysis for evaluating accuracy of diagnostic tests. <em>Biometrics</em>, 52(3), 797–810. <a href="https://doi.org/10.2307/2533043" class="external-link">doi:10.2307/2533043</a></p>
 <p>Rubin, D. B. (1976). Inference and missing data. <em>Biometrika</em>, 63(3), 581–592. <a href="https://doi.org/10.1093/biomet/63.3.581" class="external-link">doi:10.1093/biomet/63.3.581</a></p>
@@ -237,6 +257,7 @@ the chains agree.</p></li>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity_prior: Beta(mean = 0.5, precision = 2)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   loadings_prior:    Normal(mean = 0, sd = 1), all loadings positive</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   verification:      mar</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   reference:         perfect</span>
 <span class="r-in"><span><span class="fu">random_effects</span><span class="op">(</span>positive_loadings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;random_effects&gt; random effects model, Gauss-Hermite quadrature</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   prevalence_prior:  Beta(mean = 0.5, precision = 2)</span>
@@ -244,6 +265,7 @@ the chains agree.</p></li>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity_prior: Beta(mean = 0.5, precision = 2)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   loadings_prior:    Normal(mean = 0, sd = 1), first loading positive</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   verification:      mar</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   reference:         perfect</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

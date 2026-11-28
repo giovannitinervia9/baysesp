@@ -12,7 +12,10 @@ each with its own constructor.
 ## Usage
 
 ``` r
-accuracy_model(verification = verification_mechanism())
+accuracy_model(
+  verification = verification_mechanism(),
+  reference = reference_standard()
+)
 ```
 
 ## Arguments
@@ -24,6 +27,13 @@ accuracy_model(verification = verification_mechanism())
   or
   [`mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.md).
 
+- reference:
+
+  Reference standard: an object created with
+  [`perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.md)
+  or
+  [`imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.md).
+
 ## Details
 
 Every model has the property `verification`, an object of class
@@ -32,8 +42,14 @@ Every model has the property `verification`, an object of class
 or
 [`mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.md))
 that states how the probability of being verified depends on the test
-results and on the disease status. A model object holds the priors and
-the verification mechanism; the data are supplied to
+results and on the disease status. Every model also has the property
+`reference`, an object of class `reference_standard`
+([`perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.md)
+or
+[`imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.md))
+that states the accuracy of the reference standard. A model object holds
+the priors, the verification mechanism and the reference standard; the
+data are supplied to
 [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md),
 which fits the model.
 

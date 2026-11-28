@@ -31,7 +31,7 @@ model, and reading accuracy—as previewed below (not evaluated before
 
 library(baysesp)
 d <- baysesp_data(data = study, tests = c("A", "B"), verified = "verified",
-                  disease = "disease")
+                  reference = "reference")
 fit <- baysesp(data = d)
 test_accuracy(fit = fit)
 ```
@@ -60,6 +60,7 @@ verification designs so each estimate can be compared with the truth:
 - [Section 9](#structured): models assuming how the tests depend on each
   other;
 - [Section 10](#comparison): comparing models;
+- [Section 11](#imperfect): a reference standard that can misclassify;
 
 First, we load [baysesp](https://github.com/giovannitinervia9/baysesp)
 for the walkthrough:
@@ -100,13 +101,13 @@ study <- simulate_study(
   dependence = independence()
 )
 head(study)
-#>   A B verified disease
-#> 1 0 0        0      NA
-#> 2 1 0        1       0
-#> 3 0 0        0      NA
-#> 4 0 0        1       0
-#> 5 0 1        1       0
-#> 6 0 0        0      NA
+#>   A B verified disease reference
+#> 1 0 0        0      NA        NA
+#> 2 1 0        1       0         0
+#> 3 0 0        0      NA        NA
+#> 4 0 0        1       0         0
+#> 5 0 1        1       0         0
+#> 6 0 0        0      NA        NA
 ```
 
 - `n`: number of subjects;
@@ -130,10 +131,13 @@ head(study)
   9](#structured)).
 
 In `head(study)`, each row is one subject with test results `A` and `B`
-(1 positive, 0 negative), `verified` (1 yes, 0 no), and `disease` (1
-diseased, 0 healthy). Rows 1, 3, and 6 are unverified (`verified` is 0),
-so `disease` is `NA`, while rows 2, 4, and 5 are verified healthy
-subjects (`disease` is 0).
+(1 positive, 0 negative), `verified` (1 yes, 0 no), `disease` (1
+diseased, 0 healthy), and `reference` (the result of the reference
+standard, 1 positive, 0 negative). Rows 1, 3, and 6 are unverified
+(`verified` is 0), so `disease` and `reference` are `NA`, while rows 2,
+4, and 5 are verified healthy subjects (`disease` is 0). The reference
+standard of this simulation has no errors, so `reference` equals
+`disease`; a real study observes only `reference`.
 
 ### From individual data to profiles
 
@@ -148,39 +152,44 @@ d <- baysesp_data(
   data = study,
   tests = c("A", "B"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = NULL
 )
 d
 #> <baysesp_data> 2 tests, 4 profiles, 3000 subjects, 911 verified
 #> never-verified profiles: none
+#> complete verification: no
 #> 
-#>  A B diseased healthy unverified
-#>  0 0        1     210       1996
-#>  1 0       92     194         66
-#>  0 1       41      97         27
-#>  1 1      267       9          0
+#>  A B positive negative unverified
+#>  0 0        1      210       1996
+#>  1 0       92      194         66
+#>  0 1       41       97         27
+#>  1 1      267        9          0
 ```
 
 - `data`: a data frame, by default with one row per subject;
 - `tests`: column names for the test results, coded 0/1 or logical (1
   positive);
 - `verified`: column name indicating verification (1 verified, 0 not);
-- `disease`: column name for disease status (1 diseased, 0 healthy, `NA`
-  if unverified);
+  it can be left out, and then a subject is verified when its
+  `reference` is not `NA`;
+- `reference`: column name for the result of the reference standard (1
+  positive, 0 negative, `NA` if unverified), here the disease status;
 - `counts`: for aggregated data, the column name with subject counts;
   the default, `counts = NULL`, assumes one row per subject.
 
 Printing `d` shows the header
-`2 tests, 4 profiles, 3000 subjects, 911 verified` and
-`never-verified profiles: none`, followed by the profile table. Each row
-is a *response profile*—a combination of test results—with counts of
-verified `diseased`, verified `healthy`, and `unverified` subjects. With
-`K` tests there are `2^K` profiles, ordered with all tests negative
-first and the first test changing fastest: `(0,0)` (1 diseased, 210
-healthy, 1996 unverified), `(1,0)` (92, 194, 66), `(0,1)` (41, 97, 27),
-and `(1,1)` (267, 9, 0). Every argument taking one value per profile,
-such as `verification_prob`, follows this order.
+`2 tests, 4 profiles, 3000 subjects, 911 verified`
+`never-verified profiles: none` and `complete verification: no`,
+followed by the profile table. Each row is a *response profile*—a
+combination of test results—with counts of verified subjects with a
+`positive` and a `negative` reference result, here diseased and healthy,
+and of `unverified` subjects. With `K` tests there are `2^K` profiles,
+ordered with all tests negative first and the first test changing
+fastest: `(0,0)` (1 diseased, 210 healthy, 1996 unverified), `(1,0)`
+(92, 194, 66), `(0,1)` (41, 97, 27), and `(1,1)` (267, 9, 0). Every
+argument taking one value per profile, such as `verification_prob`,
+follows this order.
 
 The summary loses no information: the likelihood (probability of the
 observed data given the parameters) depends on the data only through
@@ -201,24 +210,25 @@ published <- data.frame(
   A        = c(0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1),
   B        = c(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1),
   verified = c(1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1),
-  disease  = c(1, 0, NA, 1, 0, NA, 1, 0, NA, 1, 0),
+  reference = c(1, 0, NA, 1, 0, NA, 1, 0, NA, 1, 0),
   n        = c(1, 210, 1996, 92, 194, 66, 41, 97, 27, 267, 9)
 )
 baysesp_data(
   data = published,
   tests = c("A", "B"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = "n"
 )
 #> <baysesp_data> 2 tests, 4 profiles, 3000 subjects, 911 verified
 #> never-verified profiles: none
+#> complete verification: no
 #> 
-#>  A B diseased healthy unverified
-#>  0 0        1     210       1996
-#>  1 0       92     194         66
-#>  0 1       41      97         27
-#>  1 1      267       9          0
+#>  A B positive negative unverified
+#>  0 0        1      210       1996
+#>  1 0       92      194         66
+#>  0 1       41       97         27
+#>  1 1      267        9          0
 ```
 
 Every count and header line matches `d` identically. Notice that
@@ -320,17 +330,17 @@ the model, the sampler diagnostics and the estimates:
 
 fit
 #> <baysesp_fit> saturated model, MAR verification, 4 chains x 1000 draws (rstan)
-#> Convergence: max R-hat 1.003, min bulk ESS 3398, min tail ESS 1865, 0 divergent transitions
+#> Convergence: max R-hat 1.004, min bulk ESS 3620, min tail ESS 1410, 0 divergent transitions
 #> 
 #>    quantity  mean median lower upper identified
-#>  prevalence 0.149  0.148 0.135 0.164       TRUE
-#>       Se[A] 0.855  0.858 0.791 0.899       TRUE
-#>       Sp[A] 0.903  0.903 0.890 0.914       TRUE
-#>      PPV[A] 0.605  0.605 0.564 0.644       TRUE
-#>      NPV[A] 0.973  0.974 0.958 0.982       TRUE
-#>       Se[B] 0.710  0.712 0.649 0.762       TRUE
+#>  prevalence 0.149  0.148 0.135 0.165       TRUE
+#>       Se[A] 0.855  0.858 0.785 0.901       TRUE
+#>       Sp[A] 0.903  0.903 0.891 0.914       TRUE
+#>      PPV[A] 0.606  0.606 0.566 0.645       TRUE
+#>      NPV[A] 0.973  0.974 0.957 0.982       TRUE
+#>       Se[B] 0.710  0.713 0.646 0.764       TRUE
 #>       Sp[B] 0.951  0.951 0.942 0.959       TRUE
-#>      PPV[B] 0.716  0.715 0.669 0.758       TRUE
+#>      PPV[B] 0.715  0.715 0.669 0.758       TRUE
 #>      NPV[B] 0.949  0.950 0.934 0.960       TRUE
 #> 
 #> Odds ratio of verification fixed at 1 (MAR).
@@ -345,9 +355,9 @@ Second, because
 uses Markov chain Monte Carlo (MCMC) to draw samples from the posterior
 distribution, the `Convergence:` line checks whether the chains
 converged, reporting the worst diagnostic across all parameters: largest
-R-hat 1.003 (measuring agreement across chains; values below 1.01
+R-hat 1.002 (measuring agreement across chains; values below 1.01
 indicate good mixing), smallest bulk and tail effective sample sizes
-3368 and 1822 (effectively independent draws in the center and tails of
+3681 and 1799 (effectively independent draws in the center and tails of
 the posterior; values above a few hundred are desirable), and 0
 divergent transitions (a nonzero count warns of numerical sampling
 trouble). All four checks look healthy; [Section 4](#sampler) shows how
@@ -390,15 +400,15 @@ computations or to change the credible level—call
 
 test_accuracy(fit = fit, level = 0.95)
 #>     quantity      mean    median     lower     upper identified
-#> 1 prevalence 0.1486269 0.1484610 0.1345253 0.1642666       TRUE
-#> 2      Se[A] 0.8547865 0.8582099 0.7907496 0.8990307       TRUE
-#> 3      Sp[A] 0.9027087 0.9030288 0.8902295 0.9142242       TRUE
-#> 4     PPV[A] 0.6051829 0.6054918 0.5642558 0.6442772       TRUE
-#> 5     NPV[A] 0.9725721 0.9735550 0.9580490 0.9816665       TRUE
-#> 6      Se[B] 0.7103387 0.7117765 0.6487106 0.7623055       TRUE
-#> 7      Sp[B] 0.9507275 0.9509512 0.9415632 0.9592667       TRUE
-#> 8     PPV[B] 0.7155223 0.7154751 0.6694452 0.7575708       TRUE
-#> 9     NPV[B] 0.9494104 0.9500429 0.9344898 0.9603626       TRUE
+#> 1 prevalence 0.1486351 0.1482814 0.1345283 0.1650571       TRUE
+#> 2      Se[A] 0.8545725 0.8581078 0.7849415 0.9005732       TRUE
+#> 3      Sp[A] 0.9029621 0.9030564 0.8914201 0.9142968       TRUE
+#> 4     PPV[A] 0.6057036 0.6058261 0.5656030 0.6446863       TRUE
+#> 5     NPV[A] 0.9725238 0.9735356 0.9566739 0.9820248       TRUE
+#> 6      Se[B] 0.7102847 0.7125173 0.6458804 0.7635896       TRUE
+#> 7      Sp[B] 0.9506209 0.9507839 0.9415600 0.9587263       TRUE
+#> 8     PPV[B] 0.7150145 0.7153440 0.6693334 0.7581156       TRUE
+#> 9     NPV[B] 0.9493766 0.9500885 0.9336839 0.9604396       TRUE
 ```
 
 - `fit`: the fitted model returned by
@@ -446,26 +456,27 @@ profiles, the sampler diagnostics, and the accuracy table:
 summary(object = fit, level = 0.95)
 #> Model:          saturated model, transparent parametrization
 #> Verification:   MAR
+#> Reference:      perfect
 #> Never verified: none
 #> 
 #> Priors:
-#>   frequency_prior           Dirichlet(concentration = 1)
-#>   verified_prior            Beta(mean = 0.5, precision = 2)
-#>   profile_prevalence_prior  Beta(mean = 0.5, precision = 1)
+#>   frequency_prior  Dirichlet(concentration = 1)
+#>   verified_prior   Beta(mean = 0.5, precision = 2)
+#>   positive_prior   Beta(mean = 0.5, precision = 1)
 #> 
 #> Sampling: 4 chains x 1000 draws (rstan)
-#>   max R-hat 1.003, min bulk ESS 3398, min tail ESS 1865, divergent transitions 0
+#>   max R-hat 1.004, min bulk ESS 3620, min tail ESS 1410, divergent transitions 0
 #> 
 #> Accuracy (95% credible intervals):
 #>    quantity  mean median lower upper identified
-#>  prevalence 0.149  0.148 0.135 0.164       TRUE
-#>       Se[A] 0.855  0.858 0.791 0.899       TRUE
-#>       Sp[A] 0.903  0.903 0.890 0.914       TRUE
-#>      PPV[A] 0.605  0.605 0.564 0.644       TRUE
-#>      NPV[A] 0.973  0.974 0.958 0.982       TRUE
-#>       Se[B] 0.710  0.712 0.649 0.762       TRUE
+#>  prevalence 0.149  0.148 0.135 0.165       TRUE
+#>       Se[A] 0.855  0.858 0.785 0.901       TRUE
+#>       Sp[A] 0.903  0.903 0.891 0.914       TRUE
+#>      PPV[A] 0.606  0.606 0.566 0.645       TRUE
+#>      NPV[A] 0.973  0.974 0.957 0.982       TRUE
+#>       Se[B] 0.710  0.713 0.646 0.764       TRUE
 #>       Sp[B] 0.951  0.951 0.942 0.959       TRUE
-#>      PPV[B] 0.716  0.715 0.669 0.758       TRUE
+#>      PPV[B] 0.715  0.715 0.669 0.758       TRUE
 #>      NPV[B] 0.949  0.950 0.934 0.960       TRUE
 ```
 
@@ -479,16 +490,16 @@ profiles, using the three default priors of
 [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
 (`Dirichlet(concentration = 1)` for `frequency_prior`, and
 `Beta(mean = 0.5, precision = 2)` for `verified_prior` and
-`Beta(mean = 0.5, precision = 1)` for `profile_prevalence_prior`). Under
+`Beta(mean = 0.5, precision = 1)` for `positive_prior`). Under
 `Sampling:`, the 4 chains of 1000 draws each converged cleanly: the
-largest R-hat is 1.003 (below the 1.01 threshold), the smallest
-effective sample sizes are 3368 in the bulk and 1822 in the tails (well
+largest R-hat is 1.002 (below the 1.01 threshold), the smallest
+effective sample sizes are 3681 in the bulk and 1799 in the tails (well
 above the usual target of at least 100 per chain), and there are 0
 divergent transitions (Vehtari et al. 2021). Below the diagnostics,
 `Accuracy` repeats the 95% credible interval table of
 [`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.md),
-such as `prevalence` 0.149 (0.135 to 0.165), `Se[A]` 0.855 (0.790 to
-0.899), and `Sp[A]` 0.903 (0.891 to 0.914). The returned object is also
+such as `prevalence` 0.149 (0.134 to 0.165), `Se[A]` 0.855 (0.790 to
+0.899), and `Sp[A]` 0.903 (0.890 to 0.914). The returned object is also
 a list: `summary(fit)$diagnostics` extracts the sampler diagnostics as a
 one-row data frame, and `summary(fit)$priors` returns the priors as a
 data frame.
@@ -505,27 +516,27 @@ print(diagnostics, n = Inf)
 #> # A tibble: 21 × 4
 #>    variable           rhat ess_bulk ess_tail
 #>    <chr>             <dbl>    <dbl>    <dbl>
-#>  1 prevalence        1.000    5208.    3364.
-#>  2 theta_healthy[1]  1.00     4758.    3233.
-#>  3 theta_healthy[2]  1.00     4425.    3392.
-#>  4 theta_healthy[3]  1.00     4139.    3054.
-#>  5 theta_healthy[4]  1.00     4486.    2576.
-#>  6 theta_diseased[1] 1.00     3901.    1959.
-#>  7 theta_diseased[2] 1.00     4348.    2868.
-#>  8 theta_diseased[3] 1.00     4191.    2814.
-#>  9 theta_diseased[4] 1.00     4635.    3029.
-#> 10 omega[1]          1.00     6088.    2998.
-#> 11 omega[2]          1.00     3912.    2823.
-#> 12 omega[3]          1.00     3770.    3072.
-#> 13 omega[4]          1.00     4554.    3227.
-#> 14 v[1]              1.00     4410.    2488.
-#> 15 v[2]              1.00     5231.    2739.
-#> 16 v[3]              1.00     4442.    3207.
-#> 17 v[4]              1.000    3398.    1865.
-#> 18 phi1[1]           1.00     3913.    1948.
-#> 19 phi1[2]           1.000    5035.    3088.
-#> 20 phi1[3]           1.00     4623.    3086.
-#> 21 phi1[4]           1.00     4302.    2284.
+#>  1 prevalence        1.00     5336.    3038.
+#>  2 theta_healthy[1]  1.00     5261.    3235.
+#>  3 theta_healthy[2]  1.00     5197.    3033.
+#>  4 theta_healthy[3]  1.00     5072.    2938.
+#>  5 theta_healthy[4]  1.000    5764.    2390.
+#>  6 theta_diseased[1] 1.000    4426.    2037.
+#>  7 theta_diseased[2] 1.00     5463.    3240.
+#>  8 theta_diseased[3] 1.000    5452.    2940.
+#>  9 theta_diseased[4] 1.00     5151.    3228.
+#> 10 omega[1]          1.00     6058.    3055.
+#> 11 omega[2]          1.00     5325.    3142.
+#> 12 omega[3]          1.00     4858.    3162.
+#> 13 omega[4]          1.00     5836.    3009.
+#> 14 v[1]              1.00     5018.    2692.
+#> 15 v[2]              1.00     5120.    2914.
+#> 16 v[3]              1.00     5775.    2936.
+#> 17 v[4]              1.00     3620.    1410.
+#> 18 phi1[1]           1.000    4400.    2035.
+#> 19 phi1[2]           1.00     4966.    2649.
+#> 20 phi1[3]           1.00     5576.    2735.
+#> 21 phi1[4]           0.999    5867.    2393.
 ```
 
 The rows are not the accuracy measures of [Section 3](#fitting) but the
@@ -558,9 +569,9 @@ computed from it, which is why the diagnostics are checked on all of
 them.
 
 Across all 21 parameters, `rhat` (agreement across chains, ideally below
-1.01) is at most 1.003, while `ess_bulk` and `ess_tail` (effective
+1.01) is at most 1.002, while `ess_bulk` and `ess_tail` (effective
 independent draws in the center and in the tails of the posterior,
-ideally above a few hundred) are at least 3368 and 1822, matching the
+ideally above a few hundred) are at least 3681 and 1799, matching the
 values reported by [`summary()`](https://rdrr.io/r/base/summary.html).
 
 If divergent transitions occur, pass a higher target acceptance rate to
@@ -624,9 +635,10 @@ shown here with their default values:
 saturated(
   frequency_prior = prior_dirichlet(concentration = 1),
   verified_prior = prior_beta(mean = 0.5, precision = 2),
-  profile_prevalence_prior = prior_beta(mean = 0.5, precision = 1),
+  positive_prior = prior_beta(mean = 0.5, precision = 1),
   unverified_prevalence_prior = NULL,
-  verification = mar()
+  verification = mar(),
+  reference = perfect()
 )
 ```
 
@@ -641,8 +653,8 @@ saturated(
   `v`. Under `verification = mar()` the accuracy measures do not depend
   on `v` at all, so this prior does not change them; it matters only
   with `verification = mnar()` ([Section 8](#mnar)).
-- `profile_prevalence_prior`: the prior on the proportion of diseased
-  among the verified subjects of each profile, `phi1`.
+- `positive_prior`: the prior on the proportion of diseased among the
+  verified subjects of each profile, `phi1`.
   `prior_beta(mean, precision)` works like adding `mean * precision`
   diseased and `(1 - mean) * precision` healthy subjects to the verified
   subjects of every profile: the default, the Jeffreys prior, adds half
@@ -650,6 +662,9 @@ saturated(
 - `unverified_prevalence_prior`: the prior on the proportion of diseased
   in profiles that are never verified. It is `NULL` by default and
   needed only when such profiles exist ([Section 7](#never-verified)).
+- `verification` and `reference`: the verification assumption ([Section
+  8](#mnar)) and the reference standard, without errors by default
+  ([Section 11](#imperfect)).
 - `verification`: the assumption on verification, `verification = mar()`
   by default ([Section 8](#mnar)).
 
@@ -691,19 +706,19 @@ is also the most frequent profile, about three quarters of the
 population. A small change in its `phi1[1]` therefore moves many
 diseased subjects into the profile that both tests miss, and changes the
 prevalence and the sensitivities. To see this, we fit the model again
-with two other values of `precision` in `profile_prevalence_prior`, 2
-(the uniform distribution) and the much larger 20:
+with two other values of `precision` in `positive_prior`, 2 (the uniform
+distribution) and the much larger 20:
 
 ``` r
 
 fit_uniform <- baysesp(
   data = d,
-  model = saturated(profile_prevalence_prior = prior_beta(mean = 0.5, precision = 2)),
+  model = saturated(positive_prior = prior_beta(mean = 0.5, precision = 2)),
   seed = 1
 )
 fit_strong <- baysesp(
   data = d,
-  model = saturated(profile_prevalence_prior = prior_beta(mean = 0.5, precision = 20)),
+  model = saturated(positive_prior = prior_beta(mean = 0.5, precision = 20)),
   seed = 1
 )
 ```
@@ -790,14 +805,14 @@ rule_accuracy(
   level = 0.95
 )
 #>            quantity      mean    median     lower     upper identified
-#> 1  Se[any positive] 0.9654283 0.9712121 0.8976839 0.9972180       TRUE
-#> 2  Sp[any positive] 0.8571431 0.8572548 0.8428008 0.8707796       TRUE
-#> 3 PPV[any positive] 0.5410810 0.5411282 0.5048011 0.5767827       TRUE
-#> 4 NPV[any positive] 0.9928732 0.9942463 0.9779697 0.9994548       TRUE
-#> 5  Se[all positive] 0.5996970 0.6003698 0.5420990 0.6521518       TRUE
-#> 6  Sp[all positive] 0.9962931 0.9964309 0.9935558 0.9983632       TRUE
-#> 7 PPV[all positive] 0.9657827 0.9669702 0.9411168 0.9845666       TRUE
-#> 8 NPV[all positive] 0.9343832 0.9349257 0.9197402 0.9456619       TRUE
+#> 1  Se[any positive] 0.9654928 0.9727218 0.8964706 0.9976741       TRUE
+#> 2  Sp[any positive] 0.8572530 0.8572132 0.8435905 0.8708254       TRUE
+#> 3 PPV[any positive] 0.5412614 0.5411703 0.5045965 0.5783822       TRUE
+#> 4 NPV[any positive] 0.9928702 0.9944956 0.9777114 0.9995465       TRUE
+#> 5  Se[all positive] 0.5993645 0.6006483 0.5403072 0.6522397       TRUE
+#> 6  Sp[all positive] 0.9963300 0.9964717 0.9935839 0.9983262       TRUE
+#> 7 PPV[all positive] 0.9660793 0.9671509 0.9415466 0.9845407       TRUE
+#> 8 NPV[all positive] 0.9343159 0.9349696 0.9188975 0.9459761       TRUE
 ```
 
 - `fit`: the fitted model;
@@ -811,7 +826,7 @@ lifts sensitivity to 0.966 while lowering specificity (0.857) and `PPV`
 (0.541);
 [`all_positive()`](https://giovannitinervia9.github.io/baysesp/reference/all_positive.md)
 raises specificity to 0.996 and `PPV` to 0.966 at the cost of
-sensitivity (0.599).
+sensitivity (0.600).
 
 ### Comparing two tests
 
@@ -825,11 +840,11 @@ we compare `first = "A"` against `second = "B"` on `fit = fit` at
 
 compare_tests(fit = fit, first = "A", second = "B", level = 0.95)
 #>                quantity        mean      median       lower       upper
-#> 1         Se[A] - Se[B]  0.14444783  0.14404575  0.08734674  0.20242919
-#> 2         Sp[A] - Sp[B] -0.04801876 -0.04786343 -0.06274528 -0.03311421
-#> 3 Youden[A] - Youden[B]  0.09642907  0.09640268  0.03669696  0.15810207
-#> 4       TPR[A] / TPR[B]  1.20465244  1.20330108  1.11887265  1.29968150
-#> 5       FPR[A] / FPR[B]  1.99119139  1.97583106  1.58699670  2.44507637
+#> 1         Se[A] - Se[B]  0.14428780  0.14407244  0.08575199  0.20292284
+#> 2         Sp[A] - Sp[B] -0.04765883 -0.04768340 -0.06186712 -0.03302215
+#> 3 Youden[A] - Youden[B]  0.09662897  0.09599801  0.03327349  0.16095959
+#> 4       TPR[A] / TPR[B]  1.20441856  1.20290136  1.11430831  1.30229072
+#> 5       FPR[A] / FPR[B]  1.98087009  1.96932528  1.59054553  2.42322247
 #>   identified probability
 #> 1       TRUE     1.00000
 #> 2       TRUE     0.00000
@@ -861,19 +876,19 @@ larger; only values near 0.5 leave the question open.
 Reading the rows in turn:
 
 - `Se[A] - Se[B]`: `A` detects on average 0.144 more of the diseased
-  subjects than `B`, with a 95% interval from 0.085 to 0.202. The
+  subjects than `B`, with a 95% interval from 0.085 to 0.203. The
   posterior probability is 100%: in every draw `A` is the more sensitive
   test. This agrees with the sensitivities of [Section 3](#fitting),
   0.855 for `A` and 0.711 for `B`.
 - `Sp[A] - Sp[B]`: the difference is negative, -0.048 on average, with
-  an interval from -0.062 to -0.034 that does not include 0. The
+  an interval from -0.063 to -0.033 that does not include 0. The
   posterior probability is 0%: in no draw is `A` more specific, so `B`
   is the more specific test with posterior probability 100%. Again this
   agrees with Section 3, where the specificities are 0.903 for `A` and
   0.951 for `B`.
 - `Youden[A] - Youden[B]`: the Youden index weighs a missed diseased
   subject and a false alarm equally. The difference is 0.096 (interval
-  0.034 to 0.157) with posterior probability 99.95%, so under this
+  0.035 to 0.159) with posterior probability 99.95%, so under this
   weighting the sensitivity that `A` gains outweighs the specificity it
   loses.
 - `TPR[A] / TPR[B]`: `A` declares positive about 1.20 times as many
@@ -921,22 +936,23 @@ d_never <- baysesp_data(
   data = study_never,
   tests = c("A", "B"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = NULL
 )
 d_never
 #> <baysesp_data> 2 tests, 4 profiles, 5000 subjects, 1284 verified
 #> never-verified profiles: (0,0)
+#> complete verification: no
 #> 
-#>  A B diseased healthy unverified
-#>  0 0        0       0       3615
-#>  1 0      156     386         67
-#>  0 1       61     184         34
-#>  1 1      465      32          0
+#>  A B positive negative unverified
+#>  0 0        0        0       3615
+#>  1 0      156      386         67
+#>  0 1       61      184         34
+#>  1 1      465       32          0
 ```
 
 Printing `d_never` shows 5000 subjects, 1284 verified, and flags `(0,0)`
-as never verified (0 diseased, 0 healthy, 3615 unverified), while
+as never verified (0 positive, 0 negative, 3615 unverified), while
 `(1,0)`, `(0,1)`, and `(1,1)` have verified counts.
 
 How many diseased subjects are among the 3615 with both tests negative?
@@ -1017,7 +1033,7 @@ fit_never <- baysesp(
   model = saturated(
     frequency_prior = prior_dirichlet(concentration = 1),
     verified_prior = prior_beta(mean = 0.5, precision = 2),
-    profile_prevalence_prior = prior_beta(mean = 0.5, precision = 1),
+    positive_prior = prior_beta(mean = 0.5, precision = 1),
     unverified_prevalence_prior = q_prior,
     verification = mar()
   ),
@@ -1032,21 +1048,21 @@ and look at the accuracy with
 
 test_accuracy(fit = fit_never)
 #>     quantity      mean    median     lower     upper identified
-#> 1 prevalence 0.1495835 0.1482998 0.1355250 0.1710428      FALSE
-#> 2      Se[A] 0.8591001 0.8701860 0.7501779 0.9095316      FALSE
-#> 3      Sp[A] 0.8903306 0.8904161 0.8806635 0.8996459      FALSE
-#> 4     PPV[A] 0.5789228 0.5792059 0.5494842 0.6084434       TRUE
-#> 5     NPV[A] 0.9725644 0.9753479 0.9458009 0.9835119      FALSE
-#> 6      Se[B] 0.7175012 0.7240621 0.6250460 0.7729930      FALSE
-#> 7      Sp[B] 0.9429434 0.9430512 0.9357072 0.9496244      FALSE
-#> 8     PPV[B] 0.6881849 0.6882615 0.6547812 0.7198999       TRUE
-#> 9     NPV[B] 0.9496652 0.9519299 0.9255477 0.9619986      FALSE
+#> 1 prevalence 0.1495770 0.1484470 0.1360021 0.1704194      FALSE
+#> 2      Se[A] 0.8592396 0.8696934 0.7570602 0.9100758      FALSE
+#> 3      Sp[A] 0.8904003 0.8905259 0.8809333 0.8996943      FALSE
+#> 4     PPV[A] 0.5791591 0.5792031 0.5499184 0.6079992       TRUE
+#> 5     NPV[A] 0.9726232 0.9751790 0.9475012 0.9834422      FALSE
+#> 6      Se[B] 0.7177523 0.7243729 0.6284275 0.7714037      FALSE
+#> 7      Sp[B] 0.9428598 0.9429250 0.9356137 0.9496932      FALSE
+#> 8     PPV[B] 0.6879806 0.6880938 0.6547643 0.7197905       TRUE
+#> 9     NPV[B] 0.9497288 0.9518734 0.9260603 0.9616505      FALSE
 ```
 
-Now `identified` is `FALSE` for `prevalence` (0.150), `Se[A]` (0.859),
+Now `identified` is `FALSE` for `prevalence` (0.149), `Se[A]` (0.859),
 `Se[B]` (0.718), both specificities, and both negative predictive
 values: they depend on `q`, so more data would not shrink their
-intervals to a point. Only `PPV[A]` (0.579) and `PPV[B]` (0.689) have
+intervals to a point. Only `PPV[A]` (0.579) and `PPV[B]` (0.688) have
 `identified` equal to `TRUE`, since test-positive subjects never have
 `(0,0)`.
 
@@ -1071,12 +1087,12 @@ accuracy_ratios(
   level = 0.95
 )
 #>                     quantity      mean    median     lower     upper
-#> 1            TPR[A] / TPR[B] 1.1980540 1.1982454 1.1323025 1.2652051
-#> 2            FPR[A] / FPR[B] 1.9291916 1.9238576 1.6638724 2.2249148
-#> 3 TPR[A] / TPR[any positive] 0.9015306 0.9019235 0.8777452 0.9221210
-#> 4 FPR[A] / FPR[any positive] 0.6893784 0.6898009 0.6541186 0.7236518
-#> 5 TPR[B] / TPR[any positive] 0.7529197 0.7530840 0.7204553 0.7852323
-#> 6 FPR[B] / FPR[any positive] 0.3586426 0.3582599 0.3235193 0.3944191
+#> 1            TPR[A] / TPR[B] 1.1978556 1.1969830 1.1338339 1.2651162
+#> 2            FPR[A] / FPR[B] 1.9255018 1.9227459 1.6516082 2.2230614
+#> 3 TPR[A] / TPR[any positive] 0.9014932 0.9018964 0.8776258 0.9222941
+#> 4 FPR[A] / FPR[any positive] 0.6889148 0.6893534 0.6529191 0.7235348
+#> 5 TPR[B] / TPR[any positive] 0.7530127 0.7532095 0.7201933 0.7858433
+#> 6 FPR[B] / FPR[any positive] 0.3591629 0.3584956 0.3238662 0.3958091
 #>   probability
 #> 1           1
 #> 2           1
@@ -1094,9 +1110,9 @@ accuracy_ratios(
   with `verification = mar()`;
 - `level`: the probability of the credible intervals.
 
-`TPR[A] / TPR[B]` has mean 1.197 (1.135 to 1.265): `A` detects about 20%
+`TPR[A] / TPR[B]` has mean 1.198 (1.134 to 1.266): `A` detects about 20%
 more diseased subjects than `B` (posterior probability 100%). Likewise,
-`FPR[A] / FPR[B]` (1.933, posterior probability 100%) shows `B` is more
+`FPR[A] / FPR[B]` (1.931, posterior probability 100%) shows `B` is more
 specific. Regardless of the prior on `q`, the data identify which test
 is more sensitive and which more specific.
 
@@ -1108,11 +1124,11 @@ vary from 0 to 1 yields bounds that hold under any prior via
 
 accuracy_bounds(fit = fit_never, rules = c("A", "B"), odds_ratio = NULL, level = 0.95)
 #>     quantity lower_bound upper_bound     lower     upper
-#> 1 prevalence   0.1423110   0.8646793 0.1327297 0.8742681
-#> 2      Se[A]   0.1483609   0.9019235 0.1374477 0.9221210
-#> 3      Sp[A]   0.3101991   0.8913656 0.2763482 0.9004133
-#> 4      Se[B]   0.1238541   0.7530840 0.1142552 0.7852323
-#> 5      Sp[B]   0.6417401   0.9435184 0.6055809 0.9500453
+#> 1 prevalence   0.1422155   0.8647101 0.1328991 0.8740796
+#> 2      Se[A]   0.1483395   0.9018964 0.1376593 0.9222941
+#> 3      Sp[A]   0.3106466   0.8914272 0.2764652 0.9005359
+#> 4      Se[B]   0.1239174   0.7532095 0.1142345 0.7858433
+#> 5      Sp[B]   0.6415044   0.9434329 0.6041909 0.9500716
 ```
 
 The arguments match
@@ -1152,25 +1168,25 @@ sens <- sensitivity_analysis(
 sens[sens$quantity %in% c("prevalence", "Se[A]", "Se[B]"),
      c("unverified_prior", "quantity", "mean", "lower", "upper")]
 #>                         unverified_prior   quantity      mean     lower
-#> 1  Beta(mean = 0.005, precision = 197.8) prevalence 0.1458048 0.1348200
-#> 2  Beta(mean = 0.005, precision = 197.8)      Se[A] 0.8798548 0.8246277
-#> 6  Beta(mean = 0.005, precision = 197.8)      Se[B] 0.7348303 0.6815365
-#> 10  Beta(mean = 0.01, precision = 98.19) prevalence 0.1495253 0.1359049
-#> 11  Beta(mean = 0.01, precision = 98.19)      Se[A] 0.8593084 0.7583793
-#> 15  Beta(mean = 0.01, precision = 98.19)      Se[B] 0.7176711 0.6293875
-#> 19  Beta(mean = 0.03, precision = 44.65) prevalence 0.1639462 0.1395020
-#> 20  Beta(mean = 0.03, precision = 44.65)      Se[A] 0.7906569 0.6009929
-#> 24  Beta(mean = 0.03, precision = 44.65)      Se[B] 0.6603407 0.5050427
+#> 1  Beta(mean = 0.005, precision = 197.8) prevalence 0.1458545 0.1350447
+#> 2  Beta(mean = 0.005, precision = 197.8)      Se[A] 0.8798046 0.8246821
+#> 6  Beta(mean = 0.005, precision = 197.8)      Se[B] 0.7349141 0.6819153
+#> 10  Beta(mean = 0.01, precision = 98.19) prevalence 0.1495742 0.1361756
+#> 11  Beta(mean = 0.01, precision = 98.19)      Se[A] 0.8592919 0.7595477
+#> 15  Beta(mean = 0.01, precision = 98.19)      Se[B] 0.7177778 0.6286495
+#> 19  Beta(mean = 0.03, precision = 44.65) prevalence 0.1639942 0.1396863
+#> 20  Beta(mean = 0.03, precision = 44.65)      Se[A] 0.7906374 0.6022695
+#> 24  Beta(mean = 0.03, precision = 44.65)      Se[B] 0.6604462 0.5012712
 #>        upper
-#> 1  0.1586794
-#> 2  0.9142206
-#> 6  0.7759112
-#> 10 0.1706715
-#> 11 0.9103841
-#> 15 0.7711247
-#> 19 0.2130955
-#> 20 0.8962051
-#> 24 0.7574537
+#> 1  0.1584496
+#> 2  0.9143218
+#> 6  0.7767757
+#> 10 0.1706723
+#> 11 0.9111322
+#> 15 0.7720402
+#> 19 0.2127717
+#> 20 0.8960298
+#> 24 0.7556423
 ```
 
 - `fit`: the fitted model;
@@ -1184,7 +1200,7 @@ sens[sens$quantity %in% c("prevalence", "Se[A]", "Se[B]"),
 From `Beta(mean = 0.005, precision = 197.8)` to
 `Beta(mean = 0.03, precision = 44.65)`, placing more diseased subjects
 in `(0,0)` raises `prevalence` (0.146 to 0.164) and lowers `Se[A]`
-(0.880 to 0.790) and `Se[B]` (0.735 to 0.661).
+(0.880 to 0.791) and `Se[B]` (0.735 to 0.660).
 
 To see this graphically, we call
 [`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.md)
@@ -1254,7 +1270,7 @@ d_mnar <- baysesp_data(
   data = study_mnar,
   tests = c("A", "B"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = NULL
 )
 ```
@@ -1485,22 +1501,23 @@ d3 <- baysesp_data(
   data = study3,
   tests = c("A", "B", "C"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = NULL
 )
 d3
 #> <baysesp_data> 3 tests, 8 profiles, 10000 subjects, 4041 verified
 #> never-verified profiles: none
+#> complete verification: no
 #> 
-#>  A B C diseased healthy unverified
-#>  0 0 0        4     598       5360
-#>  1 0 0       87     758        219
-#>  0 1 0       27     461        127
-#>  1 1 0      304     149        126
-#>  0 0 1       34     232         75
-#>  1 0 1      150      40         36
-#>  0 1 1       44      24         16
-#>  1 1 1     1121       8          0
+#>  A B C positive negative unverified
+#>  0 0 0        4      598       5360
+#>  1 0 0       87      758        219
+#>  0 1 0       27      461        127
+#>  1 1 0      304      149        126
+#>  0 0 1       34      232         75
+#>  1 0 1      150       40         36
+#>  0 1 1       44       24         16
+#>  1 1 1     1121        8          0
 ```
 
 The two arguments of
@@ -1568,7 +1585,7 @@ fit3_re <- baysesp(
 
 For
 [`loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.md),
-the six arguments are:
+the seven arguments are:
 
 - `interaction_order`: largest number of tests in an interaction, from 1
   up to the number of tests;
@@ -1589,11 +1606,14 @@ the six arguments are:
   between tests); unused with order 1;
 - `verification`: verification assumption (`verification = mar()` or
   `verification = mnar()`), as in
+  [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md);
+- `reference`: the reference standard, `reference = perfect()` (default)
+  or `reference = imperfect()` ([Section 11](#imperfect)), as in
   [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md).
 
 For
 [`random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.md),
-the six arguments are:
+the seven arguments are:
 
 - `prevalence_prior`: prior on the prevalence;
 - `sensitivity_prior` and `specificity_prior`: priors on the sensitivity
@@ -1606,7 +1626,9 @@ the six arguments are:
   correlate positively, as usual when measuring one condition; `FALSE`
   allows negative dependence but can make the MCMC sampler unreliable;
 - `verification`: verification assumption (`verification = mar()` or
-  `verification = mnar()`).
+  `verification = mnar()`);
+- `reference`: the reference standard, as in
+  [`loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.md).
 
 To compare the four fits, a small helper `sensitivities()` calls
 [`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.md)
@@ -1625,10 +1647,10 @@ sensitivities <- function(fits) {
 sensitivities(list(saturated = fit3_sat, independence = fit3_ci,
                    order_2 = fit3_ll2, random_effects = fit3_re))
 #>              model   quantity      mean     lower     upper
-#> 1        saturated prevalence 0.1975380 0.1890112 0.2066978
-#> 2        saturated      Se[A] 0.9100854 0.8861893 0.9294005
-#> 6        saturated      Se[B] 0.8090805 0.7852423 0.8309561
-#> 10       saturated      Se[C] 0.7076932 0.6823671 0.7312651
+#> 1        saturated prevalence 0.1975868 0.1890037 0.2070433
+#> 2        saturated      Se[A] 0.9100126 0.8853297 0.9297047
+#> 6        saturated      Se[B] 0.8090733 0.7841821 0.8303680
+#> 10       saturated      Se[C] 0.7076716 0.6827422 0.7324380
 #> 11    independence prevalence 0.1945184 0.1868211 0.2026585
 #> 21    independence      Se[A] 0.9292717 0.9165834 0.9413578
 #> 61    independence      Se[B] 0.8289812 0.8115444 0.8460859
@@ -1644,7 +1666,7 @@ sensitivities(list(saturated = fit3_sat, independence = fit3_ci,
 ```
 
 Look at how each model compares with the true values (0.2, 0.9, 0.8,
-0.7): `saturated` (0.197, 0.910, 0.809, 0.708), `order_2` (0.197, 0.911,
+0.7): `saturated` (0.198, 0.910, 0.809, 0.708), `order_2` (0.197, 0.911,
 0.811, 0.709), and `random_effects` (0.197, 0.912, 0.811, 0.709) recover
 them well. `independence` (`interaction_order = 1`) overestimates
 `Se[A]` (0.929, 0.917 to 0.941) and `Se[B]` (0.829, 0.811 to 0.847),
@@ -1671,14 +1693,14 @@ confirmed <- test_rule(
 )
 rule_accuracy(fit = fit3_sat, rules = list("A", confirmed))
 #>           quantity      mean    median     lower     upper identified
-#> 1            Se[A] 0.9100854 0.9108013 0.8861893 0.9294005       TRUE
-#> 2            Sp[A] 0.8502606 0.8502973 0.8424440 0.8580337       TRUE
-#> 3           PPV[A] 0.5993613 0.5993672 0.5815472 0.6172088       TRUE
-#> 4           NPV[A] 0.9746062 0.9748726 0.9672208 0.9804080       TRUE
-#> 5  Se[A confirmed] 0.8543712 0.8549194 0.8300146 0.8750599       TRUE
-#> 6  Sp[A confirmed] 0.9691841 0.9692131 0.9650192 0.9731322       TRUE
-#> 7 PPV[A confirmed] 0.8721890 0.8721911 0.8551674 0.8883135       TRUE
-#> 8 NPV[A confirmed] 0.9643112 0.9644969 0.9572948 0.9699126       TRUE
+#> 1            Se[A] 0.9100126 0.9110225 0.8853297 0.9297047       TRUE
+#> 2            Sp[A] 0.8502528 0.8502589 0.8423825 0.8576693       TRUE
+#> 3           PPV[A] 0.5993937 0.5995036 0.5814815 0.6170628       TRUE
+#> 4           NPV[A] 0.9745750 0.9748771 0.9669782 0.9804640       TRUE
+#> 5  Se[A confirmed] 0.8543964 0.8552998 0.8287026 0.8757106       TRUE
+#> 6  Sp[A confirmed] 0.9691660 0.9692148 0.9648662 0.9731721       TRUE
+#> 7 PPV[A confirmed] 0.8721592 0.8723020 0.8548828 0.8884455       TRUE
+#> 8 NPV[A confirmed] 0.9643044 0.9645591 0.9570782 0.9700670       TRUE
 ```
 
 In
@@ -1690,7 +1712,7 @@ the two arguments are:
   `FALSE` otherwise.
 
 In the output, confirmation lowers sensitivity (`Se[A]` 0.910 to
-`Se[A confirmed]` 0.855) while raising specificity (`Sp[A]` 0.850 to
+`Se[A confirmed]` 0.854) while raising specificity (`Sp[A]` 0.850 to
 0.969) and `PPV` (0.599 to 0.872, with `NPV` moving from 0.975 to
 0.964), and `identified` is `TRUE` throughout. Combined rules must use a
 model allowing dependence (`model = saturated()`,
@@ -1724,7 +1746,7 @@ d3_never <- baysesp_data(
   data = study3_never,
   tests = c("A", "B", "C"),
   verified = "verified",
-  disease = "disease",
+  reference = "reference",
   counts = NULL
 )
 ```
@@ -1813,13 +1835,13 @@ exposes the full range compatible with the data, which we inspect via
 
 accuracy_bounds(fit = fit3n_sat)
 #>     quantity lower_bound upper_bound     lower     upper
-#> 1 prevalence   0.1947315   0.7907839 0.1870471 0.7988810
-#> 2      Se[A]   0.2283014   0.9275771 0.2193182 0.9394865
-#> 3      Sp[A]   0.4300551   0.8518511 0.4093438 0.8594808
-#> 4      Se[B]   0.2044284   0.8304001 0.1959884 0.8473537
-#> 5      Sp[B]   0.6216856   0.9016274 0.5996531 0.9083369
-#> 6      Se[C]   0.1765709   0.7171430 0.1682307 0.7368904
-#> 7      Sp[C]   0.8155839   0.9520613 0.7975060 0.9568603
+#> 1 prevalence   0.1947730   0.7906172 0.1870416 0.7984846
+#> 2      Se[A]   0.2284660   0.9274812 0.2190242 0.9391424
+#> 3      Sp[A]   0.4301776   0.8518883 0.4088486 0.8596628
+#> 4      Se[B]   0.2045237   0.8301409 0.1957153 0.8475305
+#> 5      Sp[B]   0.6214616   0.9016596 0.5997606 0.9083200
+#> 6      Se[C]   0.1765615   0.7168516 0.1681971 0.7375715
+#> 7      Sp[C]   0.8153309   0.9520483 0.7979150 0.9567550
 ```
 
 Look at `lower_bound` and `upper_bound` (and credible limits `lower` and
@@ -1861,14 +1883,18 @@ When several models are fitted to the same study,
 [`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.md)
 evaluates how well each one predicts the observed data. Every model
 assigns probabilities to the cells of the observed table—for each
-profile, the counts of verified diseased, verified healthy, and
+profile, the counts of verified subjects with a positive and with a
+negative reference result (`positive` and `negative`; with a perfect
+reference standard, the verified diseased and healthy), and of
 unverified subjects. Predictive performance is measured by the *expected
 log predictive density* (elpd) of a new subject, estimated by
 leave-one-out cross-validation: each subject is predicted from all the
 others, and the log predictive probabilities are summed (Vehtari et al.
 2017), with higher values indicating better predictions. For
-`model = saturated()`, leave-one-out is computed in closed form; for
-structured models, it is estimated by Pareto smoothed importance
+`model = saturated()` with a perfect reference standard, or with fixed
+values of its accuracy, leave-one-out is computed in closed form; for
+structured models, and for the saturated model with priors on the
+reference accuracy, it is estimated by Pareto smoothed importance
 sampling (Vehtari et al. 2024), refitting exactly for any cell where the
 importance-sampling estimate is unreliable. The widely applicable
 information criterion (WAIC) (Watanabe 2010) is reported alongside as a
@@ -1911,20 +1937,20 @@ comparison
 #> Expected log predictive density of a new subject (leave-one-out)
 #> 
 #>  model           elpd_loo se_loo elpd_diff se_diff p_loo
-#>  random_effects -18138.86 144.17      0.00    0.00 17.93
-#>  order_2        -18140.21 144.22     -1.35    1.21 19.64
-#>  order_2_mnar   -18141.28 144.26     -2.42    1.38 20.25
-#>  saturated      -18142.39 144.22     -3.53    1.19 21.98
-#>  independence   -18188.03 144.73    -49.17   10.95 14.01
+#>  random_effects -18138.84 144.17      0.00    0.00 17.92
+#>  order_2        -18140.27 144.21     -1.43    1.20 19.69
+#>  order_2_mnar   -18141.28 144.26     -2.44    1.38 20.25
+#>  saturated      -18142.39 144.22     -3.55    1.19 21.97
+#>  independence   -18188.08 144.72    -49.24   10.95 14.04
 #> 
 #> Reliability of the estimates and fit to the data
 #> 
 #>  model          loo_method high_k elpd_waic p_waic ppc_pvalue
-#>  random_effects psis            0 -18138.84  17.91       0.62
-#>  order_2        psis            0 -18140.19  19.62       0.58
-#>  order_2_mnar   psis            0 -18141.26  20.23       0.52
-#>  saturated      exact           - -18142.27  21.86       0.49
-#>  independence   psis            0 -18188.01  14.00       0.00
+#>  random_effects psis            0 -18138.82  17.90       0.61
+#>  order_2        psis            0 -18140.24  19.66       0.56
+#>  order_2_mnar   psis            0 -18141.26  20.23       0.51
+#>  saturated      exact           - -18142.40  21.98       0.48
+#>  independence   psis            0 -18188.06  14.03       0.00
 #> 
 #> elpd_diff: difference from the first model, with standard error se_diff.
 #> high_k: cells with Pareto k > 0.7 (- for exact leave-one-out, which has no k).
@@ -1964,7 +1990,7 @@ out-of-sample predictive performance:
 - `elpd_loo`: expected log predictive density from leave-one-out
   cross-validation—the sum over all subjects of the log predictive
   probability assigned to each subject’s observed cell (for instance,
-  verified diseased with profile `(1,1,0)`) when that subject is left
+  verified `positive` with profile `(1,1,0)`) when that subject is left
   out. Because `elpd_loo` is always negative and scales with sample
   size, its absolute value carries little meaning on its own; only
   differences between models matter, with higher (less negative) values
@@ -2009,18 +2035,18 @@ each model reproduces the observed counts:
   probability that a model is true.
 
 In the output, `random_effects`—the model that simulated `d3`—ranks
-first (`elpd_loo` -18138.68). Both `order_2` (`elpd_diff` -1.66,
-`se_diff` 1.19) and `order_2_mnar` (-2.54, `se_diff` 1.37) predict
-essentially as well. `saturated` is 3.70 lower (`se_diff` 1.19), more
+first (`elpd_loo` -18138.80). Both `order_2` (`elpd_diff` -1.50,
+`se_diff` 1.19) and `order_2_mnar` (-2.43, `se_diff` 1.37) predict
+essentially as well. `saturated` is 3.59 lower (`se_diff` 1.19), more
 than twice `se_diff`: it reproduces the table just as well but uses more
-parameters (`p_loo` 21.98 versus 17.78), and here the extra parameters
+parameters (`p_loo` 21.98 versus 17.87), and here the extra parameters
 cost some predictive accuracy. The difference is still small on the
 scale of `elpd_loo` (about 4 units over 10000 subjects), so it is a
 preference for the structured models, not a sign that `saturated`
-misfits. `independence` is clearly worse, trailing by 49.30 (`se_diff`
+misfits. `independence` is clearly worse, trailing by 49.20 (`se_diff`
 10.95). Across the structured models, `high_k` is 0 so no refits were
 needed, `elpd_waic` agrees with `elpd_loo` within 0.2 for all five
-models, and `ppc_pvalue` lies between 0.48 and 0.63 for four models but
+models, and `ppc_pvalue` lies between 0.49 and 0.61 for four models but
 drops to 0.00 for `independence`: conditional independence fails to
 reproduce the observed table. Allowing verification to depend on the
 disease (`order_2_mnar`) does not improve predictions, though this does
@@ -2036,23 +2062,25 @@ frame inside `comparison` (one row per model and cell) and filter for
 
 checks <- comparison$checks
 checks[checks$model == "independence" & checks$p_value < 0.05, ]
-#>           model profile     cell observed expected lower upper p_value
-#> 25 independence (0,0,0) diseased        4  0.67575     0     3  0.0100
-#> 35 independence (1,1,0)  healthy      149 87.70600    69   109  0.0000
-#> 37 independence (0,0,1) diseased       34 13.14225     6    22  0.0000
-#> 43 independence (0,1,1) diseased       44 65.35075    45    87  0.0415
+#>           model profile     cell observed  expected lower   upper p_value
+#> 25 independence (0,0,0) positive        4   0.67150     0   3.000  0.0045
+#> 35 independence (1,1,0) negative      149  87.50500    68 109.000  0.0000
+#> 37 independence (0,0,1) positive       34  13.16975     6  22.000  0.0000
+#> 40 independence (1,0,1) positive      150 185.22225   151 222.025  0.0480
+#> 43 independence (0,1,1) positive       44  65.30150    46  87.000  0.0330
 ```
 
 Each row reports the `observed` count, the `expected` count under the
 model, the 95% interval of replicated counts (`lower` and `upper`), and
 the two-sided cell `p_value`. Five cells fall outside their intervals.
-The largest discrepancies are in `(1,1,0)` verified healthy—149 observed
-against 87.2 expected (68 to 108), because `A` and `B` err together
-among healthy subjects—and `(0,0,1)` verified diseased—34 observed
-against 13.1 expected (6 to 21). In `(0,0,0)` verified diseased, 4
-observed subjects also exceed what conditional independence allows (0 to
-3): when tests are dependent, a diseased subject missed by one test is
-more likely to be missed by the others too.
+The largest discrepancies are in `(1,1,0)` `negative` (verified
+healthy)—149 observed against 87.5 expected (68 to 108), because `A` and
+`B` err together among healthy subjects—and `(0,0,1)` `positive`
+(verified diseased)—34 observed against 13.1 expected (6 to 21). In
+`(0,0,0)` `positive`, 4 observed subjects also exceed what conditional
+independence allows (0 to 3): when tests are dependent, a diseased
+subject missed by one test is more likely to be missed by the others
+too.
 
 Calling `plot(comparison)` displays these posterior predictive checks
 graphically, showing each cell’s observed count (orange) alongside the
@@ -2109,14 +2137,14 @@ compare_models(
 #> Expected log predictive density of a new subject (leave-one-out)
 #> 
 #>  model       elpd_loo se_loo elpd_diff se_diff p_loo
-#>  low_prior  -16167.90 148.65      0.00    0.00 19.97
-#>  high_prior -16167.90 148.65      0.00    0.00 19.94
+#>  low_prior  -16167.90 148.65      0.00    0.00 19.96
+#>  high_prior -16167.90 148.65      0.00    0.00 19.95
 #> 
 #> Reliability of the estimates and fit to the data
 #> 
 #>  model      loo_method high_k elpd_waic p_waic ppc_pvalue
-#>  low_prior  exact           - -16167.87  19.93       0.49
-#>  high_prior exact           - -16167.74  19.78       0.49
+#>  low_prior  exact           - -16167.97  20.02       0.49
+#>  high_prior exact           - -16167.81  19.86       0.49
 #> 
 #> elpd_diff: difference from the first model, with standard error se_diff.
 #> high_k: cells with Pareto k > 0.7 (- for exact leave-one-out, which has no k).
@@ -2139,6 +2167,251 @@ and
 reason, strong predictive accuracy on the observed cells does not
 confirm what a structured model implies about never-verified profiles or
 about `odds_ratio` under `verification = mnar()`.
+
+## 11. An imperfect reference standard
+
+### Why it matters
+
+So far the reference standard was assumed to have no errors: a verified
+subject with a positive reference result was diseased, and one with a
+negative result was healthy. Many reference standards misclassify some
+subjects, and treating them as perfect biases the accuracy of the tests
+(Joseph et al. 1995). The verified subjects of a profile then show only
+the proportion of *positive reference results*, which mixes the diseased
+detected by the reference standard with the healthy it wrongly calls
+positive. To separate the two, the sensitivity and specificity of the
+reference standard are needed, and the data alone cannot estimate them
+(Gustafson 2015): they enter as known values or as priors.
+
+We simulate the population of [Section 2](#data) once more, now with a
+reference standard of sensitivity 0.95 and specificity 0.98.
+[`simulate_study()`](https://giovannitinervia9.github.io/baysesp/reference/simulate_study.md)
+returns both `disease`, the true status that a real study does not
+observe, and `reference`, the result of the reference standard. We build
+the data without `verified`: a missing `reference` then means that the
+subject was not verified, and
+[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md)
+reports how many were.
+
+``` r
+
+set.seed(2027)
+study_ref <- simulate_study(
+  n = 3000,
+  prevalence = 0.15,
+  sensitivity = c(A = 0.85, B = 0.70),
+  specificity = c(A = 0.90, B = 0.95),
+  verification_prob = c(0.1, 0.8, 0.8, 1),
+  reference_sensitivity = 0.95,
+  reference_specificity = 0.98
+)
+d_ref <- baysesp_data(data = study_ref, tests = c("A", "B"), reference = "reference")
+#> verified subjects (reference not NA): 932
+```
+
+### Known accuracy
+
+If the accuracy of the reference standard is known, for example from a
+validation study, `imperfect(sensitivity = , specificity = )` fixes it.
+We fit the model that treats the reference standard as perfect and the
+one that uses its accuracy:
+
+``` r
+
+fit_naive <- baysesp(data = d_ref, seed = 1)
+fit_known <- baysesp(
+  data = d_ref,
+  model = saturated(reference = imperfect(sensitivity = 0.95, specificity = 0.98)),
+  seed = 1
+)
+```
+
+``` r
+
+acc_naive <- test_accuracy(fit = fit_naive)
+acc_known <- test_accuracy(fit = fit_known)
+fit_known
+#> <baysesp_fit> saturated model, MAR verification, 4 chains x 1000 draws (rstan)
+#> Convergence: max R-hat 1.002, min bulk ESS 2828, min tail ESS 1191, 0 divergent transitions
+#> 
+#>    quantity  mean median lower upper identified
+#>  prevalence 0.160  0.159 0.141 0.185      FALSE
+#>       Se[A] 0.807  0.810 0.708 0.889      FALSE
+#>       Sp[A] 0.906  0.906 0.892 0.918      FALSE
+#>      PPV[A] 0.619  0.619 0.575 0.664      FALSE
+#>      NPV[A] 0.961  0.962 0.934 0.979      FALSE
+#>       Se[B] 0.681  0.685 0.593 0.758      FALSE
+#>       Sp[B] 0.944  0.944 0.934 0.954      FALSE
+#>      PPV[B] 0.699  0.699 0.652 0.745      FALSE
+#>      NPV[B] 0.939  0.941 0.912 0.958      FALSE
+#> 
+#> Odds ratio of verification fixed at 1 (MAR).
+#> Reference standard with sensitivity fixed at 0.95 and specificity fixed at 0.98: the results depend on these values.
+```
+
+Treating the reference standard as perfect gives a sensitivity of `A` of
+0.741 and a prevalence of 0.168; with its accuracy, 0.807 and 0.16,
+against the true 0.85 and 0.15. The false positives of the reference
+standard fall mostly in the profile `(0,0)`, the most frequent, where
+they add diseased subjects that both tests miss and lower the
+sensitivities. The printout ends with a note: the column `identified` is
+now `FALSE` everywhere, because every result depends on the values
+assumed for the reference standard, as it depends on a fixed odds ratio
+in [Section 8](#mnar).
+
+### Uncertain accuracy
+
+More often the accuracy of the reference standard is known only
+approximately. `imperfect(sensitivity_prior = , specificity_prior = )`
+gives it priors, which are required and have no default;
+[`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.md)
+turns a plausible value and a bound into one:
+
+``` r
+
+fit_prior <- baysesp(
+  data = d_ref,
+  model = saturated(reference = imperfect(
+    sensitivity_prior = prior_beta(mean = 0.95, precision = 100),
+    specificity_prior = prior_beta(mean = 0.98, precision = 300)
+  )),
+  seed = 1
+)
+```
+
+``` r
+
+acc_prior <- test_accuracy(fit = fit_prior)
+acc_prior[acc_prior$quantity %in% c("prevalence", "Se[A]", "Sp[A]", "Se[reference]",
+                                    "Sp[reference]"), ]
+#>         quantity      mean    median     lower     upper identified
+#> 1     prevalence 0.1607142 0.1597408 0.1389215 0.1876056      FALSE
+#> 2          Se[A] 0.8015672 0.8042360 0.6939901 0.8885230      FALSE
+#> 3          Sp[A] 0.9050818 0.9050808 0.8915955 0.9180380      FALSE
+#> 10 Se[reference] 0.9532364 0.9546648 0.9153547 0.9836639      FALSE
+#> 11 Sp[reference] 0.9812688 0.9818732 0.9659099 0.9928484      FALSE
+```
+
+The intervals are wider than with known values: the uncertainty on the
+reference standard carries over to the tests. The last two rows are the
+posterior of the sensitivity and specificity of the reference standard.
+The data cannot estimate them, but they exclude some values. Among the
+verified subjects with profile `(1,1)` most results are positive, and a
+reference standard less sensitive than that proportion could not produce
+them, even among diseased subjects only; likewise the profile `(0,0)`
+bounds the specificity from below.
+[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.md)
+gives these limits, which are estimated from the data. It works from the
+fit that treats the reference standard as perfect, `fit_naive`, whose
+proportions of positive results are not restricted by an assumed
+accuracy:
+
+``` r
+
+reference_bounds(fit = fit_naive)
+#>            quantity      mean    median     lower     upper identified
+#> 1 min Se[reference] 0.9112706 0.9120746 0.8759797 0.9415853       TRUE
+#> 2 min Sp[reference] 0.9631776 0.9645322 0.9346900 0.9835772       TRUE
+```
+
+Any pair of values above both limits explains the data equally well; the
+priors decide among them.
+
+### How much the results depend on the reference standard
+
+[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.md)
+recomputes the accuracy for other reference standards without a new fit.
+The proportions of positive reference results estimated by `fit_naive`
+are paired with each sensitivity and specificity of the reference
+standard;
+[`reference_grid()`](https://giovannitinervia9.github.io/baysesp/reference/reference_grid.md)
+builds the pairs:
+
+``` r
+
+sa <- sensitivity_analysis(
+  fit = fit_naive,
+  reference = reference_grid(sensitivity = c(0.95, 1), specificity = c(0.97, 0.98, 1))
+)
+sa[sa$quantity == "Se[A]", c("reference", "discarded", "mean", "lower", "upper")]
+#>               reference discarded      mean     lower     upper
+#> 2  Se = 0.95, Sp = 0.97   0.32475 0.8293262 0.7290397 0.8991607
+#> 11    Se = 1, Sp = 0.97   0.32200 0.8293505 0.7294332 0.8991384
+#> 20 Se = 0.95, Sp = 0.98   0.07200 0.8074566 0.7063851 0.8874885
+#> 29    Se = 1, Sp = 0.98   0.06850 0.8074762 0.7064454 0.8874496
+#> 38    Se = 0.95, Sp = 1   0.00350 0.7408594 0.6540836 0.8170446
+#> 47              perfect   0.00000 0.7408667 0.6540862 0.8169917
+```
+
+The sensitivity of `A` depends mostly on the specificity of the
+reference standard and hardly on its sensitivity: a few false positives
+of the reference standard in the large profile `(0,0)` move it far. The
+column `discarded` gives the proportion of posterior draws that a pair
+of values does not fit; a large proportion means that the data
+contradict that reference standard.
+
+[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.md),
+again from `fit_naive`, gives the range of each quantity when the
+accuracy of the reference standard varies over intervals, here every
+sensitivity compatible with the data and a specificity of at least 0.95:
+
+``` r
+
+accuracy_bounds(fit = fit_naive, reference_sensitivity = c(0, 1),
+                reference_specificity = c(0.95, 1))
+#>     quantity lower_bound upper_bound     lower     upper
+#> 1 prevalence   0.1365278   0.1831985 0.1235982 0.2107562
+#> 2      Se[A]   0.7425461   0.8855233 0.6540862 0.9202350
+#> 3      Sp[A]   0.8991996   0.9120367 0.8866718 0.9237301
+#> 4      Se[B]   0.6231935   0.7484259 0.5447496 0.7967206
+#> 5      Sp[B]   0.9383189   0.9495273 0.9281996 0.9583823
+```
+
+### Dependence between the reference standard and the tests
+
+The models above assume that, given the disease, the errors of the
+reference standard do not depend on the test results. When the cases
+that the tests miss are also harder for the reference standard,
+`imperfect(dependence = "test")` lets its accuracy change with each test
+result, and `imperfect(dependence = "profile")` lets each profile have
+its own accuracy around a typical value (Dendukuri and Joseph 2001).
+Both need a further prior, with no default, and
+[`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.md)
+shows the accuracy of the reference standard by profile:
+
+``` r
+
+fit_dep <- baysesp(
+  data = d_ref,
+  model = saturated(reference = imperfect(
+    sensitivity_prior = prior_beta(mean = 0.95, precision = 100),
+    specificity_prior = prior_beta(mean = 0.98, precision = 300),
+    dependence = "test",
+    dependence_prior = prior_normal(mean = 0, sd = 0.5)
+  )),
+  seed = 1
+)
+reference_accuracy(fit = fit_dep)
+```
+
+The models of this section,
+[`imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.md)
+with fixed values, priors and dependence, and
+[`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.md)
+are available for
+[`loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.md)
+and
+[`random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.md)
+too;
+[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.md),
+[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.md)
+and `sensitivity_analysis(reference = )` are available for
+[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
+with a perfect reference standard. There, the structure assumed for the
+tests can make the accuracy of the reference standard estimable, as a
+further test of a latent class model; as in [Section 9](#structured),
+this information comes from the assumed structure, not from the data
+alone (Albert and Dodd 2004).
 
 ## References
 
@@ -2187,6 +2460,11 @@ Sinica* 6 (4): 733–807.
 Gustafson, Paul. 2015. *Bayesian Inference for Partially Identified
 Models: Exploring the Limits of Limited Data*. Monographs on Statistics
 and Applied Probability. Chapman & Hall/CRC.
+
+Joseph, Lawrence, Theresa W. Gyorkos, and Louis Coupal. 1995. “Bayesian
+Estimation of Disease Prevalence and the Parameters of Diagnostic Tests
+in the Absence of a Gold Standard.” *American Journal of Epidemiology*
+141 (3): 263–72. <https://doi.org/10.1093/oxfordjournals.aje.a117428>.
 
 Kosinski, Andrzej S., and Huiman X. Barnhart. 2003a. “A Global
 Sensitivity Analysis of Performance of a Medical Diagnostic Test When

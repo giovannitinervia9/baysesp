@@ -39,7 +39,7 @@ S7::method(reference_data, list(accuracy_model, perfect)) <- function(model, ref
 
 # Fixed values (reference == 1); priors with dependence "none" (level A, 2),
 # "test" (level B, 3) or "profile" (level C, 4).
-S7::method(reference_data, list(saturated, imperfect)) <- function(model, reference, data) {
+S7::method(reference_data, list(accuracy_model, imperfect)) <- function(model, reference, data) {
   if (!is.null(reference@sensitivity)) {
     return(reference_fields(1L, data, sens_value = reference@sensitivity,
                             spec_value = reference@specificity))
@@ -72,8 +72,8 @@ reference_fields <- function(code, data, sens_value = 1, spec_value = 1,
        heterogeneity_params = heterogeneity$params)
 }
 
-S7::method(reference_data, list(accuracy_model, imperfect)) <- function(model, reference, data) {
-  stop("`reference = imperfect()` is available only for saturated() so far.",
+S7::method(reference_data, list(random_effects, imperfect)) <- function(model, reference, data) {
+  stop("`reference = imperfect()` is not available for random_effects() yet.",
        call. = FALSE)
 }
 

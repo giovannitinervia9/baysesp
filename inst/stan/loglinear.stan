@@ -41,6 +41,9 @@ data {
   vector[3] alpha_params;
   int beta_family;                               // prior on beta (used only if n_beta > 0)
   vector[3] beta_params;
+
+  matrix[J, K] profiles;                         // 0/1 profiles, binary order
+#include include/reference_data.stan
 }
 
 transformed data {
@@ -48,6 +51,8 @@ transformed data {
   int J1 = max(verified_pos);                    // profiles with verified subjects
   for (k in 1:K) if (order[k] != 1) reject("the first K columns of X must be the main effects");
   if (n_beta > 1 && n_beta != J1) reject("n_beta must be 0, 1 or the number of verified profiles");
+  if (reference == 1 && sens_value + spec_value <= 1) reject("Se_R + Sp_R must be greater than 1");
+#include include/reference_sizes.stan
 }
 
 parameters {
@@ -56,6 +61,11 @@ parameters {
   vector[P] eta1;                                // diseased
   vector[mnar ? J1 : 0] alpha;                   // log odds of verification of the healthy
   vector[n_beta] beta;
+#include include/reference_parameters.stan
+}
+
+transformed parameters {
+#include include/reference_layer.stan
 }
 
 model {
@@ -72,9 +82,17 @@ model {
   for (a in 1:num_elements(alpha)) alpha[a] ~ prior(alpha_family, alpha_params);
   for (i in 1:n_beta) beta[i] ~ prior(beta_family, beta_params);
 
+#include include/reference_prior.stan
+
   if (!prior_only) {
-    target += cells_lp(logit_prevalence, log_softmax(X * eta0), log_softmax(X * eta1),
-                       n1, n0, u, verified_pos, mnar, n_beta, beta_value, alpha, beta);
+    if (reference == 0) {
+      target += cells_lp(logit_prevalence, log_softmax(X * eta0), log_softmax(X * eta1),
+                         n1, n0, u, verified_pos, mnar, n_beta, beta_value, alpha, beta);
+    } else {
+      target += cells_ref_lp(logit_prevalence, log_softmax(X * eta0), log_softmax(X * eta1),
+                             n1, n0, u, verified_pos, mnar, n_beta, beta_value, alpha, beta,
+                             s0, s1);
+    }
   }
 }
 
@@ -82,4 +100,5 @@ generated quantities {
   real prevalence = inv_logit(logit_prevalence);
   vector[J] theta_healthy = softmax(X * eta0);
   vector[J] theta_diseased = softmax(X * eta1);
+#include include/reference_outputs.stan
 }

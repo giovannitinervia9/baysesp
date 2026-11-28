@@ -147,7 +147,7 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
   program <- stan_program(model)
   variables <- c("prevalence", "theta_healthy", "theta_diseased",
                  if (S7::S7_inherits(model, saturated)) c("omega", "v", "phi1"),
-                 if (isTRUE(sdata$reference > 0L)) "rho",
+                 if (S7::S7_inherits(model, saturated) && isTRUE(sdata$reference > 0L)) "rho",
                  if (isTRUE(sdata$reference >= 2L))
                    c("reference_sensitivity", "reference_specificity"),
                  if (isTRUE(sdata$reference >= 3L)) "reference_positive",
@@ -171,6 +171,16 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
     } else if (is.null(dots$adapt_delta)) {
       dots$adapt_delta <- 0.95
     }
+  }
+  # Structured models with an imperfect reference are latent class models: the
+  # posterior also has a mode with the disease labels exchanged, which (R4)
+  # excludes, and a chain started near it stays at the boundary Se_R + Sp_R = 1.
+  # The chains start from the mode of the same model with a perfect reference,
+  # which has the right labels, and the reference from its priors. An `init`
+  # given by the user is kept.
+  if (!S7::S7_inherits(model, saturated) && isTRUE(sdata$reference >= 1L) &&
+      is.null(dots$init)) {
+    dots$init <- structured_init(model, data, sdata, program, seed)
   }
 
   if (backend == "rstan") {
@@ -462,5 +472,52 @@ core_draws <- function(fit) {
     prevalence = unname(m[, "prevalence"]),
     theta_healthy = unname(m[, paste0("theta_healthy[", seq_len(J), "]"), drop = FALSE]),
     theta_diseased = unname(m[, paste0("theta_diseased[", seq_len(J), "]"), drop = FALSE])
+  )
+}
+
+# Initial values for a structured model with an imperfect reference, as a
+# function of the chain: the posterior means of a short fit of the same model
+# with a perfect reference, which has the right labels (rstan, also with
+# cmdstanr, since rstan is always installed), with the unconstrained
+# parameters moved by a small amount that differs between chains, and the
+# parameters of the reference from reference_init(). rstan::optimizing() would
+# be faster but fails on these programs (rstan 2.36).
+structured_init <- function(model, data, sdata, program, seed) {
+  perfect_data <- utils::modifyList(sdata, list(reference = 0L))
+  parameters <- switch(program,
+    loglinear = c("logit_prevalence", "eta0", "eta1", "alpha", "beta"),
+    random_effects = c("logit_prevalence", "m", "b_head", "b_tail", "alpha", "beta"))
+  pilot <- suppressWarnings(rstan::sampling(
+    stanmodels[[program]], data = perfect_data, pars = parameters, chains = 1,
+    iter = 300, warmup = 250, seed = seed, refresh = 0))
+  draws <- rstan::extract(pilot, pars = parameters)
+  start <- lapply(draws, function(x) {
+    if (length(dim(x)) <= 1L) return(mean(x))
+    apply(x, seq_along(dim(x))[-1], mean)
+  })
+  start <- start[lengths(start) > 0L]
+  unconstrained <- intersect(names(start), c("logit_prevalence", "eta0", "eta1", "m",
+                                             "alpha", "beta"))
+  reference <- reference_init(model@reference, sdata$K, nrow(data@profiles))
+  function(chain_id = 1) {
+    for (p in unconstrained) start[[p]] <- start[[p]] + 0.1 * (chain_id - 2.5)
+    c(start, reference)
+  }
+}
+
+# Initial values of the parameters of an imperfect reference with priors: the
+# prior means of the sensitivity and specificity, no dependence (level B) and
+# little heterogeneity (level C); none with fixed values.
+reference_init <- function(reference, K, J) {
+  if (!is.null(reference@sensitivity)) return(list())
+  se <- reference@sensitivity_prior@mean
+  sp <- reference@specificity_prior@mean
+  switch(reference@dependence,
+    none = list(se_ref = as.array(se), sp_ref = as.array(sp)),
+    test = list(mu1 = as.array(stats::qlogis(se)), mu0 = as.array(stats::qlogis(1 - sp)),
+                gamma0 = rep(-0.1, K), gamma1 = rep(0.1, K)),
+    profile = list(m1 = as.array(stats::qlogis(se)), m0 = as.array(stats::qlogis(sp)),
+                   tau1 = as.array(0.1), tau0 = as.array(0.1), z = rep(0, J),
+                   u_sp = rep(0.5, J))
   )
 }

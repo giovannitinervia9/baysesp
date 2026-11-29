@@ -1,66 +1,116 @@
 # Using baysesp
 
-## 1. What the package does
+## 1. What `{baysesp}` does
 
 In a diagnostic accuracy study, every subject receives one or more
-tests, and the *reference standard*—the definitive procedure
-establishing true disease status—should ideally be applied to all
-subjects. Because it is often invasive or expensive, only some are
-verified, usually more often those with positive tests. Because positive
-tests are over-represented among the verified, computing *sensitivity*
-(how often diseased subjects test positive) and *specificity* (how often
-healthy subjects test negative) from verified subjects alone distorts
-both estimates: this is *verification bias* (Begg and Greenes 1983; Zhou
-1998).
+binary tests, and a *reference standard* is used to assess true disease
+status. In the ideal study, every subject is verified with a reference
+standard that makes no errors. In practice, two complications
+arise—separately or together:
 
-[baysesp](https://github.com/giovannitinervia9/baysesp) corrects for
-verification bias when estimating sensitivity, specificity, and
-*predictive values* (disease or health probabilities given a test
-result) of binary tests and combined rules. It models all
-subjects—verified or not—in a Bayesian model (Martinez et al. 2006;
-Buzoianu and Kadane 2008) fitted with Stan (Carpenter et al. 2017),
-sampling parameters from their *posterior distributions* (combining
-priors with data). For every subject, you need all test results,
-verification status, and, if verified, disease status.
+- **Partial verification (*verification bias*).** When the reference
+  standard is invasive, costly, or risky, only a subset of subjects is
+  verified, usually more often those with positive test results.
+  Computing *sensitivity* (how often diseased subjects test positive)
+  and *specificity* (how often healthy subjects test negative) from
+  verified subjects alone distorts both estimates ([Begg and Greenes
+  1983](#ref-begg1983); [Zhou 1998](#ref-zhou1998)).
+- **Imperfect reference standard.** Even among verified subjects, the
+  reference standard may itself misclassify some diseased or healthy
+  subjects; treating its result as error-free biases the accuracy
+  estimates of the tests ([Joseph et al. 1995](#ref-joseph1995)).
 
-The shortest analysis takes three steps—preparing data, fitting the
-model, and reading accuracy—as previewed below (not evaluated before
-`study` exists):
+[baysesp](https://github.com/giovannitinervia9/baysesp) estimates
+sensitivity, specificity, and *predictive values* (disease or health
+probabilities given a test result) of binary tests and combined decision
+rules across all of these designs, including the ideal setting with
+complete verification and a perfect reference standard. It models all
+subjects—verified or not—in a Bayesian framework ([Martinez et al.
+2006](#ref-martinez2006); [Buzoianu and Kadane 2008](#ref-buzoianu2008))
+fitted with Stan ([Carpenter et al. 2017](#ref-carpenter2017)), drawing
+samples from the *posterior distributions* that combine priors with the
+observed data.
+
+Every study design supported by
+[baysesp](https://github.com/giovannitinervia9/baysesp) falls into one
+cell of the verification-by-reference table below:
+
+| Verification | Perfect reference ([`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)) | Imperfect reference ([`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)) |
+|:---|:---|:---|
+| **Complete** ([`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)) | Ideal design: no verification bias and no reference error ([Section 3](#complete-verification)) | Reference misclassification only, all subjects verified ([Section 9](#imperfect-complete), [Section 10](#structured-imperfect)) |
+| **Partial: MAR or MNAR** ([`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html) or [`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)) | Verification bias corrected under MAR ([Sections 3–7](#fitting)) or MNAR ([Section 8](#mnar)) | Both partial verification and reference misclassification ([Section 9](#imperfect-partial), [Section 10](#structured-imperfect)) |
+
+A model in [baysesp](https://github.com/giovannitinervia9/baysesp) is
+specified by three components:
+
+1.  **`model`**: how the tests relate to each other given disease
+    status—[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+    (no assumption on test dependence),
+    [`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+    (log-linear interactions up to a chosen order), or
+    [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html)
+    (shared latent variable across tests);
+2.  **`verification`**: how verification depends on the test results and
+    possibly on disease
+    status—[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+    (*missing at random*, depending only on test results, also used
+    under complete verification) or
+    [`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)
+    (*missing not at random*, depending also on disease status);
+3.  **`reference`**: whether the reference standard can
+    misclassify—[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+    (no errors) or
+    [`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+    (known or uncertain reference accuracy).
+
+The shortest analysis takes three steps—preparing the data, fitting the
+model, and reading accuracy—as previewed below:
 
 ``` r
 
 library(baysesp)
-d <- baysesp_data(data = study, tests = c("A", "B"), verified = "verified",
-                  reference = "reference")
+d <- baysesp_data(data = study, tests = c("A", "B"), reference = "reference")
 fit <- baysesp(data = d)
 test_accuracy(fit = fit)
 ```
 
 After [`library(baysesp)`](https://github.com/giovannitinervia9/baysesp)
 loads [baysesp](https://github.com/giovannitinervia9/baysesp),
-[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md)
-summarizes the data into `d`,
-[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
-fits the model using `data = d` to produce `fit`, and
-[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.md)
-extracts accuracy estimates from `fit = fit`.
+[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.html)
+summarizes the study into `d` (the `verified` column is optional: when
+omitted, any missing `reference` value marks an unverified subject),
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
+fits the default
+[`model = saturated(verification = mar(), reference = perfect())`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+to produce `fit`, and
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
+extracts posterior accuracy summaries from `fit = fit`.
 
-The rest of the vignette explains each step, its choices, and how to
-read the results, following one simulated population through harder
-verification designs so each estimate can be compared with the truth:
+The rest of the vignette walks through each step, its choices, and how
+to read the results, following one simulated population through
+progressively more demanding designs so each estimate can be compared
+with the known truth:
 
-- [Section 2](#data): preparing the data, and two questions before
-  fitting;
-- Sections [3](#fitting) to [6](#rules): a study where every test
-  combination has verified subjects: fitting, sampler checks, priors,
-  combining and comparing tests;
-- [Section 7](#never-verified): combinations of results that are never
+- [Section 2](#data): preparing the data ([response
+  profiles](#profiles)) and three checks before fitting;
+- [Section 3](#fitting): fitting a model, reading accuracy, and
+  [complete verification](#complete-verification);
+- [Section 4](#sampler): checking sampler convergence and tuning Stan;
+- [Section 5](#priors): inspecting and setting priors;
+- [Section 6](#rules): combining tests into decision rules and comparing
+  tests;
+- [Section 7](#never-verified): response profiles that are never
   verified;
-- [Section 8](#mnar): verification that depends on the disease;
-- [Section 9](#structured): models assuming how the tests depend on each
-  other;
-- [Section 10](#comparison): comparing models;
-- [Section 11](#imperfect): a reference standard that can misclassify;
+- [Section 8](#mnar): verification that depends on disease status
+  (MNAR);
+- [Section 9](#imperfect): an imperfect reference standard under
+  [complete](#imperfect-complete) and [partial](#imperfect-partial)
+  verification;
+- [Section 10](#structured): [structured models](#fitting-structured)
+  for test dependence, including with an [imperfect
+  reference](#structured-imperfect);
+- [Section 11](#comparison): comparing models and [choosing among
+  them](#choosing).
 
 First, we load [baysesp](https://github.com/giovannitinervia9/baysesp)
 for the walkthrough:
@@ -81,7 +131,7 @@ data.
 To see how [baysesp](https://github.com/giovannitinervia9/baysesp)
 performs when true accuracy is known, we simulate a diagnostic study of
 `n = 3000` subjects with
-[`simulate_study()`](https://giovannitinervia9.github.io/baysesp/reference/simulate_study.md).
+[`simulate_study()`](https://giovannitinervia9.github.io/baysesp/reference/simulate_study.html).
 In this population—used throughout the vignette—15%
 (`prevalence = 0.15`) are diseased, and two binary tests, `A` and `B`,
 have sensitivities 0.85 and 0.70 and specificities 0.90 and 0.95, with
@@ -110,6 +160,9 @@ head(study)
 #> 6 0 0        0      NA        NA
 ```
 
+[`simulate_study()`](https://giovannitinervia9.github.io/baysesp/reference/simulate_study.html)
+takes the following arguments:
+
 - `n`: number of subjects;
 - `prevalence`: probability that a subject is diseased;
 - `sensitivity`: sensitivity of each test (probability that a diseased
@@ -125,34 +178,40 @@ head(study)
   means verification depends only on the test results ([Section
   8](#mnar) uses another value);
 - `dependence`: how tests depend on each other given disease status;
-  `dependence = independence()` (default) assumes *conditional
-  independence*, while `dependence = latent_dependence()` and
-  `dependence = probit_dependence()` allow dependence ([Section
-  9](#structured)).
+  [`dependence = independence()`](https://giovannitinervia9.github.io/baysesp/reference/independence.html)
+  (default) assumes *conditional independence*, while
+  [`dependence = latent_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/latent_dependence.html)
+  and
+  [`dependence = probit_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/probit_dependence.html)
+  allow dependence ([Section 10](#structured));
+- `reference_sensitivity`, `reference_specificity`: sensitivity and
+  specificity of the reference standard (both default to `1`, a
+  reference standard without errors; used in [Section 9](#imperfect)).
 
 In `head(study)`, each row is one subject with test results `A` and `B`
 (1 positive, 0 negative), `verified` (1 yes, 0 no), `disease` (1
 diseased, 0 healthy), and `reference` (the result of the reference
-standard, 1 positive, 0 negative). Rows 1, 3, and 6 are unverified
-(`verified` is 0), so `disease` and `reference` are `NA`, while rows 2,
-4, and 5 are verified healthy subjects (`disease` is 0). The reference
-standard of this simulation has no errors, so `reference` equals
-`disease`; a real study observes only `reference`.
+standard, 1 positive, 0 negative). Unverified subjects have `verified`
+equal to 0 and `NA` in both `disease` and `reference`. Because
+`reference_sensitivity = 1` and `reference_specificity = 1` by default,
+`reference` equals `disease` for every verified subject; a real study
+observes only `reference`.
 
 ### From individual data to profiles
 
 Next,
-[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md)
+[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.html)
 validates the columns of `study` and aggregates its individual rows into
-summary counts stored in `d`:
+summary counts stored in `d` ([Begg and Greenes 1983](#ref-begg1983);
+[Baker 1995](#ref-baker1995)):
 
 ``` r
 
 d <- baysesp_data(
   data = study,
   tests = c("A", "B"),
-  verified = "verified",
   reference = "reference",
+  verified = "verified",
   counts = NULL
 )
 d
@@ -167,29 +226,60 @@ d
 #>  1 1      267        9          0
 ```
 
+The arguments of
+[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.html)
+are:
+
 - `data`: a data frame, by default with one row per subject;
 - `tests`: column names for the test results, coded 0/1 or logical (1
-  positive);
-- `verified`: column name indicating verification (1 verified, 0 not);
-  it can be left out, and then a subject is verified when its
-  `reference` is not `NA`;
+  positive); no test column may be named `reference`, which is reserved
+  for the reference standard;
 - `reference`: column name for the result of the reference standard (1
-  positive, 0 negative, `NA` if unverified), here the disease status;
+  positive, 0 negative, `NA` if unverified); a missing value (`NA`)
+  always means that the subject was not verified;
+- `verified`: column name indicating verification (1 verified, 0 not),
+  or `NULL` (the default); when supplied, it cannot contain `NA`,
+  verified subjects must have a non-missing `reference`, and the
+  `reference` of unverified subjects is ignored;
 - `counts`: for aggregated data, the column name with subject counts;
   the default, `counts = NULL`, assumes one row per subject.
 
-Printing `d` shows the header
-`2 tests, 4 profiles, 3000 subjects, 911 verified`
-`never-verified profiles: none` and `complete verification: no`,
-followed by the profile table. Each row is a *response profile*—a
-combination of test results—with counts of verified subjects with a
-`positive` and a `negative` reference result, here diseased and healthy,
-and of `unverified` subjects. With `K` tests there are `2^K` profiles,
-ordered with all tests negative first and the first test changing
-fastest: `(0,0)` (1 diseased, 210 healthy, 1996 unverified), `(1,0)`
-(92, 194, 66), `(0,1)` (41, 97, 27), and `(1,1)` (267, 9, 0). Every
-argument taking one value per profile, such as `verification_prob`,
-follows this order.
+Because `verified` defaults to `NULL`, you can omit it whenever `NA` in
+`reference` already marks unverified subjects. Calling
+[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.html)
+without `verified` prints a message reporting the number of verified
+subjects and returns the same counts:
+
+``` r
+
+baysesp_data(
+  data = study,
+  tests = c("A", "B"),
+  reference = "reference"
+)
+#> verified subjects (reference not NA): 911
+#> <baysesp_data> 2 tests, 4 profiles, 3000 subjects, 911 verified
+#> never-verified profiles: none
+#> complete verification: no
+#> 
+#>  A B positive negative unverified
+#>  0 0        1      210       1996
+#>  1 0       92      194         66
+#>  0 1       41       97         27
+#>  1 1      267        9          0
+```
+
+Printing `d` shows the header (`2 tests`, `4 profiles`, 3000 subjects,
+911 verified), `never-verified profiles: none`, and
+`complete verification: no`, followed by the profile table. Each row is
+a *response profile*—a combination of test results—with counts of
+verified subjects with a `positive` and a `negative` reference result
+(here diseased and healthy) and of `unverified` subjects. With `K` tests
+there are `2^K` profiles, ordered with all tests negative first and the
+first test changing fastest: `(0,0)` (1 positive, 210 negative, 1996
+unverified), `(1,0)` (92, 194, 66), `(0,1)` (41, 97, 27), and `(1,1)`
+(267, 9, 0). Every argument taking one value per profile, such as
+`verification_prob`, follows this order.
 
 The summary loses no information: the likelihood (probability of the
 observed data given the parameters) depends on the data only through
@@ -199,25 +289,25 @@ these counts.
 
 Published studies usually report a table of counts rather than
 individual rows. Instead of expanding them back into 3000 rows, enter
-one row per combination of test results, verification, and disease
-status with a count column, and pass its name to `counts`. Below, we
+one row per combination of test results, verification, and reference
+result with a count column, and pass its name to `counts`. Below, we
 build `published` from the counts of `study` and pass `counts = "n"` to
-[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md):
+[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.html):
 
 ``` r
 
 published <- data.frame(
-  A        = c(0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1),
-  B        = c(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1),
-  verified = c(1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1),
+  A         = c(0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1),
+  B         = c(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1),
+  verified  = c(1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1),
   reference = c(1, 0, NA, 1, 0, NA, 1, 0, NA, 1, 0),
-  n        = c(1, 210, 1996, 92, 194, 66, 41, 97, 27, 267, 9)
+  n         = c(1, 210, 1996, 92, 194, 66, 41, 97, 27, 267, 9)
 )
 baysesp_data(
   data = published,
   tests = c("A", "B"),
-  verified = "verified",
   reference = "reference",
+  verified = "verified",
   counts = "n"
 )
 #> <baysesp_data> 2 tests, 4 profiles, 3000 subjects, 911 verified
@@ -238,41 +328,52 @@ rows with zero subjects can always be left out.
 ### Checks before fitting
 
 Once
-[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md)
-summarizes the data, two questions determine the model assumptions
+[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.html)
+summarizes the data, three questions determine the model assumptions
 needed next.
 
-First, *does every profile have some verified subjects?* The printed
-`never-verified profiles:` line answers this directly: here it says
-`none`, meaning every profile has verified subjects. If any profile has
-none, the counts give no direct information on how many diseased
-subjects it holds, so an explicit assumption is needed ([Section
-7](#never-verified)).
+1.  *Is verification complete, or are any profiles never verified?* The
+    printed `complete verification:` and `never-verified profiles:`
+    lines answer this directly. When `complete verification:` is `yes`,
+    every subject is verified and there is no verification bias
+    ([Section 3](#complete-verification)). When verification is partial
+    (`no`) and `never-verified profiles:` is `none` (as in `d`), every
+    profile has verified subjects; if any profile has none, the counts
+    give no direct information on how many diseased subjects it holds,
+    so an explicit assumption is needed ([Section 7](#never-verified)).
+2.  *Could verification depend on disease status beyond the test results
+    (MAR vs. MNAR)?* This depends on how the study was run rather than
+    on the counts alone. If only the test results guided verification,
+    [`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+    applies; if symptoms, clinical judgment, or subjects’ willingness
+    also mattered within a profile, verification may depend on disease
+    status and
+    [`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)
+    is needed ([Section 8](#mnar)).
+3.  *Can the reference standard misclassify (perfect vs. imperfect)?* If
+    the reference standard establishes true disease status without
+    error, use
+    [`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html);
+    if it can yield false positives or false negatives, use
+    [`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+    ([Section 9](#imperfect)).
 
-Second, *could verification depend on the disease, beyond the test
-results?* This depends on how the study was run rather than the counts
-alone. If only the test results guided verification, the answer is no;
-if symptoms or subjects’ willingness also mattered, verification may
-depend on disease status even within a profile, and the answer may be
-yes ([Section 8](#mnar)).
+In `study`, every profile has verified subjects, verification depends
+only on test results (`odds_ratio = 1`), and the reference standard has
+no errors—the setting analyzed in Sections [3](#fitting) to [6](#rules),
+starting in [Section 3](#fitting).
 
-In `study`, every profile has verified subjects and verification depends
-only on test results (`odds_ratio = 1`), the simplest setting analyzed
-in Sections [3](#fitting) to [6](#rules), starting in [Section
-3](#fitting).
+## 3. Fitting a model
 
-## 3. Fitting the model
-
-In `study`, every profile has verified subjects and verification depends
-only on the test results, so we can start with the simplest model.
-Before fitting it to `d`, however, let us see what happens if we ignore
+Before fitting a model to `d`, let us see what happens if we ignore
 unverified subjects and compute the sensitivity of `A` on
 `verified == 1` alone:
 
 ``` r
 
 verified <- study[study$verified == 1, ]
-mean(verified$A[verified$disease == 1])
+naive_se_A <- mean(verified$A[verified$reference == 1])
+naive_se_A
 #> [1] 0.8952618
 ```
 
@@ -282,15 +383,16 @@ verified with probability 0.1 instead of 0.8 or 1, leaving verified
 diseased subjects disproportionately positive on `A`.
 
 To correct this bias using both verified and unverified counts in `d`
-(Begg and Greenes 1983; Zhou 1993), we fit the Bayesian model with
-[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
+([Begg and Greenes 1983](#ref-begg1983); [Zhou 1993](#ref-zhou1993)), we
+fit the Bayesian model with
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
 and store the result in `fit`:
 
 ``` r
 
 fit <- baysesp(
   data = d,
-  model = saturated(verification = mar()),
+  model = saturated(verification = mar(), reference = perfect()),
   backend = "rstan",
   chains = 4,
   iter_warmup = 1000,
@@ -299,15 +401,24 @@ fit <- baysesp(
 )
 ```
 
+Here are the arguments of
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html):
+
 - `data`: the data object prepared by
-  [`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md);
-- `model`: the model, setting the priors and the verification
-  assumption;
-  [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
+  [`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.html);
+- `model`: the model, setting the priors, the verification mechanism,
+  and the reference standard;
+  [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
   makes no assumption on how tests depend on each other given disease
-  status, and `verification = mar()` (*missing at random*) (Rubin 1976;
-  Little and Rubin 2002) assumes verification depends only on test
-  results (`model = saturated(verification = mar())` is the default);
+  status,
+  [`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+  (*missing at random*) ([Rubin 1976](#ref-rubin1976); [Little and Rubin
+  2002](#ref-littlerubin2002)) assumes verification depends only on test
+  results, and
+  [`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+  assumes the reference standard has no errors
+  ([`model = saturated(verification = mar(), reference = perfect())`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+  is the default);
 - `backend`: the Stan interface used to run the sampler, either
   `"rstan"` (the default, which uses the Stan programs compiled when
   [baysesp](https://github.com/giovannitinervia9/baysesp) is installed)
@@ -318,13 +429,18 @@ fit <- baysesp(
   the sampler and discarded (default 1000);
 - `iter_sampling`: the number of sampling iterations per chain kept for
   inference (default 1000);
-- `seed`: the random seed (1 here, the only non-default argument in this
-  call, so `baysesp(data = d, seed = 1)` gives the same fit) for
-  reproducible results.
+- `seed`: the random seed (default `NULL`, drawing a seed from R’s
+  random number generator; 1 here, the only non-default argument in this
+  call, so
+  [`baysesp(data = d, seed = 1)`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
+  gives the same fit) for reproducible results;
+- `...`: further arguments passed to the Stan backend, such as `control`
+  or `cores` (explained in [Section 4](#sampler) and used in [Section
+  9](#imperfect-complete)).
 
-[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
 returns the fitted model without printing anything. Printing `fit` shows
-the model, the sampler diagnostics and the estimates:
+the model, the sampler diagnostics, and the estimates:
 
 ``` r
 
@@ -351,17 +467,18 @@ fit: a `saturated` model, `MAR` verification, 4 chains of 1000 draws
 each, and the `"rstan"` backend.
 
 Second, because
-[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
 uses Markov chain Monte Carlo (MCMC) to draw samples from the posterior
 distribution, the `Convergence:` line checks whether the chains
 converged, reporting the worst diagnostic across all parameters: largest
-R-hat 1.002 (measuring agreement across chains; values below 1.01
+R-hat 1.004 (measuring agreement across chains; values below 1.01
 indicate good mixing), smallest bulk and tail effective sample sizes
-3681 and 1799 (effectively independent draws in the center and tails of
+3620 and 1410 (effectively independent draws in the center and tails of
 the posterior; values above a few hundred are desirable), and 0
 divergent transitions (a nonzero count warns of numerical sampling
 trouble). All four checks look healthy; [Section 4](#sampler) shows how
-to check a fit with [`summary()`](https://rdrr.io/r/base/summary.html),
+to check a fit with
+[`summary()`](https://giovannitinervia9.github.io/baysesp/reference/summary.baysesp_fit.html),
 inspect diagnostics per parameter, and tune the sampler if needed.
 
 Third, the table gives one row per accuracy quantity:
@@ -381,10 +498,18 @@ The columns report the `quantity` name, the posterior `mean` and
 (containing the quantity with 95% posterior probability), and
 `identified`. Here `identified` is `TRUE` for every row—meaning each
 quantity is *identified* (estimated from the data, so its interval
-shrinks around the true value with more data)—because every profile has
-verified subjects under MAR. The posterior means (0.149 prevalence,
-0.855 and 0.711 sensitivities, 0.903 and 0.951 specificities) closely
-recover the simulation truth (0.15, 0.85, 0.70, 0.90, 0.95).
+shrinks around the true value with more data)—under the assumptions
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+and
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+because every profile has verified subjects. That flag reflects
+identifiability under the assumed model: when
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+is used instead, the reference accuracy is not identified and
+`identified` becomes `FALSE` ([Section 9](#imperfect)). The posterior
+means (0.149 prevalence, 0.855 and 0.710 sensitivities, 0.903 and 0.951
+specificities) closely recover the simulation truth (0.15, 0.85, 0.70,
+0.90, 0.95).
 
 Fourth, the closing line states that the odds ratio of verification is
 fixed at 1 under MAR (diseased and healthy subjects with the same test
@@ -394,11 +519,12 @@ an `odds_ratio` row in the table ([Section 8](#mnar)).
 
 To obtain the same summary table as a data frame—for further
 computations or to change the credible level—call
-[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.md):
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html):
 
 ``` r
 
-test_accuracy(fit = fit, level = 0.95)
+acc <- test_accuracy(fit = fit, level = 0.95)
+acc
 #>     quantity      mean    median     lower     upper identified
 #> 1 prevalence 0.1486351 0.1482814 0.1345283 0.1650571       TRUE
 #> 2      Se[A] 0.8545725 0.8581078 0.7849415 0.9005732       TRUE
@@ -411,8 +537,11 @@ test_accuracy(fit = fit, level = 0.95)
 #> 9     NPV[B] 0.9493766 0.9500885 0.9336839 0.9604396       TRUE
 ```
 
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
+takes two arguments:
+
 - `fit`: the fitted model returned by
-  [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md);
+  [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html);
 - `level`: the probability of the credible intervals (default 0.95).
 
 The returned data frame holds the same nine rows and columns as `fit`,
@@ -428,18 +557,130 @@ intervals visually:
 plot(fit, level = 0.95)
 ```
 
-![](baysesp_files/figure-html/unnamed-chunk-10-1.png)
+![](baysesp_files/figure-html/s3-plot-1.png)
 
 The resulting figure shows each quantity’s estimate and 95% credible
-interval side by side, making the higher sensitivity of `A` (0.855 vs
-0.711) and higher specificity of `B` (0.951 vs 0.903) immediate before
-we examine the sampler diagnostics in [Section 4](#sampler).
+interval side by side, making the higher sensitivity of `A` (0.855
+vs. 0.710) and higher specificity of `B` (0.951 vs. 0.903) immediate.
+
+### Complete verification
+
+[baysesp](https://github.com/giovannitinervia9/baysesp) also handles the
+ideal design in which every subject is verified
+(`verification_prob = 1`) with an error-free reference standard—no
+verification bias and no reference misclassification. Below, we simulate
+`study_complete` with `n = 2000` subjects and prepare `d_complete`
+without passing `verified`:
+
+``` r
+
+set.seed(2026)
+study_complete <- simulate_study(
+  n = 2000,
+  prevalence = 0.15,
+  sensitivity = c(A = 0.85, B = 0.70),
+  specificity = c(A = 0.90, B = 0.95),
+  verification_prob = 1
+)
+d_complete <- baysesp_data(
+  data = study_complete,
+  tests = c("A", "B"),
+  reference = "reference"
+)
+#> verified subjects (reference not NA): 2000
+d_complete
+#> <baysesp_data> 2 tests, 4 profiles, 2000 subjects, 2000 verified
+#> never-verified profiles: none
+#> complete verification: yes
+#> 
+#>  A B positive negative unverified
+#>  0 0        9     1456          0
+#>  1 0       77      154          0
+#>  0 1       32       78          0
+#>  1 1      188        6          0
+```
+
+Because `reference` has no missing values,
+[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.html)
+reports all 2000 subjects as verified, sets
+`complete verification: yes`, and shows zeros in the `unverified`
+column.
+
+Fitting
+[`model = saturated(verification = mar(), reference = perfect())`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+to `d_complete` works without any special setting:
+
+``` r
+
+fit_complete <- baysesp(
+  data = d_complete,
+  model = saturated(verification = mar(), reference = perfect()),
+  seed = 1
+)
+#> Every subject is verified: the verification probabilities are 1.
+```
+
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
+prints the message
+`Every subject is verified: the verification probabilities are 1.` Under
+complete verification, the verification probabilities v_t = 1 are fixed
+rather than estimated as parameters, and the model reduces to estimating
+the profile frequencies and disease proportions directly from the
+verified counts. Extracting the accuracy table with
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html):
+
+``` r
+
+acc_complete <- test_accuracy(fit = fit_complete)
+acc_complete
+#>     quantity      mean    median     lower     upper identified
+#> 1 prevalence 0.1538289 0.1534762 0.1381267 0.1701887       TRUE
+#> 2      Se[A] 0.8631314 0.8640561 0.8238555 0.8995548       TRUE
+#> 3      Sp[A] 0.9049019 0.9049778 0.8905047 0.9188282       TRUE
+#> 4     PPV[A] 0.6226409 0.6227746 0.5751080 0.6691806       TRUE
+#> 5     NPV[A] 0.9732380 0.9734095 0.9648830 0.9807991       TRUE
+#> 6      Se[B] 0.7164554 0.7167557 0.6649786 0.7661758       TRUE
+#> 7      Sp[B] 0.9498615 0.9499976 0.9393314 0.9594827       TRUE
+#> 8     PPV[B] 0.7219949 0.7223943 0.6724485 0.7710096       TRUE
+#> 9     NPV[B] 0.9485287 0.9487575 0.9375048 0.9585604       TRUE
+```
+
+Every row has `identified = TRUE`, and the posterior means (0.154
+prevalence, 0.863 and 0.716 sensitivities, 0.905 and 0.950
+specificities) closely recover the simulation truth (0.15, 0.85, 0.70,
+0.90, 0.95).
+
+The same applies to the structured models
+[`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+and
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html)
+([Section 10](#structured)): for instance,
+[`model = loglinear(interaction_order = 1)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+fits the classical conditional-independence model directly to completely
+verified data. By contrast,
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)
+is not allowed under complete verification, because with no unverified
+subjects there is no missing-data verification mechanism to model:
+
+``` r
+
+baysesp(
+  data = d_complete,
+  model = saturated(verification = mnar(), reference = perfect()),
+  seed = 1
+)
+#> Error:
+#> ! Every subject is verified, so verification cannot depend on the disease: use `verification = mar()`.
+```
+
+Next, [Section 4](#sampler) examines the sampler diagnostics of `fit` in
+detail.
 
 ## 4. Checking the sampler
 
-Before relying on those estimates, we must check that the sampler
-converged. Because
-[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
+Before relying on the estimates from `fit`, we must check that the
+sampler converged. Because
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
 uses Markov chain Monte Carlo (chains of correlated posterior draws),
 poor mixing or numerical trouble can bias results.
 [rstan](https://mc-stan.org/rstan/) warns about divergent transitions
@@ -447,13 +688,15 @@ poor mixing or numerical trouble can bias results.
 appeared for `fit`.
 
 The first and simplest way to check a fit is
-[`summary()`](https://rdrr.io/r/base/summary.html): one call gathers the
-model, the verification assumption, the priors, the never-verified
-profiles, the sampler diagnostics, and the accuracy table:
+[`summary()`](https://giovannitinervia9.github.io/baysesp/reference/summary.baysesp_fit.html):
+one call gathers the model, the verification assumption, the reference
+standard, the priors, the never-verified profiles, the sampler
+diagnostics, and the accuracy table:
 
 ``` r
 
-summary(object = fit, level = 0.95)
+s <- summary(object = fit, level = 0.95)
+s
 #> Model:          saturated model, transparent parametrization
 #> Verification:   MAR
 #> Reference:      perfect
@@ -480,32 +723,38 @@ summary(object = fit, level = 0.95)
 #>      NPV[B] 0.949  0.950 0.934 0.960       TRUE
 ```
 
+The two arguments of
+[`summary()`](https://giovannitinervia9.github.io/baysesp/reference/summary.baysesp_fit.html)
+are:
+
 - `object`: the fitted model returned by
-  [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md);
+  [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html);
 - `level`: probability of the credible intervals (default 0.95).
 
 The summary confirms that `fit` is a saturated model (transparent
-parametrization) under `MAR` verification with no never-verified
-profiles, using the three default priors of
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
-(`Dirichlet(concentration = 1)` for `frequency_prior`, and
-`Beta(mean = 0.5, precision = 2)` for `verified_prior` and
+parametrization) under `MAR` verification with `Reference: perfect` and
+no never-verified profiles, using the three default priors of
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+(`Dirichlet(concentration = 1)` for `frequency_prior`,
+`Beta(mean = 0.5, precision = 2)` for `verified_prior`, and
 `Beta(mean = 0.5, precision = 1)` for `positive_prior`). Under
 `Sampling:`, the 4 chains of 1000 draws each converged cleanly: the
-largest R-hat is 1.002 (below the 1.01 threshold), the smallest
-effective sample sizes are 3681 in the bulk and 1799 in the tails (well
+largest R-hat is 1.004 (below the 1.01 threshold), the smallest
+effective sample sizes are 3620 in the bulk and 1410 in the tails (well
 above the usual target of at least 100 per chain), and there are 0
-divergent transitions (Vehtari et al. 2021). Below the diagnostics,
-`Accuracy` repeats the 95% credible interval table of
-[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.md),
-such as `prevalence` 0.149 (0.134 to 0.165), `Se[A]` 0.855 (0.790 to
-0.899), and `Sp[A]` 0.903 (0.890 to 0.914). The returned object is also
-a list: `summary(fit)$diagnostics` extracts the sampler diagnostics as a
-one-row data frame, and `summary(fit)$priors` returns the priors as a
-data frame.
+divergent transitions ([Vehtari et al. 2021](#ref-vehtari2021)). Below
+the diagnostics, `Accuracy` repeats the 95% credible interval table of
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html),
+such as `prevalence` 0.149 (0.135 to 0.165), `Se[A]` 0.855 (0.785 to
+0.901), and `Sp[A]` 0.903 (0.891 to 0.914). The returned object is also
+a list: `$diagnostics` extracts the sampler diagnostics as a one-row
+data frame, `$priors` returns the priors as a data frame, `$reference`
+gives the reference-standard description (`"perfect"` here), and `$note`
+holds a reminder whenever fixed values are assumed for an imperfect
+reference standard (`NULL` otherwise).
 
 For a detailed check across individual parameters,
-[`posterior::summarise_draws()`](https://mc-stan.org/posterior/reference/draws_summary.html)
+[`posterior::summarise_draws()`](https://mc-stan.org/posterior/reference/summarise_draws.html)
 computes the same diagnostics for every parameter in the
 [posterior](https://mc-stan.org/posterior/) object `fit@draws`:
 
@@ -542,7 +791,7 @@ print(diagnostics, n = Inf)
 The rows are not the accuracy measures of [Section 3](#fitting) but the
 parameters that Stan samples. With two tests there are four response
 profiles, numbered in the order of [Section 2](#profiles): 1 is (0,0), 2
-is (1,0), 3 is (0,1) and 4 is (1,1). An index in brackets refers to one
+is (1,0), 3 is (0,1), and 4 is (1,1). An index in brackets refers to one
 profile:
 
 - `omega[j]`: the frequency of profile `j` in the population;
@@ -553,67 +802,109 @@ profile:
 - `theta_diseased[j]`, `theta_healthy[j]`: the probability that a
   diseased, or a healthy, subject has profile `j`.
 
-The model is written in terms of `omega`, `v` and `phi1`, the three
+The model is written in terms of `omega`, `v`, and `phi1`, the three
 quantities the data estimate directly. Everything else is computed from
-them. Under MAR the proportion of diseased among all subjects with
-profile `j` equals `phi1[j]`, so the prevalence is the sum of
-`omega[j] * phi1[j]` over the profiles, and `theta_diseased[j]` is
-`omega[j] * phi1[j] / prevalence`. The accuracy measures then add up the
-profiles in which a test is positive or negative: `Se[A]` is
+them. Under
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+and
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html),
+the proportion of diseased among all subjects with profile `j` equals
+`phi1[j]`, so the prevalence is the sum of `omega[j] * phi1[j]` over the
+profiles, and `theta_diseased[j]` is `omega[j] * phi1[j] / prevalence`.
+The accuracy measures then add up the profiles in which a test is
+positive or negative: `Se[A]` is
 `theta_diseased[2] + theta_diseased[4]`, the probability that a diseased
 subject falls in a profile where `A` is positive, and `Sp[A]` is
 `theta_healthy[1] + theta_healthy[3]`. The predictive values follow from
-sensitivity, specificity and prevalence by Bayes’ theorem. A convergence
-problem in any of these parameters would carry over to the measures
-computed from it, which is why the diagnostics are checked on all of
-them.
+sensitivity, specificity, and prevalence by Bayes’ theorem. A
+convergence problem in any of these parameters would carry over to the
+measures computed from it, which is why the diagnostics are checked on
+all of them.
 
-Across all 21 parameters, `rhat` (agreement across chains, ideally below
-1.01) is at most 1.002, while `ess_bulk` and `ess_tail` (effective
-independent draws in the center and in the tails of the posterior,
-ideally above a few hundred) are at least 3681 and 1799, matching the
-values reported by [`summary()`](https://rdrr.io/r/base/summary.html).
+The exact set of variables in `fit@draws` adapts to the design and
+model. When every subject is verified (`complete_verification = TRUE`),
+`v[j]` is constant at 1 for every profile and is skipped when computing
+the worst R-hat and effective sample sizes. When
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+is used ([Section 9](#imperfect)), `fit@draws` also includes `rho[j]`
+(in
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+the proportion of positive reference results among verified subjects in
+profile `j`), `reference_sensitivity` and `reference_specificity`
+(whenever priors are placed on the reference accuracy), and—when the
+reference accuracy varies across profiles—`reference_positive[d, j]`
+together with either `reference_intercepts` and `reference_dependence`
+(for
+[`reference = imperfect(dependence = "test")`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html))
+or `reference_location` and `reference_heterogeneity` (for
+[`reference = imperfect(dependence = "profile")`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)).
+
+Across all 21 parameters of `fit`, `rhat` (agreement across chains,
+ideally below 1.01) is at most 1.004, while `ess_bulk` and `ess_tail`
+(effective independent draws in the center and in the tails of the
+posterior, ideally above a few hundred) are at least 3620 and 1410,
+matching the values reported by
+[`summary()`](https://giovannitinervia9.github.io/baysesp/reference/summary.baysesp_fit.html).
 
 If divergent transitions occur, pass a higher target acceptance rate to
-[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
 for a smaller step size, for example
-`control = list(adapt_delta = 0.99)`
-([`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
-already uses 0.95, the other models the Stan default 0.8); if effective
-sample sizes are small, increase `iter_sampling`. `cores = 4` runs the
-four chains in parallel, and `fit@stan_fit` holds the Stan object for
-other diagnostics. Having checked the sampler, [Section 5](#priors)
-turns to the priors.
+`control = list(adapt_delta = 0.99)` with `backend = "rstan"` (or
+`adapt_delta = 0.99` with `backend = "cmdstanr"`). By default,
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
+sets `adapt_delta = 0.95` for
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+raises it to `0.99` for any model with
+[`reference = imperfect(dependence = "test")`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+or
+[`reference = imperfect(dependence = "profile")`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html),
+and uses the Stan default `0.8` in all other cases. If effective sample
+sizes are small, increase `iter_sampling`. `cores = 4` runs the four
+chains in parallel, and `fit@stan_fit` holds the Stan object for other
+diagnostics. Having checked the sampler, [Section 5](#priors) turns to
+the priors.
 
 ## 5. Priors
 
-With the sampler checked in [Section 4](#sampler), we turn to the
-priors—the probability distributions expressing knowledge about each
-parameter before seeing the data. In
+Every parameter in a Bayesian model needs a *prior*—a probability
+distribution expressing knowledge before seeing the data. In
 [baysesp](https://github.com/giovannitinervia9/baysesp), priors for
 single probabilities use the Beta distribution on `(0, 1)`:
-`prior_beta(mean, precision)` centers the distribution at `mean` (larger
-`precision` gives narrower spread, while `mean = 0.5` and
-`precision = 2` give the uniform distribution), and
-`elicit_beta(mean, upper, prob)` builds one from two statements—“the
-most plausible value is `mean`” and “the value is below `upper` with
-probability `prob`.” For real-valued parameters,
-`prior_normal(mean, sd)` and `prior_student(df, location, scale)` act on
-the logit (`log(p / (1 - p))`) when passed for a probability, while
-`prior_dirichlet(concentration)` sets a Dirichlet prior for
-probabilities summing to 1.
+[`prior_beta(mean, precision)`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.html)
+centers the distribution at `mean` (larger `precision` gives narrower
+spread, while `mean = 0.5` and `precision = 2` give the uniform
+distribution), and
+[`elicit_beta(mean, upper, lower, prob = 0.95)`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.html)
+builds a
+[`prior_beta()`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.html)
+from two statements—the most plausible value `mean` and either an upper
+bound `upper` (`P(X <= upper) = prob`, such as
+[`elicit_beta(mean = 0.005, upper = 0.015)`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.html)
+for a small prevalence) or a lower bound `lower`
+(`P(X >= lower) = prob`, such as
+[`elicit_beta(mean = 0.90, lower = 0.82)`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.html)
+for the sensitivity of an imperfect reference standard). Give exactly
+one of `upper` and `lower`. For real-valued parameters,
+[`prior_normal(mean, sd)`](https://giovannitinervia9.github.io/baysesp/reference/prior_normal.html)
+and
+[`prior_student(df, location, scale)`](https://giovannitinervia9.github.io/baysesp/reference/prior_student.html)
+act on the logit (`log(p / (1 - p))`) when passed for a probability,
+while
+[`prior_dirichlet(concentration)`](https://giovannitinervia9.github.io/baysesp/reference/prior_dirichlet.html)
+sets a Dirichlet prior for probabilities summing to 1.
 
 Because a prior on the logit scale can behave unexpectedly as a
 probability, [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
 shows both the real-line prior and the distribution it induces on
-`(0, 1)`. Below, we plot `prior_normal(mean = 0, sd = 1.5)`:
+`(0, 1)`. Below, we plot
+[`prior_normal(mean = 0, sd = 1.5)`](https://giovannitinervia9.github.io/baysesp/reference/prior_normal.html):
 
 ``` r
 
 plot(prior_normal(mean = 0, sd = 1.5))
 ```
 
-![](baysesp_files/figure-html/unnamed-chunk-13-1.png)
+![](baysesp_files/figure-html/s5-plot-prior-1.png)
 
 Compare the induced probability curve with the Normal density to check
 that `mean = 0` and `sd = 1.5` spread mass across `(0, 1)` rather than
@@ -621,13 +912,13 @@ piling up near 0 and 1.
 
 To see what the priors of a model act on, recall the parameters of
 [Section 4](#sampler).
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
 describes the study profile by profile in three steps: how frequent each
 profile is in the population (`omega`), what fraction of the subjects
 with that profile is verified (`v`), and how many of the verified
 subjects with that profile are diseased (`phi1`). Each step has its own
 prior, and these are the arguments of
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md),
+[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
 shown here with their default values:
 
 ``` r
@@ -642,34 +933,56 @@ saturated(
 )
 ```
 
+Each argument of
+[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+sets one piece of the model:
+
 - `frequency_prior`: the prior on the frequencies of the profiles,
   `omega`. They sum to 1, so the prior is a Dirichlet distribution. With
   `concentration = 1` every combination of frequencies is equally
-  plausible; a larger concentration pulls the frequencies towards being
+  plausible; a larger concentration pulls the frequencies toward being
   equal. The concentration works like a number of extra subjects added
   to each profile, so with thousands of subjects it has almost no
   effect.
 - `verified_prior`: the prior on the fraction verified in each profile,
-  `v`. Under `verification = mar()` the accuracy measures do not depend
-  on `v` at all, so this prior does not change them; it matters only
-  with `verification = mnar()` ([Section 8](#mnar)).
+  `v`. Under
+  [`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+  the accuracy measures do not depend on `v` at all, so this prior does
+  not change them; it matters only with
+  [`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)
+  ([Section 8](#mnar)). When every subject is verified
+  (`complete_verification = TRUE`), `v` is fixed at 1 and
+  `verified_prior` is not used.
 - `positive_prior`: the prior on the proportion of diseased among the
-  verified subjects of each profile, `phi1`.
-  `prior_beta(mean, precision)` works like adding `mean * precision`
-  diseased and `(1 - mean) * precision` healthy subjects to the verified
-  subjects of every profile: the default, the Jeffreys prior, adds half
-  of each. This is the prior that can move the accuracy, as shown below.
+  verified subjects of each profile, `phi1`. With
+  [`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html),
+  `phi1` is also the proportion of positive reference results among
+  verified subjects; with
+  [`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+  ([Section 9](#imperfect)), `positive_prior` remains the prior on
+  `phi1`, while the proportion of positive reference results `rho` is
+  linked to `phi1` through the reference sensitivity and specificity.
+  Keeping the prior on `phi1` rather than on `rho` avoids distorting
+  estimates in extreme profiles whose true `phi1` lies close to 0 or 1
+  (where `rho` sits near the boundaries set by the reference accuracy).
+  [`prior_beta(mean, precision)`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.html)
+  works like adding `mean * precision` diseased and
+  `(1 - mean) * precision` healthy subjects to the verified subjects of
+  every profile: the default, the Jeffreys prior
+  [`prior_beta(mean = 0.5, precision = 1)`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.html),
+  adds half of each. This is the prior that can move the accuracy, as
+  shown below.
 - `unverified_prevalence_prior`: the prior on the proportion of diseased
   in profiles that are never verified. It is `NULL` by default and
   needed only when such profiles exist ([Section 7](#never-verified)).
-- `verification` and `reference`: the verification assumption ([Section
-  8](#mnar)) and the reference standard, without errors by default
-  ([Section 11](#imperfect)).
-- `verification`: the assumption on verification, `verification = mar()`
-  by default ([Section 8](#mnar)).
+- `verification` and `reference`: the verification assumption
+  ([`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+  by default, [Section 8](#mnar)) and the reference standard
+  ([`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+  by default, [Section 9](#imperfect)).
 
 A first check of how much the data update the priors is
-[`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.md).
+[`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.html).
 It fits the same model again without the data, so that the draws come
 from the prior alone, and puts the prior and posterior intervals of each
 accuracy measure side by side:
@@ -679,22 +992,26 @@ accuracy measure side by side:
 pp <- prior_posterior(fit = fit, rules = NULL, level = 0.95, seed = 1)
 ```
 
+[`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.html)
+accepts these arguments:
+
 - `fit`: the fitted model returned by
-  [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md);
+  [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html);
 - `rules`: the tests or rules to compare ([Section 6](#rules)); `NULL`,
   the default, means the individual tests;
 - `level`: the probability of the intervals (0.95 by default);
 - `seed`: passed, together with any other argument after `level`, to the
   fit without the data.
 
-`plot(pp)` draws the two sets of intervals:
+[`plot(pp)`](https://giovannitinervia9.github.io/baysesp/reference/plot.prior_posterior.html)
+draws the two sets of intervals:
 
 ``` r
 
 plot(pp)
 ```
 
-![](baysesp_files/figure-html/unnamed-chunk-16-1.png)
+![](baysesp_files/figure-html/s5-plot-pp-1.png)
 
 For every measure the prior interval is wide and the posterior interval
 narrow: with the default priors, the estimates come from the data. This
@@ -725,7 +1042,7 @@ fit_strong <- baysesp(
 
 The other arguments keep their default values, as in [Section
 3](#fitting). For each fit we take the posterior mean of `phi1[1]`, of
-the prevalence and of the sensitivity of `A`:
+the prevalence, and of the sensitivity of `A`:
 
 ``` r
 
@@ -735,11 +1052,12 @@ prior_effect <- function(f) {
     prevalence = acc$mean[acc$quantity == "prevalence"],
     Se_A = acc$mean[acc$quantity == "Se[A]"])
 }
-round(rbind(
+prior_tab <- rbind(
   "precision = 1 (default)" = prior_effect(fit),
   "precision = 2 (uniform)" = prior_effect(fit_uniform),
   "precision = 20" = prior_effect(fit_strong)
-), 3)
+)
+round(prior_tab, 3)
 #>                         phi1_00 prevalence  Se_A
 #> precision = 1 (default)   0.007      0.149 0.855
 #> precision = 2 (uniform)   0.009      0.150 0.845
@@ -748,62 +1066,86 @@ round(rbind(
 
 The observed proportion in profile (0,0) is 1 out of 211, about 0.005.
 With the default `precision = 1` (half a diseased and half a healthy
-subject added) the estimate of `phi1[1]` stays close to it, and with the
-uniform `precision = 2` it is slightly higher. In simulations with few
-verified negatives the uniform prior underestimated the sensitivities by
-about twice as much as the default; with the default,
-[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
+subject added) the estimate of `phi1[1]` stays close to it (0.007, with
+prevalence 0.149 and `Se[A]` 0.855), and with the uniform
+`precision = 2` it is slightly higher (0.009, lowering `Se[A]` to
+0.845). In simulations with few verified negatives the uniform prior
+underestimated the sensitivities by about twice as much as the default;
+with the default,
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
 raises the target acceptance rate `adapt_delta` of the sampler to 0.95
 for
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md),
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
 because the posterior of `phi1` in such profiles has a long tail. With
 `precision = 20`, ten diseased and ten healthy subjects are added to a
-profile that has only one diseased: `phi1[1]` rises to about 0.05, the
-prevalence goes up and the sensitivity of `A` falls well below its true
-value of 0.85, because the extra diseased subjects all fall in the
-profile where `A` is negative. A prior on `phi1` should therefore be
-weak, as the default is, unless there is real knowledge about the
-proportion of diseased in each profile; with more verified subjects in
-profile (0,0) the differences between the three fits would shrink.
+profile that has only one diseased: `phi1[1]` rises to 0.048, the
+prevalence goes up to 0.178, and the sensitivity of `A` falls to 0.705,
+well below its true value of 0.85, because the extra diseased subjects
+all fall in the profile where `A` is negative. A prior on `phi1` should
+therefore be weak, as the default is, unless there is real knowledge
+about the proportion of diseased in each profile; with more verified
+subjects in profile (0,0) the differences between the three fits would
+shrink.
 
 By contrast, priors on *not identified* quantities—whose posteriors stay
-governed by the prior regardless of sample size (Gustafson 2015)—decide
-the results: prevalence in never-verified profiles ([Section
-7](#never-verified)) and the dependence of verification on disease
-([Section 8](#mnar)). Before those cases, [Section 6](#rules) shows how
-to combine and compare tests.
+governed by the prior regardless of sample size ([Gustafson
+2015](#ref-gustafson2015))—decide the results: prevalence in
+never-verified profiles ([Section 7](#never-verified)), the dependence
+of verification on disease status ([Section 8](#mnar)), and the accuracy
+of an imperfect reference standard ([Section 9](#imperfect)). Before
+those cases, [Section 6](#rules) shows how to combine and compare tests.
 
 ## 6. Combining and comparing tests
 
 With the priors on `fit` checked in [Section 5](#priors), we now use
-`fit` to combine tests into decision rules and compare them.
+`fit` to combine tests into decision rules and compare them. Both
+[`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html)
+and
+[`compare_tests()`](https://giovannitinervia9.github.io/baysesp/reference/compare_tests.html)
+work for any fitted model
+([`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+[`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
+or
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html)),
+and mark quantities `identified = FALSE` whenever not-identified
+parameters enter the model—such as with
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)
+or
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+(or, for quantities that depend on them, never-verified profiles).
 
 ### Combining tests with rules
 
 A *rule* maps each subject’s test results to one positive or negative
 call:
-[`any_positive()`](https://giovannitinervia9.github.io/baysesp/reference/any_positive.md)
+[`any_positive()`](https://giovannitinervia9.github.io/baysesp/reference/any_positive.html)
 requires at least one positive test,
-[`all_positive()`](https://giovannitinervia9.github.io/baysesp/reference/all_positive.md)
-requires all tests positive, `min_positive(k)` requires at least `k`,
-and `single_test(test)` matches `test` alone. Custom rules use
-[`test_rule()`](https://giovannitinervia9.github.io/baysesp/reference/test_rule.md)
-([Section 9](#fitting-structured)).
+[`all_positive()`](https://giovannitinervia9.github.io/baysesp/reference/all_positive.html)
+requires all tests positive,
+[`min_positive(k)`](https://giovannitinervia9.github.io/baysesp/reference/min_positive.html)
+requires at least `k`, and
+[`single_test(test)`](https://giovannitinervia9.github.io/baysesp/reference/single_test.html)
+matches `test` alone. Custom rules use
+[`test_rule()`](https://giovannitinervia9.github.io/baysesp/reference/test_rule.html)
+([Section 10](#fitting-structured)).
 
 Because tests on the same subjects can depend on one another, a rule’s
-accuracy depends on the full joint profile distribution, which the
-saturated model estimates directly. Below, we call
-[`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.md)
-on `fit = fit` with `rules = list(any_positive(), all_positive())` and
-`level = 0.95`:
+accuracy depends on the full joint profile distribution, which
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+estimates directly. Below, we call
+[`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html)
+on `fit = fit` with
+[`rules = list(any_positive(), all_positive())`](https://giovannitinervia9.github.io/baysesp/reference/any_positive.html)
+and `level = 0.95`:
 
 ``` r
 
-rule_accuracy(
+ra <- rule_accuracy(
   fit = fit,
   rules = list(any_positive(), all_positive()),
   level = 0.95
 )
+ra
 #>            quantity      mean    median     lower     upper identified
 #> 1  Se[any positive] 0.9654928 0.9727218 0.8964706 0.9976741       TRUE
 #> 2  Sp[any positive] 0.8572530 0.8572132 0.8435905 0.8708254       TRUE
@@ -815,30 +1157,35 @@ rule_accuracy(
 #> 8 NPV[all positive] 0.9343159 0.9349696 0.9188975 0.9459761       TRUE
 ```
 
+The arguments passed to
+[`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html)
+are:
+
 - `fit`: the fitted model;
 - `rules`: a rule, a test name, or a list of them;
-- `level`: credible interval probability.
+- `level`: credible interval probability (default 0.95).
 
 Each rule has four rows (`Se`, `Sp`, `PPV`, `NPV`), all with
 `identified` equal to `TRUE`.
-[`any_positive()`](https://giovannitinervia9.github.io/baysesp/reference/any_positive.md)
-lifts sensitivity to 0.966 while lowering specificity (0.857) and `PPV`
+[`any_positive()`](https://giovannitinervia9.github.io/baysesp/reference/any_positive.html)
+lifts sensitivity to 0.965 while lowering specificity (0.857) and `PPV`
 (0.541);
-[`all_positive()`](https://giovannitinervia9.github.io/baysesp/reference/all_positive.md)
+[`all_positive()`](https://giovannitinervia9.github.io/baysesp/reference/all_positive.html)
 raises specificity to 0.996 and `PPV` to 0.966 at the cost of
-sensitivity (0.600).
+sensitivity (0.599).
 
 ### Comparing two tests
 
 To compare two tests or rules directly on the same subjects,
-[`compare_tests()`](https://giovannitinervia9.github.io/baysesp/reference/compare_tests.md)
+[`compare_tests()`](https://giovannitinervia9.github.io/baysesp/reference/compare_tests.html)
 summarizes differences and ratios across the joint posterior draws. Here
 we compare `first = "A"` against `second = "B"` on `fit = fit` at
 `level = 0.95`:
 
 ``` r
 
-compare_tests(fit = fit, first = "A", second = "B", level = 0.95)
+ct <- compare_tests(fit = fit, first = "A", second = "B", level = 0.95)
+ct
 #>                quantity        mean      median       lower       upper
 #> 1         Se[A] - Se[B]  0.14428780  0.14407244  0.08575199  0.20292284
 #> 2         Sp[A] - Sp[B] -0.04765883 -0.04768340 -0.06186712 -0.03302215
@@ -853,17 +1200,20 @@ compare_tests(fit = fit, first = "A", second = "B", level = 0.95)
 #> 5       TRUE     1.00000
 ```
 
+[`compare_tests()`](https://giovannitinervia9.github.io/baysesp/reference/compare_tests.html)
+takes four arguments:
+
 - `fit`: the fitted model;
 - `first`: the first test (by name) or rule;
 - `second`: the second test (by name) or rule;
-- `level`: credible interval probability.
+- `level`: credible interval probability (default 0.95).
 
 Each row is computed draw by draw: for every posterior draw the
 difference or the ratio between the two tests is taken, and the columns
-summarise these values as in
-[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.md).
+summarize these values as in
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html).
 The first three rows are differences, `first` minus `second`: in
-sensitivity, in specificity and in the Youden index,
+sensitivity, in specificity, and in the Youden index,
 `sensitivity + specificity - 1`. The last two are ratios, `first` over
 `second`, of the true positive rates (the sensitivities) and of the
 false positive rates (one minus the specificities). The column
@@ -876,24 +1226,24 @@ larger; only values near 0.5 leave the question open.
 Reading the rows in turn:
 
 - `Se[A] - Se[B]`: `A` detects on average 0.144 more of the diseased
-  subjects than `B`, with a 95% interval from 0.085 to 0.203. The
-  posterior probability is 100%: in every draw `A` is the more sensitive
-  test. This agrees with the sensitivities of [Section 3](#fitting),
-  0.855 for `A` and 0.711 for `B`.
+  subjects than `B`, with a 95% interval from 0.086 to 0.203. The
+  posterior probability is 1.000: in every draw `A` is the more
+  sensitive test. This agrees with the sensitivities of [Section
+  3](#fitting), 0.855 for `A` and 0.710 for `B`.
 - `Sp[A] - Sp[B]`: the difference is negative, -0.048 on average, with
-  an interval from -0.063 to -0.033 that does not include 0. The
-  posterior probability is 0%: in no draw is `A` more specific, so `B`
-  is the more specific test with posterior probability 100%. Again this
-  agrees with Section 3, where the specificities are 0.903 for `A` and
-  0.951 for `B`.
+  an interval from -0.062 to -0.033 that does not include 0. The
+  posterior probability is 0.000: in no draw is `A` more specific, so
+  `B` is the more specific test with posterior probability 1.000. Again
+  this agrees with [Section 3](#fitting), where the specificities are
+  0.903 for `A` and 0.951 for `B`.
 - `Youden[A] - Youden[B]`: the Youden index weighs a missed diseased
-  subject and a false alarm equally. The difference is 0.096 (interval
-  0.035 to 0.159) with posterior probability 99.95%, so under this
+  subject and a false alarm equally. The difference is 0.097 (interval
+  0.033 to 0.161) with posterior probability 0.9988, so under this
   weighting the sensitivity that `A` gains outweighs the specificity it
   loses.
 - `TPR[A] / TPR[B]`: `A` declares positive about 1.20 times as many
   diseased subjects as `B`.
-- `FPR[A] / FPR[B]`: `A` declares positive about 1.99 times as many
+- `FPR[A] / FPR[B]`: `A` declares positive about 1.98 times as many
   healthy subjects as `B`. The ratio shows what the difference in
   specificity hides: a difference of less than 0.05 looks small, but it
   means that `A` wrongly flags about 10% of the healthy subjects and `B`
@@ -911,14 +1261,17 @@ studies where some profiles are never verified.
 ### A profile with no verified subjects
 
 In previous sections, every profile had verified subjects, so prevalence
-was estimated in each and all accuracy measures were identified. Often,
-however, some profiles are never verified by design—for instance, when
-only subjects positive to at least one test receive the reference
+was estimated in each and all accuracy measures were *identified* under
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+and
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html).
+Often, however, some profiles are never verified by design—for instance,
+when only subjects positive to at least one test receive the reference
 standard. We simulate `n = 5000` subjects from the same population
 (`prevalence = 0.15`, `odds_ratio = 1`) with
 `verification_prob = c(0, 0.9, 0.9, 1)` so `(0,0)` has verification
 probability 0, and build `d_never` with
-[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md):
+[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.html):
 
 ``` r
 
@@ -935,8 +1288,8 @@ study_never <- simulate_study(
 d_never <- baysesp_data(
   data = study_never,
   tests = c("A", "B"),
-  verified = "verified",
   reference = "reference",
+  verified = "verified",
   counts = NULL
 )
 d_never
@@ -958,7 +1311,8 @@ as never verified (0 positive, 0 negative, 3615 unverified), while
 How many diseased subjects are among the 3615 with both tests negative?
 Nobody in `(0,0)` was verified, so the data say nothing about it, yet
 prevalence, sensitivities, and specificities all depend on it. Running
-`baysesp(data = d_never)` with default settings stops and says so:
+[`baysesp(data = d_never)`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
+with default settings stops and says so:
 
 ``` r
 
@@ -968,13 +1322,15 @@ baysesp(data = d_never)
 ```
 
 The error reports zero verified subjects in `(0,0)` and asks for a prior
-via `saturated(unverified_prevalence_prior = )`, such as
-[`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.md).
+via
+[`model = saturated(unverified_prevalence_prior = )`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+such as
+[`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.html).
 
 ### A prior for the unverified profile
 
 The missing information goes into the argument of
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
 that [Section 5](#priors) left aside, `unverified_prevalence_prior`: the
 prior on the proportion of diseased among the subjects of a
 never-verified profile. Here it is the proportion of diseased among the
@@ -984,11 +1340,11 @@ proportion is called `q`, with `q[1]`, `q[2]`, … when several profiles
 are never verified, and we use the same name below.
 
 No verified subject carries information on `q`, so its posterior equals
-its prior whatever the sample size: `q` is *not identified* (Gustafson
-2015), and the prior given to `unverified_prevalence_prior` is the
-assumption on which the results rest. For this reason the argument has
-no default, and
-[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
+its prior whatever the sample size: `q` is *not identified* ([Gustafson
+2015](#ref-gustafson2015)), and the prior given to
+`unverified_prevalence_prior` is the assumption on which the results
+rest. For this reason the argument has no default, and
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
 stops, as above, when a profile is never verified and no prior is given.
 It takes one prior, used for every never-verified profile, or a list
 with one prior per never-verified profile, in the order of the profiles.
@@ -998,8 +1354,8 @@ expert judgment.
 
 When the knowledge is a judgment such as “the proportion is about 1%,
 and almost certainly below 3%”,
-[`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.md)
-turns it into a Beta prior. We build this prior, print it and plot its
+[`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.html)
+turns it into a Beta prior. We build this prior, print it, and plot its
 density:
 
 ``` r
@@ -1011,18 +1367,25 @@ q_prior
 plot(q_prior)
 ```
 
-![](baysesp_files/figure-html/unnamed-chunk-23-1.png)
+![](baysesp_files/figure-html/s7-prior-1.png)
+
+The arguments of
+[`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.html)
+are:
 
 - `mean`: the most plausible value of the proportion;
 - `upper`: a value that the proportion is unlikely to exceed;
-- `prob`: the probability that the proportion is below `upper`.
+- `lower`: a value that the proportion is unlikely to fall below, given
+  instead of `upper` (used in [Section 9](#imperfect-complete));
+- `prob`: the probability that the proportion is below `upper` or above
+  `lower` (default 0.95).
 
 The printed prior is `Beta(mean = 0.01, precision = 98.19)`, and the
 plot shows a density concentrated near 0.01 with little mass above 0.03.
 
 We can now fit the model, passing the prior as
 `unverified_prevalence_prior = q_prior`. The other arguments of
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
 are written out with their default values, so that the whole model is
 visible:
 
@@ -1035,18 +1398,20 @@ fit_never <- baysesp(
     verified_prior = prior_beta(mean = 0.5, precision = 2),
     positive_prior = prior_beta(mean = 0.5, precision = 1),
     unverified_prevalence_prior = q_prior,
-    verification = mar()
+    verification = mar(),
+    reference = perfect()
   ),
   seed = 1
 )
 ```
 
 and look at the accuracy with
-[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.md):
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html):
 
 ``` r
 
-test_accuracy(fit = fit_never)
+acc_never <- test_accuracy(fit = fit_never)
+acc_never
 #>     quantity      mean    median     lower     upper identified
 #> 1 prevalence 0.1495770 0.1484470 0.1360021 0.1704194      FALSE
 #> 2      Se[A] 0.8592396 0.8696934 0.7570602 0.9100758      FALSE
@@ -1059,33 +1424,43 @@ test_accuracy(fit = fit_never)
 #> 9     NPV[B] 0.9497288 0.9518734 0.9260603 0.9616505      FALSE
 ```
 
-Now `identified` is `FALSE` for `prevalence` (0.149), `Se[A]` (0.859),
+Now `identified` is `FALSE` for `prevalence` (0.150), `Se[A]` (0.859),
 `Se[B]` (0.718), both specificities, and both negative predictive
 values: they depend on `q`, so more data would not shrink their
 intervals to a point. Only `PPV[A]` (0.579) and `PPV[B]` (0.688) have
-`identified` equal to `TRUE`, since test-positive subjects never have
-`(0,0)`.
+`identified` equal to `TRUE`, since test-positive subjects never fall in
+`(0,0)`—this holds under
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+and
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html),
+where the reference standard is assumed to have no errors.
 
 ### Results that do not depend on the prior
 
 Some quantities do not depend on `q` at all. Diseased subjects in
 `(0,0)` are missed by both tests, lowering both sensitivities by the
 same factor, which cancels in their *ratio*; the same holds for the
-ratio of false positive rates (1 minus specificity) (Schatzkin et al.
-1987; Pepe and Alonzo 2001; Alonzo 2005). Below,
-[`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.md)
-computes these ratios for `"A"`, `"B"`, and
-[`any_positive()`](https://giovannitinervia9.github.io/baysesp/reference/any_positive.md)
+ratio of false positive rates (1 minus specificity) ([Schatzkin et al.
+1987](#ref-schatzkin1987); [Pepe and Alonzo 2001](#ref-pepe2001);
+[Alonzo 2005](#ref-alonzo2005rtpr)). Under
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+and
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html),
+these ratios are *identified* from the data alone. Below,
+[`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.html)
+computes them for `"A"`, `"B"`, and
+[`any_positive()`](https://giovannitinervia9.github.io/baysesp/reference/any_positive.html)
 on `fit = fit_never`:
 
 ``` r
 
-accuracy_ratios(
+ratios_never <- accuracy_ratios(
   fit = fit_never,
   rules = list("A", "B", any_positive()),
   odds_ratio = NULL,
   level = 0.95
 )
+ratios_never
 #>                     quantity      mean    median     lower     upper
 #> 1            TPR[A] / TPR[B] 1.1978556 1.1969830 1.1338339 1.2651162
 #> 2            FPR[A] / FPR[B] 1.9255018 1.9227459 1.6516082 2.2230614
@@ -1102,27 +1477,49 @@ accuracy_ratios(
 #> 6           0
 ```
 
-- `fit`: a model fitted with
-  [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md);
-- `rules`: the tests (by name) or rules to compare, in pairs;
-- `odds_ratio`: the odds ratio of verification between diseased and
-  healthy subjects ([Section 8](#mnar)); `NULL` takes 1 from a model
-  with `verification = mar()`;
-- `level`: the probability of the credible intervals.
+In
+[`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.html),
+the arguments are:
 
-`TPR[A] / TPR[B]` has mean 1.198 (1.134 to 1.266): `A` detects about 20%
+- `fit`: a model fitted with
+  [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+  and
+  [`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html);
+- `rules`: the tests (by name) or rules to compare, in pairs (defaulting
+  to the individual tests);
+- `odds_ratio`: the odds ratio of verification between diseased and
+  healthy subjects ([Section 8](#mnar)); `NULL` (the default) takes 1
+  from a model with
+  [`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html);
+- `reference_sensitivity`, `reference_specificity`: fixed sensitivity
+  and specificity of an imperfect reference standard, both `NULL` by
+  default for a perfect reference (used in [Section
+  9](#imperfect-screen));
+- `level`: the probability of the credible intervals (default 0.95).
+
+`TPR[A] / TPR[B]` has mean 1.198 (1.134 to 1.265): `A` detects about 20%
 more diseased subjects than `B` (posterior probability 100%). Likewise,
-`FPR[A] / FPR[B]` (1.931, posterior probability 100%) shows `B` is more
-specific. Regardless of the prior on `q`, the data identify which test
-is more sensitive and which more specific.
+`FPR[A] / FPR[B]` (1.926, posterior probability 100%) shows `B` is more
+specific. Regardless of the prior on `q`, under
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+and
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+the data identify which test is more sensitive and which is more
+specific.
 
 Absolute accuracy is only bounded without a prior on `q`. Letting `q`
 vary from 0 to 1 yields bounds that hold under any prior via
-[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.md):
+[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html):
 
 ``` r
 
-accuracy_bounds(fit = fit_never, rules = c("A", "B"), odds_ratio = NULL, level = 0.95)
+bounds_never <- accuracy_bounds(
+  fit = fit_never,
+  rules = c("A", "B"),
+  odds_ratio = NULL,
+  level = 0.95
+)
+bounds_never
 #>     quantity lower_bound upper_bound     lower     upper
 #> 1 prevalence   0.1422155   0.8647101 0.1328991 0.8740796
 #> 2      Se[A]   0.1483395   0.9018964 0.1376593 0.9222941
@@ -1132,20 +1529,28 @@ accuracy_bounds(fit = fit_never, rules = c("A", "B"), odds_ratio = NULL, level =
 ```
 
 The arguments match
-[`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.md),
+[`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.html),
 with `rules` defaulting to individual tests. Here `lower_bound` and
 `upper_bound` give the bounds (0.142 to 0.865 for `prevalence`; 0.148 to
 0.902 for `Se[A]`), while `lower` and `upper` widen them into a `level`
-(0.95) credible region. The upper sensitivity and lower specificity
-bounds treat all unverified `(0,0)` subjects as healthy; the opposite
-bounds treat all as diseased. Bounds this wide show why an assumption on
-`q` is needed.
+(0.95) credible region. The upper bounds on sensitivity and
+specificity—and the lower bound on prevalence—treat all unverified
+`(0,0)` subjects as healthy; the opposite bounds treat all of them as
+diseased. Bounds this wide show why an assumption on `q` is needed.
+
+Both
+[`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.html)
+and
+[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html)
+also handle an imperfect reference standard through their
+`reference_sensitivity` and `reference_specificity` arguments, as shown
+in [Section 9](#imperfect).
 
 ### Changing the prior
 
 Because `q` stays outside the likelihood, draws of the other parameters
 remain valid under any prior on `q`.
-[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.md)
+[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html)
 reuses them across alternative priors without refitting. Setting
 `set.seed(1)` (R’s random number generator samples the new priors), we
 compare priors at `mean = 0.005`, 0.01, and 0.03 on `prevalence`,
@@ -1189,13 +1594,23 @@ sens[sens$quantity %in% c("prevalence", "Se[A]", "Se[B]"),
 #> 24 0.7556423
 ```
 
+[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html)
+accepts the following arguments:
+
 - `fit`: the fitted model;
 - `odds_ratios`: values of the odds ratio of verification ([Section
-  8](#mnar)); `NULL` keeps that of the model;
-- `unverified_priors`: a list of alternative priors on `q`; each element
-  is a prior, or a list with one prior per never-verified profile;
-- `rules`: the tests or rules; `NULL` means the individual tests;
-- `level`: the probability of the credible intervals.
+  8](#mnar)); `NULL` (the default) keeps that of the model;
+- `unverified_priors`: a list of alternative priors on `q` (`NULL` by
+  default, keeping the model’s prior); each element is a prior, or a
+  list with one prior per never-verified profile;
+- `reference`: alternative reference standards to evaluate without
+  refitting, `NULL` by default (used in [Section 9](#imperfect-screen));
+- `rules`: the tests or rules; `NULL` (the default) means the individual
+  tests;
+- `level`: the probability of the credible intervals (default 0.95);
+- `...`: for structured models, additional arguments passed to
+  [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
+  when refitting (noted in [Section 10](#structured)).
 
 From `Beta(mean = 0.005, precision = 197.8)` to
 `Beta(mean = 0.03, precision = 44.65)`, placing more diseased subjects
@@ -1203,7 +1618,7 @@ in `(0,0)` raises `prevalence` (0.146 to 0.164) and lowers `Se[A]`
 (0.880 to 0.791) and `Se[B]` (0.735 to 0.660).
 
 To see this graphically, we call
-[`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.md)
+[`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.html)
 on `fit = fit_never` (`rules = NULL`, `level = 0.95`, `seed = 1`):
 
 ``` r
@@ -1211,14 +1626,15 @@ on `fit = fit_never` (`rules = NULL`, `level = 0.95`, `seed = 1`):
 pp_never <- prior_posterior(fit = fit_never, rules = NULL, level = 0.95, seed = 1)
 ```
 
-`plot(pp_never)` places prior and posterior densities side by side:
+[`plot(pp_never)`](https://giovannitinervia9.github.io/baysesp/reference/plot.prior_posterior.html)
+places prior and posterior densities side by side:
 
 ``` r
 
 plot(pp_never)
 ```
 
-![](baysesp_files/figure-html/unnamed-chunk-30-1.png)
+![](baysesp_files/figure-html/s7-pp-plot-1.png)
 
 The prior and posterior of `q[1]` overlap completely—confirming `q` is
 *not identified*—while the other quantities are learned from the data up
@@ -1230,29 +1646,43 @@ verification that occurs in every profile but depends on disease status.
 ### Bias under MAR
 
 So far, verification has been assumed to be missing at random,
-`verification = mar()`: among subjects with the same test results,
-diseased and healthy subjects have the same probability of being
-verified. This assumption fails when verification depends on the disease
-itself, beyond the test results. Clinicians do not know who is diseased,
-but they see symptoms, and diseased subjects, who tend to have more
-symptoms, may be sent to the reference standard more often. Unlike the
-problem of [Section 7](#never-verified), this can happen even when every
-profile has verified subjects.
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html):
+among subjects with the same test results, diseased and healthy subjects
+have the same probability of being verified. This assumption fails when
+verification depends on the disease itself, beyond the test results.
+Clinicians do not know who is diseased, but they see symptoms, and
+diseased subjects, who tend to have more symptoms, may be sent to the
+reference standard more often. Unlike the problem of [Section
+7](#never-verified), this can happen even when every profile has
+verified subjects.
 
-`verification = mnar()` (*missing not at random*) describes this with an
-odds ratio (Kosinski and Barnhart 2003b; Buzoianu and Kadane 2008):
-among subjects with the same test results, the odds of being verified
-are `odds_ratio` times higher for a diseased subject than for a healthy
-one. When `odds_ratio` is greater than 1, the unverified subjects are
-less often diseased than the verified subjects with the same results,
-and an analysis that assumes MAR overestimates the number of diseased
-among them.
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)
+(*missing not at random*) describes this with an odds ratio ([Kosinski
+and Barnhart 2003b](#ref-kosinski2003biometrics); [Buzoianu and Kadane
+2008](#ref-buzoianu2008)): among subjects with the same test results,
+the odds of being verified are `odds_ratio` times higher for a diseased
+subject than for a healthy one. Under
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html),
+the verification probability always depends on the *true* disease status
+D, never on the result R of an imperfect reference standard—the
+reference test is performed only after a subject has been selected for
+verification, so its classification errors cannot affect who is
+verified. Also note that
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)
+is not allowed when every subject is verified
+(`complete_verification = TRUE`), because there are no unverified
+subjects and therefore no verification selection to model. When
+`odds_ratio` is greater than 1, the unverified subjects are less often
+diseased than the verified subjects with the same results, and an
+analysis that assumes
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+overestimates the number of diseased among them.
 
 To see this bias, we simulate `n = 5000` subjects from the same
 population (`prevalence = 0.15`,
 `verification_prob = c(0.2, 0.7, 0.7, 0.9)`) with `odds_ratio = 2` and
 build `d_mnar` via
-[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md):
+[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.html):
 
 ``` r
 
@@ -1269,26 +1699,32 @@ study_mnar <- simulate_study(
 d_mnar <- baysesp_data(
   data = study_mnar,
   tests = c("A", "B"),
-  verified = "verified",
   reference = "reference",
+  verified = "verified",
   counts = NULL
 )
 ```
 
 Next, we fit the saturated model to `d_mnar` while mistakenly keeping
-`verification = mar()`:
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html):
 
 ``` r
 
-fit_mar <- baysesp(data = d_mnar, model = saturated(verification = mar()), seed = 1)
+fit_mar <- baysesp(
+  data = d_mnar,
+  model = saturated(verification = mar(), reference = perfect()),
+  seed = 1
+)
 ```
 
-We call `test_accuracy(fit = fit_mar)` to inspect the posterior
-estimates under MAR:
+We call
+[`test_accuracy(fit = fit_mar)`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
+to inspect the posterior estimates under MAR:
 
 ``` r
 
-test_accuracy(fit = fit_mar)
+acc_mar <- test_accuracy(fit = fit_mar)
+acc_mar
 #>     quantity      mean    median     lower     upper identified
 #> 1 prevalence 0.1601772 0.1601522 0.1484747 0.1722724       TRUE
 #> 2      Se[A] 0.8332101 0.8343041 0.7887815 0.8714441       TRUE
@@ -1302,13 +1738,16 @@ test_accuracy(fit = fit_mar)
 ```
 
 The MAR estimates are biased: `prevalence` averages 0.160 (true 0.15),
-`Se[A]` 0.834 (0.85), and `Se[B]` 0.677 (0.70). Treating unverified
+`Se[A]` 0.833 (0.85), and `Se[B]` 0.677 (0.70). Treating unverified
 subjects—mostly double-negative—as equally diseased as verified ones
 with the same results imputes too many missed cases. True values still
-sit inside the 95% intervals (0.149 to 0.172, 0.793 to 0.872, 0.635 to
-0.716), yet bias grows with `odds_ratio` and never shrinks with more
-data. `identified` is `TRUE` only because `verification = mar()` fixes
-`odds_ratio` at 1.
+sit inside the 95% intervals (0.148 to 0.172, 0.789 to 0.871, 0.633 to
+0.718), yet bias grows with `odds_ratio` and never shrinks with more
+data. `identified` is `TRUE` only because
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+fixes `odds_ratio` at 1 (and
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+assumes no reference errors).
 
 ### The odds ratio is not identified
 
@@ -1316,21 +1755,24 @@ Can the data tell whether verification is missing at random? They
 cannot. Because the disease status of unverified subjects is never
 observed, the observed data follow the same distribution for every
 `odds_ratio`. In
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md),
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
 `odds_ratio` is *not identified*: its posterior equals its prior
-regardless of sample size (Buzoianu and Kadane 2008; Gustafson 2015).
-Whether MAR is plausible depends on how the study was run; when it is
-not, an honest analysis shows how results vary with `odds_ratio`
-(Kosinski and Barnhart 2003a).
+regardless of sample size ([Buzoianu and Kadane
+2008](#ref-buzoianu2008); [Gustafson 2015](#ref-gustafson2015)). Whether
+MAR is plausible depends on how the study was run; when it is not, an
+honest analysis shows how results vary with `odds_ratio` ([Kosinski and
+Barnhart 2003a](#ref-kosinski2003statmed)).
 
 ### Varying the odds ratio
 
 Without refitting,
-[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.md)
-recomputes results from `fit = fit_mar` at
-`odds_ratios = c(1, 1.5, 2, 3)` (1 is MAR), `unverified_priors = NULL`
-(all profiles verified), `rules = NULL` (individual tests), and
-`level = 0.95`, printing `prevalence`, `Se[A]`, and `Se[B]`:
+[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html)
+recomputes results from `fit = fit_mar` over `odds_ratios`—a numeric
+vector of positive odds ratios (1 is MAR; default `NULL` keeps the
+model’s assumption)—here `odds_ratios = c(1, 1.5, 2, 3)`,
+`unverified_priors = NULL` (all profiles verified), `rules = NULL`
+(individual tests), and `level = 0.95`, printing `prevalence`, `Se[A]`,
+and `Se[B]`:
 
 ``` r
 
@@ -1359,7 +1801,7 @@ grid[grid$quantity %in% c("prevalence", "Se[A]", "Se[B]"),
 ```
 
 From `odds_ratio` 1.0 to 3.0, mean `prevalence` drops from 0.160 to
-0.145, while `Se[A]` rises from 0.834 to 0.875 and `Se[B]` from 0.677 to
+0.145, while `Se[A]` rises from 0.833 to 0.875 and `Se[B]` from 0.677 to
 0.725, passing near the true values around 1.5 and 2.0. We plot `Se[A]`
 and `Se[B]` from `grid` with [ggplot2](https://ggplot2.tidyverse.org):
 
@@ -1368,14 +1810,14 @@ and `Se[B]` from `grid` with [ggplot2](https://ggplot2.tidyverse.org):
 library(ggplot2)
 se <- grid[grid$quantity %in% c("Se[A]", "Se[B]"), ]
 ggplot(se, aes(x = odds_ratio, y = mean, ymin = lower, ymax = upper,
-               colour = quantity)) +
+               color = quantity)) +
   geom_pointrange(position = position_dodge(width = 0.1)) +
   geom_line() +
-  labs(x = "odds ratio of verification", y = "sensitivity", colour = NULL) +
+  labs(x = "odds ratio of verification", y = "sensitivity", color = NULL) +
   theme_bw()
 ```
 
-![](baysesp_files/figure-html/unnamed-chunk-35-1.png)
+![](baysesp_files/figure-html/s8-sensitivity-plot-1.png)
 
 Both sensitivities climb with `odds_ratio`, and their separated
 intervals show `A` stays more sensitive than `B` across the range. If a
@@ -1385,8 +1827,9 @@ flips—the *tipping point*—is what to report.
 ### A prior on the odds ratio
 
 Instead of a grid, you can place a prior on `odds_ratio` with
-`verification = mnar()`. We fit `fit_mnar` to `d_mnar`, centering
-`log(odds_ratio)` at `log(1.5)`:
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html).
+We fit `fit_mnar` to `d_mnar`, centering `log(odds_ratio)` at
+`log(1.5)`:
 
 ``` r
 
@@ -1397,29 +1840,37 @@ fit_mnar <- baysesp(
       odds_ratio_prior = prior_normal(mean = log(1.5), sd = 0.35),
       intercepts_prior = prior_normal(mean = 0, sd = 2.5),
       by_profile = FALSE
-    )
+    ),
+    reference = perfect()
   ),
   seed = 1
 )
 ```
 
-In `verification = mnar()`, the arguments are:
+In
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html),
+the arguments are:
 
-- `odds_ratio_prior`: prior on `log(odds_ratio)`;
-  `prior_normal(mean = log(1.5), sd = 0.35)` puts the odds ratio near
-  1.5, between 0.75 and 3 with 95% probability;
+- `odds_ratio_prior`: real-line prior on `log(odds_ratio)` (default
+  [`prior_normal(mean = 0, sd = 1)`](https://giovannitinervia9.github.io/baysesp/reference/prior_normal.html));
+  [`prior_normal(mean = log(1.5), sd = 0.35)`](https://giovannitinervia9.github.io/baysesp/reference/prior_normal.html)
+  puts the odds ratio near 1.5, between 0.76 and 2.98 with 95%
+  probability;
 - `intercepts_prior`: prior on healthy verification probabilities, used
-  only by [Section 9](#structured) models
-  (`prior_normal(mean = 0, sd = 2.5)`, the default);
+  only by [Section 10](#structured) models
+  ([`prior_normal(mean = 0, sd = 2.5)`](https://giovannitinervia9.github.io/baysesp/reference/prior_normal.html),
+  the default);
 - `by_profile`: if `TRUE`, each profile has its own odds ratio with the
   same prior; `FALSE`, the default, shares one across profiles.
 
-We call `test_accuracy(fit = fit_mnar)` to inspect the posterior
-estimates and intervals:
+We call
+[`test_accuracy(fit = fit_mnar)`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
+to inspect the posterior estimates and intervals:
 
 ``` r
 
-test_accuracy(fit = fit_mnar)
+acc_mnar <- test_accuracy(fit = fit_mnar)
+acc_mnar
 #>     quantity      mean    median     lower     upper identified
 #> 1 prevalence 0.1537740 0.1531621 0.1398583 0.1710589      FALSE
 #> 2      Se[A] 0.8515086 0.8532857 0.7973739 0.8926636      FALSE
@@ -1433,53 +1884,755 @@ test_accuracy(fit = fit_mnar)
 ```
 
 Compared with `fit_mar`, means move toward the true values (0.154 for
-`prevalence`, 0.851 for `Se[A]`, 0.697 for `Se[B]`), and intervals widen
-(0.140 to 0.171, 0.799 to 0.891, 0.642 to 0.743) to include uncertainty
+`prevalence`, 0.852 for `Se[A]`, 0.697 for `Se[B]`), and intervals widen
+(0.140 to 0.171, 0.797 to 0.893, 0.640 to 0.745) to include uncertainty
 on `odds_ratio`. Every row now shows `identified` as `FALSE`: since
 `odds_ratio` is *not identified* in
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md),
-more data cannot shrink these intervals to a point. Under this model,
-[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.md)
-and
-[`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.md)
-need a fixed `odds_ratio`. Next, [Section 9](#structured) introduces
-models that assume how tests depend on each other.
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+more data cannot shrink these intervals to a point. Under
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html),
+[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html)
+accepts either a single fixed value of `odds_ratio` or an interval
+`odds_ratio = c(lower, upper)` (taking the bounds across the whole
+range), whereas
+[`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.html)
+requires a single fixed `odds_ratio`. Next, [Section 9](#imperfect)
+drops the assumption that the reference standard is free of errors.
 
-## 9. Models for the dependence between tests
+## 9. An imperfect reference standard
+
+### Why it matters
+
+So far the reference standard was assumed to have no errors: a verified
+subject with a positive reference result was diseased, and one with a
+negative result was healthy. In many diagnostic studies, however, the
+reference standard can misclassify some subjects, and treating it as
+perfect biases the estimated accuracy of the tests and the prevalence
+([Joseph et al. 1995](#ref-joseph1995)).
+
+The distortion can be large even when the reference standard is very
+accurate, especially at low disease prevalence. Suppose prevalence is 5%
+and the reference standard has sensitivity 0.90 and specificity 0.95.
+Among 10,000 subjects, roughly 500 are diseased (of whom 450 test
+positive on the reference standard) and 9,500 are healthy (of whom 475
+test positive by mistake). More than half of the 925 reference-positive
+subjects are actually healthy, so even a perfect index test would appear
+to have a sensitivity of only 450 / 925 \approx 0.49.
+
+In general, the verified subjects of a response profile show only the
+proportion of *positive reference results*, which mixes diseased
+subjects detected by the reference standard with healthy subjects it
+wrongly calls positive. To separate the two, the sensitivity and
+specificity of the reference standard are needed. In
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+the data alone cannot estimate them—they are *not identified*
+([Gustafson 2015](#ref-gustafson2015))—so they must enter either as
+known values or as explicit priors.
+
+### Complete verification with an imperfect reference
+
+An imperfect reference standard causes bias even when every subject is
+verified (`verification_prob = 1`). We illustrate this in a
+low-prevalence population (`prevalence = 0.05`) with two accurate tests
+(`A` and `B`) evaluated against a reference standard of sensitivity 0.90
+and specificity 0.95:
+
+``` r
+
+set.seed(2027)
+study_ref_full <- simulate_study(
+  n = 3000,
+  prevalence = 0.05,
+  sensitivity = c(A = 0.90, B = 0.80),
+  specificity = c(A = 0.95, B = 0.95),
+  verification_prob = 1,
+  reference_sensitivity = 0.90,
+  reference_specificity = 0.95
+)
+d_ref_full <- baysesp_data(
+  data = study_ref_full,
+  tests = c("A", "B"),
+  reference = "reference"
+)
+```
+
+In
+[`simulate_study()`](https://giovannitinervia9.github.io/baysesp/reference/simulate_study.html),
+`reference_sensitivity` and `reference_specificity` each take a number
+in `[0, 1]` for all profiles—or a vector with one value per profile in
+binary order—summing to more than 1 in every profile (both default to
+`1`, an error-free reference standard). Because every subject is
+verified,
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
+fixes the verification probabilities to 1 (as in [Section
+3](#complete-verification)). We compare
+[`model = saturated(reference = perfect())`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+(the default) with
+[`model = saturated(reference = imperfect(...))`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+where
+[`elicit_beta(mean = , lower = )`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.html)
+turns a plausible value and a lower bound `lower` (with
+`0 < lower < mean`, given instead of `upper` and exceeded with default
+probability `prob = 0.95`) into a Beta prior—the lower-tail counterpart
+of
+[`elicit_beta(mean = , upper = )`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.html)
+from [Section 7](#never-verified). Because the low-prevalence posterior
+sits close to the boundary of the compatible region, we also pass
+`control = list(adapt_delta = 0.99)` ([Section 4](#sampler)) to avoid
+divergent transitions:
+
+``` r
+
+fit_ref_full_naive <- baysesp(data = d_ref_full, seed = 1)
+fit_ref_full_prior <- baysesp(
+  data = d_ref_full,
+  model = saturated(reference = imperfect(
+    sensitivity_prior = elicit_beta(mean = 0.90, lower = 0.82),
+    specificity_prior = elicit_beta(mean = 0.95, lower = 0.90)
+  )),
+  control = list(adapt_delta = 0.99),
+  seed = 1
+)
+```
+
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+has the following arguments:
+
+- `sensitivity_prior`, `specificity_prior`: priors on the sensitivity
+  and specificity of the reference standard, each a prior on a
+  probability such as
+  [`prior_beta()`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.html)
+  or
+  [`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.html)
+  (both `NULL` by default; required with no default prior when reference
+  accuracy is uncertain);
+- `sensitivity`, `specificity`: fixed known sensitivity and specificity
+  of the reference standard (both `NULL` by default; used in [Partial
+  verification](#imperfect-partial));
+- `dependence`: how reference errors depend on the tests given disease
+  status, `"none"` (default), `"test"`, or `"profile"` (the last two are
+  used at the end of this section);
+- `dependence_prior`, `heterogeneity_prior`: real-line priors required
+  for `dependence = "test"` and `dependence = "profile"`, respectively
+  (both `NULL` by default; used at the end of this section).
+
+Next, we extract the accuracy tables for both fits:
+
+``` r
+
+acc_ref_full_naive <- test_accuracy(fit = fit_ref_full_naive)
+acc_ref_full_prior <- test_accuracy(fit = fit_ref_full_prior)
+acc_ref_full_naive
+#>     quantity       mean     median      lower     upper identified
+#> 1 prevalence 0.09096169 0.09084554 0.08083823 0.1016886       TRUE
+#> 2      Se[A] 0.41724438 0.41705952 0.35898788 0.4764459       TRUE
+#> 3      Sp[A] 0.94766366 0.94771475 0.93913624 0.9557375       TRUE
+#> 4     PPV[A] 0.44372921 0.44386903 0.38084594 0.5047833       TRUE
+#> 5     NPV[A] 0.94203501 0.94210411 0.93301519 0.9506763       TRUE
+#> 6      Se[B] 0.38061986 0.37983918 0.32453493 0.4389410       TRUE
+#> 7      Sp[B] 0.93738353 0.93747268 0.92749562 0.9462887       TRUE
+#> 8     PPV[B] 0.37825955 0.37840344 0.32190994 0.4391104       TRUE
+#> 9     NPV[B] 0.93797820 0.93810610 0.92867613 0.9468035       TRUE
+acc_ref_full_prior
+#>         quantity      mean     median      lower      upper identified
+#> 1     prevalence 0.0570387 0.05393267 0.03762015 0.08789626      FALSE
+#> 2          Se[A] 0.7316815 0.74603130 0.46663678 0.94852939      FALSE
+#> 3          Sp[A] 0.9516917 0.95182842 0.94252282 0.96014527      FALSE
+#> 4         PPV[A] 0.4674136 0.46659923 0.38844295 0.54653321      FALSE
+#> 5         NPV[A] 0.9813542 0.98513727 0.95001609 0.99755126      FALSE
+#> 6          Se[B] 0.6525220 0.66510953 0.42057239 0.85157979      FALSE
+#> 7          Sp[B] 0.9408358 0.94099932 0.93092634 0.94989428      FALSE
+#> 8         PPV[B] 0.3902640 0.38982309 0.31975685 0.46415770      FALSE
+#> 9         NPV[B] 0.9765289 0.98042684 0.94481373 0.99309285      FALSE
+#> 10 Se[reference] 0.8986118 0.89950035 0.83004361 0.96273867      FALSE
+#> 11 Sp[reference] 0.9579114 0.95535991 0.94001233 0.98517985      FALSE
+```
+
+Treating the reference standard as perfect estimates a prevalence of
+0.091 (true 0.05) and sensitivities of 0.417 for `A` (true 0.90) and
+0.381 for `B` (true 0.80): the false positives of the reference standard
+inflate the apparent prevalence and pull both sensitivities sharply
+downward. Accounting for the imperfect reference standard with priors
+moves prevalence to 0.057 (0.038 to 0.088) and the sensitivities to
+0.732 (0.467 to 0.949) and 0.653 (0.421 to 0.852), with wider credible
+intervals that cover the true values and reflect uncertainty in the
+reference accuracy; the last two rows (`Se[reference]` and
+`Sp[reference]`) report the marginal posterior accuracy of the reference
+standard itself.
+
+Even with complete verification, the data cannot pinpoint the reference
+standard’s accuracy, but they do bound it from below.
+[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.html)
+computes these limits from `fit_ref_full_naive`:
+
+``` r
+
+rb_ref_full <- reference_bounds(fit = fit_ref_full_naive)
+rb_ref_full
+#>            quantity      mean    median     lower     upper identified
+#> 1 min Se[reference] 0.8539364 0.8559642 0.7797578 0.9173129       TRUE
+#> 2 min Sp[reference] 0.9456654 0.9457660 0.9365937 0.9542367       TRUE
+```
+
+The data exclude reference sensitivities below about 0.854 and
+specificities below about 0.946; every pair above both limits explains
+the observed counts equally well.
+
+### Partial verification: known and uncertain accuracy
+
+Now we combine partial verification with an imperfect reference standard
+([Lu et al. 2010](#ref-lu2010)), returning to the population of [Section
+2](#data) (`prevalence = 0.15`, `Se = (0.85, 0.70)`,
+`Sp = (0.90, 0.95)`) with a reference standard of sensitivity 0.95 and
+specificity 0.98.
+[`simulate_study()`](https://giovannitinervia9.github.io/baysesp/reference/simulate_study.html)
+returns both `disease` (the true status, unobserved in practice) and
+`reference` (the reference result, `NA` when unverified):
+
+``` r
+
+set.seed(2027)
+study_ref <- simulate_study(
+  n = 3000,
+  prevalence = 0.15,
+  sensitivity = c(A = 0.85, B = 0.70),
+  specificity = c(A = 0.90, B = 0.95),
+  verification_prob = c(0.1, 0.8, 0.8, 1),
+  reference_sensitivity = 0.95,
+  reference_specificity = 0.98
+)
+d_ref <- baysesp_data(data = study_ref, tests = c("A", "B"), reference = "reference")
+```
+
+When the accuracy of the reference standard is known—for instance from
+an external validation
+study—[`reference = imperfect(sensitivity = , specificity = )`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+fixes it, taking two single numbers in `(0, 1]` with
+`sensitivity + specificity > 1` (both default to `NULL`, are mutually
+exclusive with `sensitivity_prior` and `specificity_prior`, and require
+`dependence = "none"`). We compare `fit_naive`
+([`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html))
+with `fit_known`:
+
+``` r
+
+fit_naive <- baysesp(data = d_ref, seed = 1)
+fit_known <- baysesp(
+  data = d_ref,
+  model = saturated(reference = imperfect(sensitivity = 0.95, specificity = 0.98)),
+  seed = 1
+)
+```
+
+``` r
+
+acc_naive <- test_accuracy(fit = fit_naive)
+acc_known <- test_accuracy(fit = fit_known)
+fit_known
+#> <baysesp_fit> saturated model, MAR verification, 4 chains x 1000 draws (rstan)
+#> Convergence: max R-hat 1.002, min bulk ESS 2003, min tail ESS 899, 0 divergent transitions
+#> 
+#>    quantity  mean median lower upper identified
+#>  prevalence 0.157  0.156 0.137 0.183      FALSE
+#>       Se[A] 0.822  0.827 0.713 0.899      FALSE
+#>       Sp[A] 0.906  0.906 0.893 0.918      FALSE
+#>      PPV[A] 0.620  0.621 0.575 0.664      FALSE
+#>      NPV[A] 0.964  0.966 0.935 0.981      FALSE
+#>       Se[B] 0.694  0.698 0.599 0.770      FALSE
+#>       Sp[B] 0.945  0.945 0.935 0.955      FALSE
+#>      PPV[B] 0.701  0.701 0.651 0.749      FALSE
+#>      NPV[B] 0.943  0.944 0.916 0.961      FALSE
+#> 
+#> Odds ratio of verification fixed at 1 (MAR).
+#> Reference standard with sensitivity fixed at 0.95 and specificity fixed at 0.98: the results depend on these values.
+```
+
+Treating the reference standard as perfect yields a sensitivity of `A`
+of 0.741 and a prevalence of 0.168; with its known accuracy, they become
+0.822 and 0.157, against the true 0.85 and 0.15. The false positives of
+the reference standard fall mostly in profile `(0,0)`, the largest
+profile, where they appear as diseased subjects missed by both tests and
+lower the estimated sensitivities. The printout ends with a note and
+marks `identified` as `FALSE` for every row: every estimate depends on
+the values assumed for the reference standard, just as it depends on a
+fixed odds ratio in [Section 8](#mnar).
+
+More often, the accuracy of the reference standard is known only
+approximately. Passing `sensitivity_prior` and `specificity_prior` to
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)—both
+required, with no default—propagates that uncertainty into the
+posterior:
+
+``` r
+
+fit_prior <- baysesp(
+  data = d_ref,
+  model = saturated(reference = imperfect(
+    sensitivity_prior = elicit_beta(mean = 0.95, lower = 0.90),
+    specificity_prior = elicit_beta(mean = 0.98, lower = 0.95)
+  )),
+  seed = 1
+)
+```
+
+``` r
+
+acc_prior <- test_accuracy(fit = fit_prior)
+acc_prior[acc_prior$quantity %in% c("prevalence", "Se[A]", "Sp[A]",
+                                    "Se[reference]", "Sp[reference]"), ]
+#>         quantity      mean    median     lower     upper identified
+#> 1     prevalence 0.1603575 0.1591055 0.1351093 0.1915481      FALSE
+#> 2          Se[A] 0.8104518 0.8140643 0.6930999 0.8992574      FALSE
+#> 3          Sp[A] 0.9061357 0.9063027 0.8914353 0.9197641      FALSE
+#> 10 Se[reference] 0.9465562 0.9470471 0.9017011 0.9862099      FALSE
+#> 11 Sp[reference] 0.9808097 0.9823031 0.9551579 0.9981816      FALSE
+```
+
+The credible intervals are wider than in `fit_known` because the
+uncertainty in the reference standard carries over to the tests. As
+before,
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
+appends `Se[reference]` and `Sp[reference]` when priors are given (they
+are omitted when fixed values are used, as in `fit_known`).
+
+To see what the data themselves rule out, we apply
+[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.html)
+to `fit_naive`:
+
+``` r
+
+rb_ref <- reference_bounds(fit = fit_naive)
+rb_ref
+#>            quantity      mean    median     lower     upper identified
+#> 1 min Se[reference] 0.9112706 0.9120746 0.8759797 0.9415853       TRUE
+#> 2 min Sp[reference] 0.9631776 0.9645322 0.9346900 0.9835772       TRUE
+```
+
+[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.html)
+requires a saturated model fitted with
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html):
+in `fit_naive`, the proportions of positive reference results among
+verified subjects are estimated without being restricted by an assumed
+reference accuracy. Among verified subjects in `(1,1)` most reference
+results are positive, so a reference standard less sensitive than that
+proportion (0.911) could not produce them even if every subject in
+`(1,1)` were diseased; likewise, `(0,0)` bounds the specificity from
+below (0.963). Any pair above both limits explains the data equally
+well, and the priors decide among them.
+
+[`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.html)
+compares the priors with the posteriors for `fit_prior`:
+
+``` r
+
+pp_ref <- prior_posterior(fit = fit_prior, seed = 1)
+plot(pp_ref)
+```
+
+![](baysesp_files/figure-html/s9-prior-posterior-1.png)
+
+For `Se[reference]` and `Sp[reference]`, the prior intervals come from
+sampling the elicited priors under the constraint that the reference
+standard is better than chance (\mathrm{Se}\_R + \mathrm{Sp}\_R \> 1),
+while the posterior intervals show how the data truncate values below
+the lower limits from
+[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.html)
+while leaving values inside the compatible region governed by the
+priors.
+
+### Sensitivity analysis, bounds, and a never-verified profile
+
+[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html)
+recomputes test accuracy across alternative reference standards without
+refitting Stan. Starting from `fit_naive`
+([`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)),
+it pairs the posterior draws of the positive-reference proportions
+\rho_t with each `(Se, Sp)` pair built by
+[`reference_grid()`](https://giovannitinervia9.github.io/baysesp/reference/reference_grid.html).
+Setting the seed ensures reproducible resampling:
+
+``` r
+
+set.seed(1)
+sa <- sensitivity_analysis(
+  fit = fit_naive,
+  reference = reference_grid(sensitivity = c(0.95, 1), specificity = c(0.97, 0.98, 1))
+)
+sa[sa$quantity == "Se[A]", c("reference", "discarded", "pareto_k", "mean", "lower", "upper")]
+#>               reference discarded  pareto_k      mean     lower     upper
+#> 2  Se = 0.95, Sp = 0.97   0.32475 0.4680274 0.8468293 0.7477219 0.9088273
+#> 11    Se = 1, Sp = 0.97   0.32200 0.4957661 0.8457267 0.7442524 0.9083198
+#> 20 Se = 0.95, Sp = 0.98   0.07200 0.5724611 0.8217310 0.7140957 0.8975547
+#> 29    Se = 1, Sp = 0.98   0.06850 0.4463338 0.8212966 0.7141996 0.8974277
+#> 38    Se = 0.95, Sp = 1   0.00350 0.6039857 0.7405855 0.6541050 0.8171390
+#> 47              perfect   0.00000        NA 0.7408667 0.6540862 0.8169917
+```
+
+In
+[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html),
+`reference` accepts a single reference
+standard—[`perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html),
+or
+[`imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+with fixed values or priors under `dependence = "none"`—or a list of
+them (default `NULL`, keeping the fitted model’s reference; available
+only for
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+fitted with
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)).
+Here
+[`reference_grid()`](https://giovannitinervia9.github.io/baysesp/reference/reference_grid.html)
+builds that list from two arguments:
+
+- `sensitivity`, `specificity`: numeric vectors of values in `(0, 1]`
+  (no defaults), with `sensitivity + specificity > 1` for every pair;
+  the pair `(1, 1)` becomes
+  [`perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html).
+
+The sensitivity of `A` depends mainly on the specificity of the
+reference standard and hardly on its sensitivity, because even small
+changes in reference false positives in the large `(0,0)` profile shift
+`Se[A]` substantially. Two columns check the approximation:
+
+- `discarded`: the proportion of posterior draws incompatible with that
+  reference standard (giving a diseased proportion outside \[0, 1\] in
+  some profile); a large proportion means the data contradict that pair.
+- `pareto_k`: the Pareto \hat{k} diagnostic from Pareto-smoothed
+  importance sampling ([Vehtari et al. 2024](#ref-vehtari2024)). Because
+  `fit_naive` places `positive_prior` on the positive-reference
+  proportions \rho_t whereas a model with
+  [`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+  places it on the diseased proportions \phi^{(1)}\_t among the
+  verified, the compatible draws are reweighted by the prior ratio and
+  resampled (`pareto_k` is `NA` for a perfect reference standard, which
+  needs no reweighting). When `pareto_k` exceeds 0.7 or more than 90% of
+  draws are discarded,
+  [`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html)
+  warns and recommends fitting the model directly with
+  [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html).
+  Here every finite `pareto_k` stays below 0.7 and at most 32.5% of
+  draws are discarded, so no refit is needed.
+
+[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html),
+again from `fit_naive`, accepts `reference_sensitivity` and
+`reference_specificity`—each a single number in `(0, 1]`, an interval
+`c(lower, upper)`, or `NULL` (the default, meaning `1`, an error-free
+reference standard)—and reports the range of each quantity across them.
+Here we allow every sensitivity compatible with the data (`c(0, 1)`) and
+a specificity of at least 0.95:
+
+``` r
+
+bounds_ref_mar <- accuracy_bounds(
+  fit = fit_naive,
+  reference_sensitivity = c(0, 1),
+  reference_specificity = c(0.95, 1)
+)
+bounds_ref_mar
+#>     quantity lower_bound upper_bound     lower     upper
+#> 1 prevalence   0.1365278   0.1831985 0.1235982 0.2107562
+#> 2      Se[A]   0.7425461   0.8855233 0.6540862 0.9202350
+#> 3      Sp[A]   0.8991996   0.9120367 0.8866718 0.9237301
+#> 4      Se[B]   0.6231935   0.7484259 0.5447496 0.7967206
+#> 5      Sp[B]   0.9383189   0.9495273 0.9281996 0.9583823
+```
+
+Allowing reference specificity down to 0.95 widens the identification
+interval of `Se[A]` to 0.743–0.886 (95% credible region 0.654 to 0.920),
+while `Sp[A]` moves only between 0.899 and 0.912. Under
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html),
+each quantity is a ratio of linear functions of the reference accuracy,
+so its extremes lie at the vertices of the compatible rectangle and are
+evaluated almost instantly. When `odds_ratio` is also different from 1
+or given as an interval (combining MNAR verification with an imperfect
+reference standard), the extremes can lie inside the box;
+[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html)
+then runs a coarse grid search followed by local optimization for each
+posterior draw, which takes noticeably longer (around a minute for 4,000
+draws):
+
+``` r
+
+accuracy_bounds(
+  fit = fit_naive,
+  odds_ratio = c(1, 2),
+  reference_sensitivity = c(0.90, 1),
+  reference_specificity = c(0.95, 1)
+)
+```
+
+Finally, a screen-positive design—where profile `(0,0)` is never
+verified—can also have an imperfect reference standard. We simulate this
+setting (`verification_prob = c(0, 0.9, 0.9, 1)`,
+`reference_sensitivity = 0.95`, `reference_specificity = 0.98`) and fit
+a saturated model with
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+and an explicit `unverified_prevalence_prior`:
+
+``` r
+
+set.seed(2028)
+study_ref_screen <- simulate_study(
+  n = 5000,
+  prevalence = 0.15,
+  sensitivity = c(A = 0.85, B = 0.70),
+  specificity = c(A = 0.90, B = 0.95),
+  verification_prob = c(0, 0.9, 0.9, 1),
+  reference_sensitivity = 0.95,
+  reference_specificity = 0.98
+)
+d_ref_screen <- baysesp_data(
+  data = study_ref_screen,
+  tests = c("A", "B"),
+  reference = "reference"
+)
+```
+
+``` r
+
+fit_ref_screen_naive <- baysesp(
+  data = d_ref_screen,
+  model = saturated(
+    unverified_prevalence_prior = elicit_beta(mean = 0.01, upper = 0.03)
+  ),
+  seed = 1
+)
+```
+
+With an imperfect reference standard, even relative accuracy ratios are
+no longer identified by the data alone, because they depend on the
+reference accuracy. Under
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html),
+however, the ratio of sensitivities (`rTPR`) depends only on the
+specificity of the reference standard (and not on its sensitivity or on
+the diseased proportion in `(0,0)`), while the ratio of false positive
+rates (`rFPR`) depends only on its sensitivity. Passing
+`reference_specificity = 0.98` to
+[`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.html)
+therefore computes `TPR[A] / TPR[B]` directly:
+
+``` r
+
+ratios_ref_screen <- accuracy_ratios(
+  fit = fit_ref_screen_naive,
+  reference_specificity = 0.98
+)
+ratios_ref_screen
+#>          quantity     mean   median    lower    upper probability
+#> 1 TPR[A] / TPR[B] 1.278264 1.276245 1.200149 1.367931           1
+```
+
+The estimated ratio 1.278 (95% interval 1.200 to 1.368) covers the true
+0.85 / 0.70 = 1.214 (both `reference_sensitivity` and
+`reference_specificity` take a single number in `(0, 1]` or `NULL` by
+default for a perfect reference, with their sum above 1 when both are
+given; passing `reference_sensitivity` alone returns `FPR[A] / FPR[B]`,
+and under MNAR with `odds_ratio` different from 1 both are required).
+
+For absolute accuracy,
+[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html)
+combines both sources of non-identification at once, varying the
+diseased proportion in `(0,0)` over \[0, 1\] and the reference accuracy
+over the compatible subset of the intervals given:
+
+``` r
+
+bounds_ref_screen <- accuracy_bounds(
+  fit = fit_ref_screen_naive,
+  reference_sensitivity = c(0.90, 1),
+  reference_specificity = c(0.95, 1)
+)
+bounds_ref_screen
+#>     quantity lower_bound upper_bound      lower     upper
+#> 1 prevalence   0.1331154   0.8905059 0.12330970 0.8997557
+#> 2      Se[A]   0.1373693   0.8973380 0.12725005 0.9215162
+#> 3      Sp[A]   0.3282781   0.9168868 0.29067269 0.9255660
+#> 4      Se[B]   0.1081475   0.7062751 0.09872915 0.7428900
+#> 5      Sp[B]   0.5925417   0.9523660 0.55238901 0.9594621
+```
+
+With `(0,0)` never verified and the reference accuracy allowed to vary
+over `[0.90, 1]` and `[0.95, 1]`, the identification interval for
+`Se[A]` spans from 0.137 to 0.897, reflecting how much the absolute
+quantities rely on external assumptions when both problems occur
+together.
+
+### Dependence between the reference standard and the tests
+
+All models above assume `dependence = "none"`: given disease status, the
+errors of the reference standard do not depend on the test results. When
+the cases missed by the tests are also harder for the reference standard
+to detect,
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+offers two ways to allow conditional dependence ([Dendukuri and Joseph
+2001](#ref-dendukuri2001)):
+
+- `dependence = "test"` models an explicit, directional dependence on
+  each test result through log odds ratios \gamma\_{d,k}, with a
+  required real-line `dependence_prior` such as
+  [`prior_normal()`](https://giovannitinervia9.github.io/baysesp/reference/prior_normal.html)
+  or
+  [`prior_student()`](https://giovannitinervia9.github.io/baysesp/reference/prior_student.html)
+  (default `NULL`, allowed only for `dependence = "test"`). Here
+  `sensitivity_prior` and `specificity_prior` act on the accuracy of the
+  reference standard in subjects with all tests negative.
+- `dependence = "profile"` assigns each response profile its own
+  sensitivity and specificity around typical values via a hierarchical
+  normal prior on the logit scale, with a required real-line
+  `heterogeneity_prior` such as
+  [`prior_normal()`](https://giovannitinervia9.github.io/baysesp/reference/prior_normal.html)
+  or
+  [`prior_student()`](https://giovannitinervia9.github.io/baysesp/reference/prior_student.html)
+  (default `NULL`, allowed only for `dependence = "profile"`, and
+  truncated to positive values so
+  [`heterogeneity_prior = prior_normal(mean = 0, sd = 0.5)`](https://giovannitinervia9.github.io/baysesp/reference/prior_normal.html)
+  is a half-normal). The profile deviations are exchangeable, allowing
+  arbitrary profile-level heterogeneity without assuming a direction
+  across tests.
+
+For both `dependence = "test"` and `dependence = "profile"`,
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
+automatically raises Stan’s `adapt_delta` to `0.99` (for every model
+class) to prevent divergent transitions, which makes sampling somewhat
+slower.
+[`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html)
+extracts the posterior sensitivity and specificity of the reference
+standard in each profile (while
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
+continues to report the marginal `Se[reference]` and `Sp[reference]`
+averaged over profiles):
+
+``` r
+
+fit_dep <- baysesp(
+  data = d_ref,
+  model = saturated(reference = imperfect(
+    sensitivity_prior = elicit_beta(mean = 0.95, lower = 0.90),
+    specificity_prior = elicit_beta(mean = 0.98, lower = 0.95),
+    dependence = "test",
+    dependence_prior = prior_normal(mean = 0, sd = 0.5)
+  )),
+  seed = 1
+)
+```
+
+``` r
+
+reference_accuracy(fit = fit_dep)
+#>             quantity      mean    median     lower     upper identified
+#> 1 Se[reference](0,0) 0.9471069 0.9510500 0.8879680 0.9862134      FALSE
+#> 2 Sp[reference](0,0) 0.9801958 0.9813281 0.9547920 0.9976830      FALSE
+#> 3 Se[reference](1,0) 0.9558887 0.9610731 0.8934333 0.9920128      FALSE
+#> 4 Sp[reference](1,0) 0.9838714 0.9869566 0.9534004 0.9985074      FALSE
+#> 5 Se[reference](0,1) 0.9558796 0.9614926 0.8913537 0.9912199      FALSE
+#> 6 Sp[reference](0,1) 0.9838545 0.9864205 0.9532813 0.9986161      FALSE
+#> 7 Se[reference](1,1) 0.9635537 0.9689910 0.9113020 0.9949474      FALSE
+#> 8 Sp[reference](1,1) 0.9868293 0.9901595 0.9544290 0.9990467      FALSE
+```
+
+``` r
+
+fit_prof <- baysesp(
+  data = d_ref,
+  model = saturated(reference = imperfect(
+    sensitivity_prior = elicit_beta(mean = 0.95, lower = 0.90),
+    specificity_prior = elicit_beta(mean = 0.98, lower = 0.95),
+    dependence = "profile",
+    heterogeneity_prior = prior_normal(mean = 0, sd = 0.5)
+  )),
+  seed = 1
+)
+#> Warning: There were 1 divergent transitions after warmup. See
+#> https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+#> to find out why this is a problem and how to eliminate them.
+#> Warning: Examine the pairs() plot to diagnose sampling problems
+```
+
+``` r
+
+reference_accuracy(fit = fit_prof)
+#>             quantity      mean    median     lower     upper identified
+#> 1 Se[reference](0,0) 0.9437548 0.9512252 0.8482068 0.9895641      FALSE
+#> 2 Sp[reference](0,0) 0.9810072 0.9827748 0.9536877 0.9982700      FALSE
+#> 3 Se[reference](1,0) 0.9434267 0.9513534 0.8457022 0.9898808      FALSE
+#> 4 Sp[reference](1,0) 0.9766652 0.9826376 0.9160693 0.9985408      FALSE
+#> 5 Se[reference](0,1) 0.9442042 0.9513304 0.8480036 0.9898330      FALSE
+#> 6 Sp[reference](0,1) 0.9770714 0.9827223 0.9177894 0.9983765      FALSE
+#> 7 Se[reference](1,1) 0.9486589 0.9497245 0.9025285 0.9894214      FALSE
+#> 8 Sp[reference](1,1) 0.9777217 0.9829633 0.9294966 0.9983556      FALSE
+```
+
+In both tables every row has `identified = FALSE`: in
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+profile-specific reference accuracies are not identified by the data and
+reflect the priors combined with the observed proportions of positive
+reference results.
+
+Everything introduced here for
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)—fixed
+values, priors, all three dependence levels (`"none"`, `"test"`, and
+`"profile"`), and
+[`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html)—is
+also available for
+[`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+and
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html).
+By contrast,
+[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.html),
+[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html),
+[`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.html),
+and
+[`sensitivity_analysis(reference = )`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html)
+are available for
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+fitted with
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html).
+In structured models, the dependence structure assumed for the tests can
+make the reference standard’s accuracy estimable, as a further test in a
+latent-class model; as discussed in [Section 10](#structured), that
+information comes from the assumed structure rather than from the data
+alone ([Albert and Dodd 2004](#ref-albert2004)).
+
+## 10. Models for the dependence between tests
 
 ### Log-linear and random effects models
 
-So far, every analysis has used `model = saturated()`, which puts no
-restriction on how the tests depend on each other among diseased or
-healthy subjects.
+So far, every analysis has used
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+which puts no restriction on how the tests depend on each other among
+diseased or healthy subjects.
 [baysesp](https://github.com/giovannitinervia9/baysesp) also provides
 two structured model families that assume a form for that dependence
 within each disease group.
 
 The first,
-[`loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.md),
+[`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
 models profile probabilities on the log scale: `interaction_order = 1`
 assumes *conditional independence* (given disease status, one test gives
 no information about another); `interaction_order = 2` allows pairwise
 associations via log odds ratios; `interaction_order` equal to the
-number of tests imposes no restriction (Baker 1995). The second,
-[`random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.md),
+number of tests imposes no restriction ([Baker 1995](#ref-baker1995)).
+The second,
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html),
 links all tests within each disease group to a shared unobserved
 (*latent*) normal variable, with one *loading* per test and disease
-group (Qu et al. 1996; Dendukuri and Joseph 2001).
+group ([Qu et al. 1996](#ref-qu1996); [Dendukuri and Joseph
+2001](#ref-dendukuri2001)).
 
 ### A study with three dependent tests
 
 Tests often err together: a mild case of disease may be missed by every
-test at once (Vacek 1985; Torrance-Rynard and Walter 1997). To
-illustrate, we simulate `n = 10000` subjects with three tests (`A`, `B`,
-`C`), `prevalence = 0.2`, true sensitivities 0.9, 0.8, 0.7, true
-specificities 0.85, 0.9, 0.95, `odds_ratio = 1` (MAR), and
+test at once ([Vacek 1985](#ref-vacek1985); [Torrance-Rynard and Walter
+1997](#ref-torrancerynard1997)). To illustrate, we simulate `n = 10000`
+subjects with three tests (`A`, `B`, `C`), `prevalence = 0.2`, true
+sensitivities 0.9, 0.8, 0.7, true specificities 0.85, 0.9, 0.95,
+`odds_ratio = 1` (MAR), and
 `verification_prob = c(0.1, rep(0.8, 6), 1)`. We pass
-`dependence = latent_dependence()`—the same structure used by
-[`random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.md)—then
+[`dependence = latent_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/latent_dependence.html)—the
+same structure used by
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html)—then
 summarize the data with
-[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md)
+[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.html)
 into `d3` and print it:
 
 ``` r
@@ -1500,8 +2653,8 @@ study3 <- simulate_study(
 d3 <- baysesp_data(
   data = study3,
   tests = c("A", "B", "C"),
-  verified = "verified",
   reference = "reference",
+  verified = "verified",
   counts = NULL
 )
 d3
@@ -1521,16 +2674,16 @@ d3
 ```
 
 The two arguments of
-[`latent_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/latent_dependence.md)
+[`latent_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/latent_dependence.html)
 are:
 
 - `diseased_loadings`: one loading per test among the diseased, or a
-  single value for all tests. A loading of 0 makes a test independent of
-  the others. Two tests with loadings b_j and b_k have latent
-  correlation b_j b_k / \sqrt{(1 + b_j^2)(1 + b_k^2)}, positive when the
-  loadings have the same sign and negative when they have opposite
-  signs;
-- `healthy_loadings`: the same among the healthy.
+  single value for all tests (default 0, conditional independence). A
+  loading of 0 makes a test independent of the others. Two tests with
+  loadings b_j and b_k have latent correlation b_j b_k / \sqrt{(1 +
+  b_j^2)(1 + b_k^2)}, positive when the loadings have the same sign and
+  negative when they have opposite signs;
+- `healthy_loadings`: the same among the healthy (default 0).
 
 With `diseased_loadings = c(1, 1, 0.5)` the latent correlation among the
 diseased is 0.5 between `A` and `B` and about 0.32 between `C` and each
@@ -1540,18 +2693,29 @@ between `A` and `B` among the healthy, and `C` is independent of them.
 Here `A` and `B` depend strongly among diseased subjects and `C` weakly,
 while among healthy subjects only `A` and `B` depend weakly;
 `sensitivity` and `specificity` remain marginal
-(`dependence = probit_dependence()` gives correlations of any sign). In
-`d3`, look at the totals (3 tests, 8 profiles, 10000 subjects, 4041
-verified, `never-verified profiles: none`) and counts: `0 0 0` has 4
-diseased, 598 healthy, and 5360 unverified; `1 1 1` has 1121 diseased, 8
-healthy, and 0 unverified.
+([`dependence = probit_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/probit_dependence.html)
+gives correlations of any sign). In `d3`, look at the totals (3 tests, 8
+profiles, 10000 subjects, 4041 verified,
+`never-verified profiles: none`) and counts: `0 0 0` has 4 positive, 598
+negative, and 5360 unverified; `1 1 1` has 1121 positive, 8 negative,
+and 0 unverified.
 
 ### Fitting the structured models
 
-We fit four models to `d3` with `seed = 1` and `verification = mar()`:
-`model = saturated()`, `model = loglinear(interaction_order = 1)`,
-`model = loglinear(interaction_order = 2)`, and
-`model = random_effects()`:
+We fit four models to `d3` with `seed = 1`,
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html),
+and
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html):
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+[`model = loglinear(interaction_order = 1)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
+[`model = loglinear(interaction_order = 2)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
+and
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html).
+Notice how `fit3_ll2` is fitted with
+[`update()`](https://giovannitinervia9.github.io/baysesp/reference/update.baysesp_fit.html):
+it reuses the data, backend, and sampling settings (chains, iterations,
+seed, and any additional backend arguments) from `fit3_sat`, replacing
+only `model`:
 
 ``` r
 
@@ -1564,11 +2728,12 @@ fit3_ci <- baysesp(
     sensitivity_prior = prior_beta(mean = 0.5, precision = 2),
     specificity_prior = prior_beta(mean = 0.5, precision = 2),
     interactions_prior = prior_normal(mean = 0, sd = 1),
-    verification = mar()
+    verification = mar(),
+    reference = perfect()
   ),
   seed = 1
 )
-fit3_ll2 <- baysesp(data = d3, model = loglinear(interaction_order = 2), seed = 1)
+fit3_ll2 <- update(fit3_sat, model = loglinear(interaction_order = 2))
 fit3_re <- baysesp(
   data = d3,
   model = random_effects(
@@ -1577,24 +2742,26 @@ fit3_re <- baysesp(
     specificity_prior = prior_beta(mean = 0.5, precision = 2),
     loadings_prior = prior_normal(mean = 0, sd = 1),
     positive_loadings = TRUE,
-    verification = mar()
+    verification = mar(),
+    reference = perfect()
   ),
   seed = 1
 )
 ```
 
 For
-[`loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.md),
+[`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
 the seven arguments are:
 
 - `interaction_order`: largest number of tests in an interaction, from 1
-  up to the number of tests;
-- `prevalence_prior`: prior on the prevalence;
+  (default, conditional independence) up to the number of tests;
+- `prevalence_prior`: prior on the prevalence (default uniform,
+  [`prior_beta(mean = 0.5, precision = 2)`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.html));
 - `sensitivity_prior` and `specificity_prior`: priors on the sensitivity
   and on the specificity, a beta prior
-  ([`prior_beta()`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.md)
+  ([`prior_beta()`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.html)
   or
-  [`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.md))
+  [`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.html))
   for all tests or a list with one per test (default uniform). With
   `interaction_order = 1` they are the priors of \mathrm{Se}\_k and
   \mathrm{Sp}\_k. With order 2 or more they act on the sensitivity and
@@ -1602,36 +2769,62 @@ the seven arguments are:
   tests, P(T_k = 1 \mid D = 1, T_j = 0\\ (j \neq k)) and P(T_k = 0 \mid
   D = 0, T_j = 0\\ (j \neq k)); the priors implied on the marginal
   \mathrm{Se}\_k and \mathrm{Sp}\_k also depend on `interactions_prior`;
-- `interactions_prior`: prior on the interactions (log odds ratios
-  between tests); unused with order 1;
-- `verification`: verification assumption (`verification = mar()` or
-  `verification = mnar()`), as in
-  [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md);
-- `reference`: the reference standard, `reference = perfect()` (default)
-  or `reference = imperfect()` ([Section 11](#imperfect)), as in
-  [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md).
+- `interactions_prior`: real-line prior on the interactions (log odds
+  ratios between tests; default
+  [`prior_normal(mean = 0, sd = 1)`](https://giovannitinervia9.github.io/baysesp/reference/prior_normal.html)),
+  unused with order 1;
+- `verification`: verification assumption
+  ([`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html),
+  default, or
+  [`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)),
+  as in
+  [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html);
+- `reference`: the reference standard,
+  [`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+  (default) or
+  [`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+  ([Section 9](#imperfect)), as in
+  [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html).
 
 For
-[`random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.md),
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html),
 the seven arguments are:
 
-- `prevalence_prior`: prior on the prevalence;
+- `prevalence_prior`: prior on the prevalence (default uniform,
+  [`prior_beta(mean = 0.5, precision = 2)`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.html));
 - `sensitivity_prior` and `specificity_prior`: priors on the sensitivity
   and on the specificity, as in
-  [`loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.md).
+  [`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html).
   Here they are exactly the priors of \mathrm{Se}\_k and \mathrm{Sp}\_k,
   whatever the loadings;
-- `loadings_prior`: prior on the loadings;
+- `loadings_prior`: real-line prior on the loadings (default
+  [`prior_normal(mean = 0, sd = 1)`](https://giovannitinervia9.github.io/baysesp/reference/prior_normal.html));
 - `positive_loadings`: `TRUE` (default) keeps loadings positive so tests
   correlate positively, as usual when measuring one condition; `FALSE`
-  allows negative dependence but can make the MCMC sampler unreliable;
-- `verification`: verification assumption (`verification = mar()` or
-  `verification = mnar()`);
+  allows negative dependence but can make the MCMC sampler unreliable.
+  Under `positive_loadings = TRUE`, conditional independence (all
+  loadings equal to 0) lies on the boundary of the parameter space: when
+  the tests are in fact conditionally independent, the posterior retains
+  some positive dependence, so individual test accuracies are still well
+  estimated, whereas credible-interval coverage for combined rules such
+  as
+  [`any_positive()`](https://giovannitinervia9.github.io/baysesp/reference/any_positive.html)
+  is reduced. In that setting, compare
+  [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html)
+  with
+  [`model = loglinear(interaction_order = 1)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+  using
+  [`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.html)
+  ([Section 11](#comparison)) before relying on combined-rule estimates;
+- `verification`: verification assumption
+  ([`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html),
+  default, or
+  [`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html));
 - `reference`: the reference standard, as in
-  [`loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.md).
+  [`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html).
 
 To compare the four fits, a small helper `sensitivities()` calls
-[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.md)
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
 and extracts `prevalence`, `Se[A]`, `Se[B]`, and `Se[C]`:
 
 ``` r
@@ -1644,8 +2837,9 @@ sensitivities <- function(fits) {
   })
   do.call(rbind, rows)
 }
-sensitivities(list(saturated = fit3_sat, independence = fit3_ci,
-                   order_2 = fit3_ll2, random_effects = fit3_re))
+tab3 <- sensitivities(list(saturated = fit3_sat, independence = fit3_ci,
+                           order_2 = fit3_ll2, random_effects = fit3_re))
+tab3
 #>              model   quantity      mean     lower     upper
 #> 1        saturated prevalence 0.1975868 0.1890037 0.2070433
 #> 2        saturated      Se[A] 0.9100126 0.8853297 0.9297047
@@ -1666,22 +2860,22 @@ sensitivities(list(saturated = fit3_sat, independence = fit3_ci,
 ```
 
 Look at how each model compares with the true values (0.2, 0.9, 0.8,
-0.7): `saturated` (0.198, 0.910, 0.809, 0.708), `order_2` (0.197, 0.911,
+0.7): `saturated` (0.198, 0.910, 0.809, 0.708), `order_2` (0.197, 0.912,
 0.811, 0.709), and `random_effects` (0.197, 0.912, 0.811, 0.709) recover
 them well. `independence` (`interaction_order = 1`) overestimates
-`Se[A]` (0.929, 0.917 to 0.941) and `Se[B]` (0.829, 0.811 to 0.847),
+`Se[A]` (0.929, 0.917 to 0.941) and `Se[B]` (0.829, 0.812 to 0.846),
 excluding 0.9 and 0.8, because treating dependent tests as independent
 makes shared errors look like accuracy. With every profile verified,
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
 needs no dependence assumption, so structured models add little here.
 
 Dependence also matters for rules combining tests. With
-[`test_rule()`](https://giovannitinervia9.github.io/baysesp/reference/test_rule.md),
+[`test_rule()`](https://giovannitinervia9.github.io/baysesp/reference/test_rule.html),
 a rule is a function taking the profile matrix (one row per profile,
 columns named by test) and returning whether each is positive. We define
 `confirmed` (“positive if `A` is positive and `B` or `C` confirms it”)
 and compare `"A"` with `confirmed` via
-[`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.md):
+[`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html):
 
 ``` r
 
@@ -1691,7 +2885,8 @@ confirmed <- test_rule(
     profiles[, "A"] == 1 & (profiles[, "B"] == 1 | profiles[, "C"] == 1)
   }
 )
-rule_accuracy(fit = fit3_sat, rules = list("A", confirmed))
+acc3_rules <- rule_accuracy(fit = fit3_sat, rules = list("A", confirmed))
+acc3_rules
 #>           quantity      mean    median     lower     upper identified
 #> 1            Se[A] 0.9100126 0.9110225 0.8853297 0.9297047       TRUE
 #> 2            Sp[A] 0.8502528 0.8502589 0.8423825 0.8576693       TRUE
@@ -1704,7 +2899,7 @@ rule_accuracy(fit = fit3_sat, rules = list("A", confirmed))
 ```
 
 In
-[`test_rule()`](https://giovannitinervia9.github.io/baysesp/reference/test_rule.md),
+[`test_rule()`](https://giovannitinervia9.github.io/baysesp/reference/test_rule.html),
 the two arguments are:
 
 - `name`: label of the rule in the output table;
@@ -1715,9 +2910,11 @@ In the output, confirmation lowers sensitivity (`Se[A]` 0.910 to
 `Se[A confirmed]` 0.854) while raising specificity (`Sp[A]` 0.850 to
 0.969) and `PPV` (0.599 to 0.872, with `NPV` moving from 0.975 to
 0.964), and `identified` is `TRUE` throughout. Combined rules must use a
-model allowing dependence (`model = saturated()`,
-`model = loglinear(interaction_order = 2)` or higher, or
-`model = random_effects()`).
+model allowing dependence
+([`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+[`model = loglinear(interaction_order = 2)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+or higher, or
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html)).
 
 ### When some profiles are never verified
 
@@ -1745,24 +2942,27 @@ study3_never <- simulate_study(
 d3_never <- baysesp_data(
   data = study3_never,
   tests = c("A", "B", "C"),
-  verified = "verified",
   reference = "reference",
+  verified = "verified",
   counts = NULL
 )
 ```
 
-Now we fit `model = loglinear(interaction_order = 1)`,
-`model = loglinear(interaction_order = 2)`, and
-`model = random_effects()` to `data = d3_never`, alongside
-`model = saturated(unverified_prevalence_prior = elicit_beta(mean = 0.02, upper = 0.05))`.
+Now we fit
+[`model = loglinear(interaction_order = 1)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
+[`model = loglinear(interaction_order = 2)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
+and
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html)
+to `data = d3_never`, alongside
+[`model = saturated(unverified_prevalence_prior = elicit_beta(mean = 0.02, upper = 0.05))`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html).
 Structured models take no prior on `0 0 0` because their assumed
 structure fills it in:
 
 ``` r
 
 fit3n_ci <- baysesp(data = d3_never, model = loglinear(interaction_order = 1), seed = 1)
-fit3n_ll2 <- baysesp(data = d3_never, model = loglinear(interaction_order = 2), seed = 1)
-fit3n_re <- baysesp(data = d3_never, model = random_effects(), seed = 1)
+fit3n_ll2 <- update(fit3n_ci, model = loglinear(interaction_order = 2))
+fit3n_re <- update(fit3n_ci, model = random_effects())
 #> Warning: The largest R-hat is 1.53, indicating chains have not mixed.
 #> Running the chains for more iterations may help. See
 #> https://mc-stan.org/misc/warnings.html#r-hat
@@ -1772,23 +2972,22 @@ fit3n_re <- baysesp(data = d3_never, model = random_effects(), seed = 1)
 #> Warning: Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.
 #> Running the chains for more iterations may help. See
 #> https://mc-stan.org/misc/warnings.html#tail-ess
-fit3n_sat <- baysesp(
-  data = d3_never,
-  model = saturated(unverified_prevalence_prior = elicit_beta(mean = 0.02, upper = 0.05)),
-  seed = 1
+fit3n_sat <- update(
+  fit3n_ci,
+  model = saturated(unverified_prevalence_prior = elicit_beta(mean = 0.02, upper = 0.05))
 )
 ```
 
-Notice the [rstan](https://mc-stan.org/rstan/) warnings on `fit3n_re`:
-one divergent transition, `The largest R-hat is 1.53` (meaning the
-Markov chains did not mix) and both bulk and tail effective sample sizes
-are too low. Next, we run `sensitivities()` on the three structured
-fits:
+Notice the [rstan](https://mc-stan.org/rstan/) warnings on `fit3n_re`: 0
+divergent transitions, largest R-hat equal to 1.53 (meaning the Markov
+chains did not mix), and both bulk and tail effective sample sizes too
+low. Next, we run `sensitivities()` on the three structured fits:
 
 ``` r
 
-sensitivities(list(independence = fit3n_ci, order_2 = fit3n_ll2,
-                   random_effects = fit3n_re))
+tab3n <- sensitivities(list(independence = fit3n_ci, order_2 = fit3n_ll2,
+                            random_effects = fit3n_re))
+tab3n
 #>              model   quantity      mean     lower     upper
 #> 1     independence prevalence 0.1953353 0.1874344 0.2032667
 #> 2     independence      Se[A] 0.9276658 0.9145406 0.9400566
@@ -1806,34 +3005,36 @@ sensitivities(list(independence = fit3n_ci, order_2 = fit3n_ll2,
 
 The three models give three different answers: `independence` again
 overestimates `Se[A]` (0.928), `Se[B]` (0.832), and `Se[C]` (0.712)
-without any warning; `order_2` stays near truth (0.200, 0.904, 0.809,
-0.698); and `random_effects` gives a distorted `prevalence` mean (0.481,
-0.194 to 0.594) and `Se[A]` (0.438, 0.276 to 0.918). To see why
+without any warning; `order_2` stays near truth (0.200, 0.903, 0.808,
+0.698); and `random_effects` gives a distorted `prevalence` mean (0.293,
+0.191 to 0.588) and `Se[A]` (0.750, 0.278 to 0.923). To see why
 `fit3n_re` failed, we check each chain’s mean `prevalence` via
 [`posterior::extract_variable_matrix()`](https://mc-stan.org/posterior/reference/extract_variable_matrix.html):
 
 ``` r
 
-colMeans(posterior::extract_variable_matrix(fit3n_re@draws, "prevalence"))
+re_chain_means <- colMeans(posterior::extract_variable_matrix(fit3n_re@draws, "prevalence"))
+re_chain_means
 #>         1         2         3         4 
 #> 0.5741164 0.1994698 0.1995423 0.1993891
 ```
 
-Chain 3 averages 0.199 (near 0.2), while chains 1, 2, and 4 average
-0.574, 0.575, and 0.575, placing most diseased subjects in `0 0 0`.
-Without verified `0 0 0` subjects, both explanations fit the data under
-[`random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.md),
+One chain averages 0.199 (near 0.2), while the other chains average up
+to 0.574, placing most diseased subjects in `0 0 0`. Without verified
+`0 0 0` subjects, both explanations fit the data under
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html),
 splitting the chains across separated modes; a non-convergent fit like
 `fit3n_re` must never be used.
 
 By contrast,
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
 exposes the full range compatible with the data, which we inspect via
-`accuracy_bounds(fit = fit3n_sat)`:
+[`accuracy_bounds(fit = fit3n_sat)`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html):
 
 ``` r
 
-accuracy_bounds(fit = fit3n_sat)
+bounds3n_sat <- accuracy_bounds(fit = fit3n_sat)
+bounds3n_sat
 #>     quantity lower_bound upper_bound     lower     upper
 #> 1 prevalence   0.1947730   0.7906172 0.1870416 0.7984846
 #> 2      Se[A]   0.2284660   0.9274812 0.2190242 0.9391424
@@ -1845,79 +3046,220 @@ accuracy_bounds(fit = fit3n_sat)
 ```
 
 Look at `lower_bound` and `upper_bound` (and credible limits `lower` and
-`upper`): `prevalence` can lie from 0.195 to 0.791 (0.187 to 0.799), and
+`upper`): `prevalence` can lie from 0.195 to 0.791 (0.187 to 0.798), and
 `Se[A]` from 0.228 to 0.927 (0.219 to 0.939). Within this range only the
 assumed structure chooses; `independence` sits at the edge (`prevalence`
-0.196, `Se[A]` 0.928), implying almost no diseased subjects in `0 0 0`.
+0.195, `Se[A]` 0.928), implying almost no diseased subjects in `0 0 0`.
 
 This precision comes from the assumed structure, not the data, so a
-wrong structure gives a wrong answer with a confident interval (Albert
-and Dodd 2004, 2008). The same holds for `odds_ratio` under
-`verification = mnar()`, which structured models appear to estimate.
-Their `identified` column is `TRUE` only for quantities not involving
-never-verified profiles (and under MAR); quantities relying on
-never-verified profiles or `odds_ratio` under MNAR are *not identified*
-from the data alone. Use
-[`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.md)
+wrong structure gives a wrong answer with a confident interval ([Albert
+and Dodd 2004](#ref-albert2004), [2008](#ref-albert2008)). The same
+holds for `odds_ratio` under
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html),
+which structured models appear to estimate. Their `identified` column is
+`TRUE` only for quantities not involving never-verified profiles (and
+under
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+with
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html));
+quantities relying on never-verified profiles or `odds_ratio` under
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)
+are *not identified* from the data alone. Use
+[`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.html)
 to see the induced prior on accuracy, and
-[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.md)
+[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html)
 to refit for each `odds_ratio` (forwarding arguments like `seed` to
-[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)).
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)).
 
-### Which model to choose
+### Structured models with an imperfect reference
 
-The table below summarizes which model and tools fit each setting:
+Both
+[`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+and
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html)
+accept
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+at every dependence level (`dependence = "none"`, `"test"`, and
+`"profile"`). In this setting, the structured model acts as a
+latent-class model ([Joseph et al. 1995](#ref-joseph1995); [Qu et al.
+1996](#ref-qu1996); [Dendukuri and Joseph 2001](#ref-dendukuri2001)):
+because the dependence between the tests is restricted, the sensitivity
+and specificity of the reference standard (`Se[reference]` and
+`Sp[reference]`) become formally estimable alongside the accuracy of the
+tests. As with never-verified profiles and MNAR verification, however,
+this extra information comes entirely from the assumed dependence
+structure rather than from the data alone, and estimates can be badly
+biased if that structure is wrong ([Albert and Dodd
+2004](#ref-albert2004)). For this reason,
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
+marks `identified` as `FALSE` for every row when
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html).
 
-| Situation | Model |
-|----|----|
-| Every profile has verified subjects | `model = saturated()`: structured models add little; use them to check that conclusions agree. |
-| Some profiles are never verified | `model = saturated()` with an explicit `unverified_prevalence_prior`, paired with [`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.md), [`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.md), and [`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.md); a structured model is a check only if its structure is right and convergence is clean. |
-| Verification may depend on the disease | Any model with a tipping-point [`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.md) on `odds_ratio`, or `verification = mnar()` with an elicited `odds_ratio_prior`. |
-| Rules that combine tests | A model not assuming conditional independence: `model = saturated()`, `model = loglinear(interaction_order = 2)` or higher, or `model = random_effects()`. |
+Because a latent-class posterior also has a symmetric mode with the
+diseased and healthy labels swapped—which the better-than-chance
+constraint excludes, yet chains started near it can stick at the
+boundary—[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html)
+automatically initializes the chains of structured models with
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+from a short pilot fit of the same model with
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html),
+unless the user passes `init`.
 
-## 10. Comparing models
+To illustrate, we simulate `n = 5000` subjects with three conditionally
+independent tests (`A`, `B`, `C`), complete verification
+(`verification_prob = 1`), and an imperfect reference standard with true
+sensitivity 0.90 and true specificity 0.95:
+
+``` r
+
+set.seed(2028)
+study3_ref <- simulate_study(
+  n = 5000,
+  prevalence = 0.2,
+  sensitivity = c(A = 0.9, B = 0.8, C = 0.7),
+  specificity = c(A = 0.85, B = 0.9, C = 0.95),
+  verification_prob = 1,
+  dependence = independence(),
+  reference_sensitivity = 0.90,
+  reference_specificity = 0.95
+)
+d3_ref <- baysesp_data(data = study3_ref, tests = c("A", "B", "C"), reference = "reference")
+```
+
+We fit
+[`model = loglinear(interaction_order = 1, reference = perfect())`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+and then use
+[`update()`](https://giovannitinervia9.github.io/baysesp/reference/update.baysesp_fit.html)
+to switch to
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+with elicited priors on the reference standard:
+
+``` r
+
+fit3_ref_perf <- baysesp(
+  data = d3_ref,
+  model = loglinear(interaction_order = 1, reference = perfect()),
+  seed = 1
+)
+fit3_ref_imp <- update(
+  fit3_ref_perf,
+  model = loglinear(
+    interaction_order = 1,
+    reference = imperfect(
+      sensitivity_prior = elicit_beta(mean = 0.90, lower = 0.82),
+      specificity_prior = elicit_beta(mean = 0.95, lower = 0.90)
+    )
+  )
+)
+```
+
+Next, we compare the posterior summaries from
+[`test_accuracy(fit = fit3_ref_perf)`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
+and
+[`test_accuracy(fit = fit3_ref_imp)`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html):
+
+``` r
+
+acc3_ref_perf <- test_accuracy(fit = fit3_ref_perf)
+acc3_ref_imp <- test_accuracy(fit = fit3_ref_imp)
+qty_ref <- c("prevalence", "Se[A]", "Se[B]", "Se[C]",
+             "Sp[A]", "Sp[B]", "Sp[C]", "Se[reference]", "Sp[reference]")
+i_perf <- match(qty_ref, acc3_ref_perf$quantity)
+i_imp <- match(qty_ref, acc3_ref_imp$quantity)
+data.frame(
+  quantity = qty_ref,
+  perfect_mean = acc3_ref_perf$mean[i_perf],
+  imperfect_mean = acc3_ref_imp$mean[i_imp],
+  imperfect_lower = acc3_ref_imp$lower[i_imp],
+  imperfect_upper = acc3_ref_imp$upper[i_imp]
+)
+#>        quantity perfect_mean imperfect_mean imperfect_lower imperfect_upper
+#> 1    prevalence    0.2270067      0.2006506       0.1879758       0.2139259
+#> 2         Se[A]    0.7459025      0.8972900       0.8745851       0.9192662
+#> 3         Se[B]    0.6586581      0.7978356       0.7688882       0.8255448
+#> 4         Se[C]    0.5747985      0.7051423       0.6728592       0.7364089
+#> 5         Sp[A]    0.8368482      0.8554843       0.8437170       0.8673327
+#> 6         Sp[B]    0.8831566      0.9001103       0.8896912       0.9100551
+#> 7         Sp[C]    0.9309775      0.9467928       0.9389784       0.9540449
+#> 8 Se[reference]           NA      0.9024554       0.8781886       0.9245260
+#> 9 Sp[reference]           NA      0.9425840       0.9338239       0.9509127
+```
+
+Treating the imperfect reference as error-free (`fit3_ref_perf`) pulls
+the estimated sensitivities down to 0.746, 0.659, and 0.575 (true values
+0.9, 0.8, 0.7) and the specificities down to 0.837, 0.883, and 0.931
+(true values 0.85, 0.9, 0.95), because reference errors are attributed
+to the tests. Under `fit3_ref_imp`, the model recovers the test
+sensitivities (0.897, 0.798, 0.705), the test specificities (0.855,
+0.900, 0.947), and the prevalence (0.201, true 0.2), while estimating
+`Se[reference]` at 0.902 (0.878 to 0.925) and `Sp[reference]` at 0.943
+(0.934 to 0.951).
+
+[Section 11](#comparison) shows how to compare fitted models on
+predictive accuracy and how to match models and tools to the study
+design.
+
+## 11. Comparing models and choosing an analysis
 
 ### Predictive accuracy and posterior predictive checks
 
 When several models are fitted to the same study,
-[`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.md)
+[`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.html)
 evaluates how well each one predicts the observed data. Every model
 assigns probabilities to the cells of the observed table—for each
 profile, the counts of verified subjects with a positive and with a
-negative reference result (`positive` and `negative`; with a perfect
-reference standard, the verified diseased and healthy), and of
-unverified subjects. Predictive performance is measured by the *expected
-log predictive density* (elpd) of a new subject, estimated by
+negative reference result (`positive` and `negative`; with
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html),
+the verified diseased and healthy), and of `unverified` subjects (when
+verification is partial). Predictive performance is measured by the
+*expected log predictive density* (elpd) of a new subject, estimated by
 leave-one-out cross-validation: each subject is predicted from all the
-others, and the log predictive probabilities are summed (Vehtari et al.
-2017), with higher values indicating better predictions. For
-`model = saturated()` with a perfect reference standard, or with fixed
-values of its accuracy, leave-one-out is computed in closed form; for
-structured models, and for the saturated model with priors on the
-reference accuracy, it is estimated by Pareto smoothed importance
-sampling (Vehtari et al. 2024), refitting exactly for any cell where the
-importance-sampling estimate is unreliable. The widely applicable
-information criterion (WAIC) (Watanabe 2010) is reported alongside as a
-second estimate. Each model is also evaluated with *posterior predictive
-checks* (Gelman et al. 1996): replicated tables of the same size are
+others, and the log predictive probabilities are summed ([Vehtari et al.
+2017](#ref-vehtari2017)), with higher values indicating better
+predictions. For
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+with
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html),
+or with fixed values of the reference accuracy
+([`reference = imperfect(sensitivity = , specificity = )`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)),
+leave-one-out is computed in closed form; for
+[`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html),
+and
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+with priors on the reference accuracy (`sensitivity_prior` and
+`specificity_prior`), it is estimated by Pareto smoothed importance
+sampling ([Vehtari et al. 2024](#ref-vehtari2024)), refitting exactly
+for any cell where the importance-sampling estimate is unreliable. The
+widely applicable information criterion (WAIC) ([Watanabe
+2010](#ref-watanabe2010)) is reported alongside as a second estimate.
+Each model is also evaluated with *posterior predictive checks* ([Gelman
+et al. 1996](#ref-gelman1996)): replicated tables of the same size are
 simulated from the posterior draws and compared with the observed
 counts.
 
 Alongside the four MAR fits to `d3` from [Section
-9](#fitting-structured), we also fit a log-linear model of order 2 where
-verification may depend on the disease (`verification = mnar()`):
+10](#fitting-structured), we use
+[`update()`](https://giovannitinervia9.github.io/baysesp/reference/update.baysesp_fit.html)
+on `fit3_ll2` to fit a log-linear model of order 2 where verification
+may depend on the disease
+([`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)),
+reusing the data, backend, and sampling settings:
 
 ``` r
 
-fit3_ll2_mnar <- baysesp(
-  data = d3,
-  model = loglinear(interaction_order = 2, verification = mnar()),
-  seed = 1
+fit3_ll2_mnar <- update(
+  fit3_ll2,
+  model = loglinear(
+    interaction_order = 2,
+    verification = mnar(),
+    reference = perfect()
+  )
 )
 ```
 
 Now we compare all five fits to `d3` with
-[`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.md)
+[`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.html)
 after setting `set.seed(1)`:
 
 ``` r
@@ -1958,24 +3300,48 @@ comparison
 #> between observed and expected counts.
 ```
 
+In this call,
+[`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.html)
+takes the following arguments:
+
 - `saturated`, `independence`, `order_2`, `order_2_mnar`,
   `random_effects`: the fitted models to compare, all fitted to the same
   data; the argument names label the rows of the output;
-- `refit`: if `TRUE`, refits a structured model for any cell whose
+- `refit`: if `TRUE` (the default), refits any model whose leave-one-out
+  is estimated by PSIS
+  ([`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
+  [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html),
+  and
+  [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+  with priors on the reference accuracy) for any cell whose
   importance-sampling estimate is unreliable (Pareto k \> 0.7); if
   `FALSE`, only warns;
 - `verified_prior`: prior on the probability that a subject with a given
-  profile is verified, shared across all MAR models (default uniform).
-  The observed table includes verification status so that models with
-  `verification = mar()` and `verification = mnar()` can be compared on
-  the same data. Under MAR, this verification component does not depend
-  on test accuracy: using one prior for all MAR models keeps it
-  identical across them so that it cancels in their differences (within
-  the comparison only, it replaces the `verified_prior` of
-  [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)).
-  Models with `verification = mnar()` keep their own verification priors
-  (`intercepts_prior` and `odds_ratio_prior` in
-  `verification = mnar()`);
+  profile is verified, shared across all models where verification
+  separates from test accuracy (default uniform). Under partial
+  verification, the observed table includes verification status so that
+  models with
+  [`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+  and
+  [`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)
+  can be compared on the same data. Under MAR, this verification
+  component does not depend on test accuracy: using one prior for all
+  MAR models keeps it identical across them so that it cancels in their
+  differences (within the comparison only, it replaces the
+  `verified_prior` of
+  [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)).
+  Models with
+  [`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)
+  in
+  [`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+  and
+  [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html)
+  keep their own verification priors (`intercepts_prior` and
+  `odds_ratio_prior` in
+  [`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html)).
+  Under complete verification, every subject is verified, there are no
+  `unverified` cells (v = 1), and `verified_prior` does not enter the
+  comparison;
 - `level`: probability of the posterior predictive intervals of the
   replicated counts (default 0.95).
 
@@ -2011,14 +3377,29 @@ The second table reports the reliability of these estimates and how well
 each model reproduces the observed counts:
 
 - `loo_method`: method used for `elpd_loo`—`"exact"` for
-  `model = saturated()`, where leave-one-out has a closed form; `"psis"`
-  for structured models estimated by Pareto smoothed importance
+  [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+  with
+  [`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+  or fixed values
+  ([`reference = imperfect(sensitivity = , specificity = )`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)),
+  where leave-one-out has a closed form; `"psis"` for
+  [`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
+  [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html),
+  and
+  [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+  with priors on the reference accuracy (`sensitivity_prior` and
+  `specificity_prior`), estimated by Pareto smoothed importance
   sampling; or `"psis, 2 refits"` when two cells were recomputed with
   exact refits;
 - `high_k`: number of cells with an unreliable importance-sampling
   estimate (Pareto k \> 0.7). With `refit = TRUE`, those cells are
   refitted so the estimate remains reliable; with `refit = FALSE`, any
-  value above 0 produces a warning. For `model = saturated()`,
+  value above 0 produces a warning. For
+  [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+  with
+  [`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+  or fixed reference accuracy
+  ([`reference = imperfect(sensitivity = , specificity = )`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)),
   leave-one-out is exact and has no Pareto k, so `high_k` is shown as
   `-`;
 - `elpd_waic`, `p_waic`: the same two quantities estimated by WAIC, an
@@ -2035,24 +3416,25 @@ each model reproduces the observed counts:
   probability that a model is true.
 
 In the output, `random_effects`—the model that simulated `d3`—ranks
-first (`elpd_loo` -18138.80). Both `order_2` (`elpd_diff` -1.50,
-`se_diff` 1.19) and `order_2_mnar` (-2.43, `se_diff` 1.37) predict
-essentially as well. `saturated` is 3.59 lower (`se_diff` 1.19), more
+first (`elpd_loo` -18138.84). Both `order_2` (`elpd_diff` -1.43,
+`se_diff` 1.20) and `order_2_mnar` (-2.44, `se_diff` 1.38) predict
+essentially as well. `saturated` is 3.55 lower (`se_diff` 1.19), more
 than twice `se_diff`: it reproduces the table just as well but uses more
-parameters (`p_loo` 21.98 versus 17.87), and here the extra parameters
+parameters (`p_loo` 21.97 versus 17.92), and here the extra parameters
 cost some predictive accuracy. The difference is still small on the
-scale of `elpd_loo` (about 4 units over 10000 subjects), so it is a
-preference for the structured models, not a sign that `saturated`
-misfits. `independence` is clearly worse, trailing by 49.20 (`se_diff`
-10.95). Across the structured models, `high_k` is 0 so no refits were
-needed, `elpd_waic` agrees with `elpd_loo` within 0.2 for all five
-models, and `ppc_pvalue` lies between 0.49 and 0.61 for four models but
-drops to 0.00 for `independence`: conditional independence fails to
-reproduce the observed table. Allowing verification to depend on the
-disease (`order_2_mnar`) does not improve predictions, though this does
-not confirm MAR because in structured models the verification odds ratio
-is driven by the assumed dependence structure rather than directly by
-the data.
+scale of `elpd_loo` (a few units over 10000 subjects), so it reflects
+the parsimony of the structured models rather than misfit of
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html).
+`independence` is clearly worse, trailing by 49.24 (`se_diff` 10.95).
+Across the models estimated by PSIS, `high_k` is 0 so no refits were
+needed, `elpd_waic` agrees closely with `elpd_loo` for all five models,
+and `ppc_pvalue` lies between 0.48 and 0.61 for four models but drops to
+0.00 for `independence`: conditional independence fails to reproduce the
+observed table. Allowing verification to depend on the disease
+(`order_2_mnar`) does not improve predictions, though this does not
+confirm MAR because in structured models the verification odds ratio is
+driven by the assumed dependence structure rather than directly by the
+data.
 
 To see which cells `independence` misses, we inspect the `checks` data
 frame inside `comparison` (one row per model and cell) and filter for
@@ -2061,7 +3443,8 @@ frame inside `comparison` (one row per model and cell) and filter for
 ``` r
 
 checks <- comparison$checks
-checks[checks$model == "independence" & checks$p_value < 0.05, ]
+ind_bad <- checks[checks$model == "independence" & checks$p_value < 0.05, ]
+ind_bad
 #>           model profile     cell observed  expected lower   upper p_value
 #> 25 independence (0,0,0) positive        4   0.67150     0   3.000  0.0045
 #> 35 independence (1,1,0) negative      149  87.50500    68 109.000  0.0000
@@ -2072,57 +3455,67 @@ checks[checks$model == "independence" & checks$p_value < 0.05, ]
 
 Each row reports the `observed` count, the `expected` count under the
 model, the 95% interval of replicated counts (`lower` and `upper`), and
-the two-sided cell `p_value`. Five cells fall outside their intervals.
+the two-sided cell `p_value`. Here 5 cells fall outside their intervals.
 The largest discrepancies are in `(1,1,0)` `negative` (verified
-healthy)—149 observed against 87.5 expected (68 to 108), because `A` and
+healthy)—149 observed against 87.5 expected (68 to 109), because `A` and
 `B` err together among healthy subjects—and `(0,0,1)` `positive`
-(verified diseased)—34 observed against 13.1 expected (6 to 21). In
+(verified diseased)—34 observed against 13.2 expected (6 to 22). In
 `(0,0,0)` `positive`, 4 observed subjects also exceed what conditional
 independence allows (0 to 3): when tests are dependent, a diseased
 subject missed by one test is more likely to be missed by the others
 too.
 
-Calling `plot(comparison)` displays these posterior predictive checks
-graphically, showing each cell’s observed count (orange) alongside the
-95% interval of replicated counts (blue):
+Calling
+[`plot(comparison)`](https://giovannitinervia9.github.io/baysesp/reference/plot.model_comparison.html)
+displays these posterior predictive checks graphically, showing each
+cell’s observed count (orange) alongside the 95% interval of replicated
+counts (blue):
 
 ``` r
 
 plot(comparison)
 ```
 
-![](baysesp_files/figure-html/unnamed-chunk-50-1.png)
+![](baysesp_files/figure-html/s11-plot-compare-1.png)
 
 Counts are plotted on a square-root scale so both small and large cells
 remain readable, and each model label repeats its `ppc_pvalue`. For
 `random_effects`, `order_2`, `order_2_mnar`, and `saturated`, every
 orange point lies inside its blue interval; for `independence`, several
-points fall outside in the five cells listed above.
+points fall outside in the cells listed above.
 
 ### What the comparison cannot tell
 
 Because
-[`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.md)
+[`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.html)
 evaluates only the observed cells, it cannot separate models that assign
 identical probabilities to the observed data. Two
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
-models on `d3_never` that differ only in `unverified_prevalence_prior`
-predict the observed table identically. We fit a second saturated model
-with a higher prior on `(0,0,0)` (`mean = 0.1`, `upper = 0.2`) and
-compare it with `fit3n_sat`:
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+fits on `d3_never` that differ only in `unverified_prevalence_prior` (or
+only in
+[`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html)
+versus
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html),
+or in their own `verified_prior`) predict the observed table
+identically. We use
+[`update()`](https://giovannitinervia9.github.io/baysesp/reference/update.baysesp_fit.html)
+on `fit3n_sat` to fit a second saturated model with a higher prior on
+`(0,0,0)` (`mean = 0.1`, `upper = 0.2`) and compare it with `fit3n_sat`:
 
 ``` r
 
-fit3n_sat_high <- baysesp(
-  data = d3_never,
-  model = saturated(unverified_prevalence_prior = elicit_beta(mean = 0.1, upper = 0.2)),
-  seed = 1
+fit3n_sat_high <- update(
+  fit3n_sat,
+  model = saturated(
+    unverified_prevalence_prior = elicit_beta(mean = 0.1, upper = 0.2)
+  )
 )
 ```
 
 ``` r
 
-compare_models(
+set.seed(1)
+cmp_never <- compare_models(
   low_prior = fit3n_sat,
   high_prior = fit3n_sat_high,
   refit = TRUE,
@@ -2134,17 +3527,18 @@ compare_models(
 #> verification mechanism or in verified_prior, which do not change the
 #> comparison. The comparison cannot tell them apart: use sensitivity_analysis()
 #> to see the effect of these choices.
+cmp_never
 #> Expected log predictive density of a new subject (leave-one-out)
 #> 
 #>  model       elpd_loo se_loo elpd_diff se_diff p_loo
-#>  low_prior  -16167.90 148.65      0.00    0.00 19.96
-#>  high_prior -16167.90 148.65      0.00    0.00 19.95
+#>  low_prior  -16167.90 148.65      0.00    0.00 19.99
+#>  high_prior -16167.90 148.65      0.00    0.00 19.93
 #> 
 #> Reliability of the estimates and fit to the data
 #> 
 #>  model      loo_method high_k elpd_waic p_waic ppc_pvalue
-#>  low_prior  exact           - -16167.97  20.02       0.49
-#>  high_prior exact           - -16167.81  19.86       0.49
+#>  low_prior  exact           - -16167.98  20.06       0.50
+#>  high_prior exact           - -16168.01  20.03       0.49
 #> 
 #> elpd_diff: difference from the first model, with standard error se_diff.
 #> high_k: cells with Pareto k > 0.7 (- for exact leave-one-out, which has no k).
@@ -2159,259 +3553,100 @@ prior never enters the likelihood of the observed counts—so the data
 cannot choose between the two priors even though they yield different
 accuracy estimates.
 
+The same limitation applies to the reference standard in
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html):
+its accuracy is *not identified*. Two
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+fits that differ only in
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+versus
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)—as
+long as the assumed reference accuracy or priors remain compatible with
+[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.html)—assign
+nearly the same probability to the observed counts, so
+[`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.html)
+cannot distinguish them either. Only a reference accuracy that excludes
+the proportions of positive reference results observed in the data
+alters the fit to the observed table.
+
+By contrast, in structured models
+([`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+and
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html)),
+the assumed dependence among tests links the reference results to the
+test profiles. Comparing the two
+[`model = loglinear(interaction_order = 1)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+fits to `d3_ref` from [Section 10](#structured-imperfect)—one with
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html)
+and one with
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)—illustrates
+this:
+
+``` r
+
+set.seed(1)
+cmp_ref <- compare_models(
+  perfect = fit3_ref_perf,
+  imperfect = fit3_ref_imp
+)
+cmp_ref
+#> Expected log predictive density of a new subject (leave-one-out)
+#> 
+#>  model     elpd_loo se_loo elpd_diff se_diff p_loo
+#>  imperfect -8625.72  96.26      0.00    0.00  8.91
+#>  perfect   -8909.40 101.16   -283.68   28.04  6.91
+#> 
+#> Reliability of the estimates and fit to the data
+#> 
+#>  model     loo_method high_k elpd_waic p_waic ppc_pvalue
+#>  imperfect psis            0  -8625.71   8.90       0.32
+#>  perfect   psis            0  -8909.39   6.90       0.00
+#> 
+#> elpd_diff: difference from the first model, with standard error se_diff.
+#> high_k: cells with Pareto k > 0.7 (- for exact leave-one-out, which has no k).
+#> ppc_pvalue: posterior predictive p-value of the chi-square discrepancy
+#> between observed and expected counts.
+```
+
+Because `d3_ref` has complete verification, there are no `unverified`
+cells and `verified_prior` does not enter the comparison. Here
+`imperfect` achieves a higher `elpd_loo` (-8625.72, `ppc_pvalue` 0.32),
+whereas `perfect` has `elpd_diff` -283.68 (`se_diff` 28.04, `ppc_pvalue`
+0.00): under the conditional-independence structure assumed by
+[`model = loglinear(interaction_order = 1)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
+the model with
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+fits the observed table far better. However, this distinction depends on
+the assumed test-dependence structure, not on the data alone: if the
+dependence structure among the tests were misspecified, the comparison
+could favor the wrong reference assumption ([Albert and Dodd
+2004](#ref-albert2004), [2008](#ref-albert2008)).
+
 For quantities that are *not identified*, use
-[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.md)
+[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html),
+[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.html),
 and
-[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.md)
-([Section 7](#never-verified) and [Section 8](#mnar)). For the same
-reason, strong predictive accuracy on the observed cells does not
-confirm what a structured model implies about never-verified profiles or
-about `odds_ratio` under `verification = mnar()`.
+[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html)
+([Section 7](#never-verified), [Section 8](#mnar), and [Section
+9](#imperfect)). For the same reason, strong predictive accuracy on the
+observed cells does not confirm what a structured model implies about
+never-verified profiles, about `odds_ratio` under
+[`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html),
+or about an imperfect reference standard.
 
-## 11. An imperfect reference standard
+### Matching models and tools to the study
 
-### Why it matters
+The table below summarizes what each model assumes and which
+post-estimation tools address each study setting:
 
-So far the reference standard was assumed to have no errors: a verified
-subject with a positive reference result was diseased, and one with a
-negative result was healthy. Many reference standards misclassify some
-subjects, and treating them as perfect biases the accuracy of the tests
-(Joseph et al. 1995). The verified subjects of a profile then show only
-the proportion of *positive reference results*, which mixes the diseased
-detected by the reference standard with the healthy it wrongly calls
-positive. To separate the two, the sensitivity and specificity of the
-reference standard are needed, and the data alone cannot estimate them
-(Gustafson 2015): they enter as known values or as priors.
-
-We simulate the population of [Section 2](#data) once more, now with a
-reference standard of sensitivity 0.95 and specificity 0.98.
-[`simulate_study()`](https://giovannitinervia9.github.io/baysesp/reference/simulate_study.md)
-returns both `disease`, the true status that a real study does not
-observe, and `reference`, the result of the reference standard. We build
-the data without `verified`: a missing `reference` then means that the
-subject was not verified, and
-[`baysesp_data()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp_data.md)
-reports how many were.
-
-``` r
-
-set.seed(2027)
-study_ref <- simulate_study(
-  n = 3000,
-  prevalence = 0.15,
-  sensitivity = c(A = 0.85, B = 0.70),
-  specificity = c(A = 0.90, B = 0.95),
-  verification_prob = c(0.1, 0.8, 0.8, 1),
-  reference_sensitivity = 0.95,
-  reference_specificity = 0.98
-)
-d_ref <- baysesp_data(data = study_ref, tests = c("A", "B"), reference = "reference")
-#> verified subjects (reference not NA): 932
-```
-
-### Known accuracy
-
-If the accuracy of the reference standard is known, for example from a
-validation study, `imperfect(sensitivity = , specificity = )` fixes it.
-We fit the model that treats the reference standard as perfect and the
-one that uses its accuracy:
-
-``` r
-
-fit_naive <- baysesp(data = d_ref, seed = 1)
-fit_known <- baysesp(
-  data = d_ref,
-  model = saturated(reference = imperfect(sensitivity = 0.95, specificity = 0.98)),
-  seed = 1
-)
-```
-
-``` r
-
-acc_naive <- test_accuracy(fit = fit_naive)
-acc_known <- test_accuracy(fit = fit_known)
-fit_known
-#> <baysesp_fit> saturated model, MAR verification, 4 chains x 1000 draws (rstan)
-#> Convergence: max R-hat 1.002, min bulk ESS 2003, min tail ESS 899, 0 divergent transitions
-#> 
-#>    quantity  mean median lower upper identified
-#>  prevalence 0.157  0.156 0.137 0.183      FALSE
-#>       Se[A] 0.822  0.827 0.713 0.899      FALSE
-#>       Sp[A] 0.906  0.906 0.893 0.918      FALSE
-#>      PPV[A] 0.620  0.621 0.575 0.664      FALSE
-#>      NPV[A] 0.964  0.966 0.935 0.981      FALSE
-#>       Se[B] 0.694  0.698 0.599 0.770      FALSE
-#>       Sp[B] 0.945  0.945 0.935 0.955      FALSE
-#>      PPV[B] 0.701  0.701 0.651 0.749      FALSE
-#>      NPV[B] 0.943  0.944 0.916 0.961      FALSE
-#> 
-#> Odds ratio of verification fixed at 1 (MAR).
-#> Reference standard with sensitivity fixed at 0.95 and specificity fixed at 0.98: the results depend on these values.
-```
-
-Treating the reference standard as perfect gives a sensitivity of `A` of
-0.741 and a prevalence of 0.168; with its accuracy, 0.822 and 0.157,
-against the true 0.85 and 0.15. The false positives of the reference
-standard fall mostly in the profile `(0,0)`, the most frequent, where
-they add diseased subjects that both tests miss and lower the
-sensitivities. The printout ends with a note: the column `identified` is
-now `FALSE` everywhere, because every result depends on the values
-assumed for the reference standard, as it depends on a fixed odds ratio
-in [Section 8](#mnar).
-
-### Uncertain accuracy
-
-More often the accuracy of the reference standard is known only
-approximately. `imperfect(sensitivity_prior = , specificity_prior = )`
-gives it priors, which are required and have no default;
-[`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.md)
-turns a plausible value and a bound into one:
-
-``` r
-
-fit_prior <- baysesp(
-  data = d_ref,
-  model = saturated(reference = imperfect(
-    sensitivity_prior = prior_beta(mean = 0.95, precision = 100),
-    specificity_prior = prior_beta(mean = 0.98, precision = 300)
-  )),
-  seed = 1
-)
-```
-
-``` r
-
-acc_prior <- test_accuracy(fit = fit_prior)
-acc_prior[acc_prior$quantity %in% c("prevalence", "Se[A]", "Sp[A]", "Se[reference]",
-                                    "Sp[reference]"), ]
-#>         quantity      mean    median     lower     upper identified
-#> 1     prevalence 0.1581051 0.1570316 0.1360230 0.1863706      FALSE
-#> 2          Se[A] 0.8201038 0.8253667 0.7077183 0.8990570      FALSE
-#> 3          Sp[A] 0.9063408 0.9065491 0.8923211 0.9193955      FALSE
-#> 10 Se[reference] 0.9465914 0.9474711 0.9063087 0.9814697      FALSE
-#> 11 Sp[reference] 0.9790705 0.9796908 0.9624567 0.9917412      FALSE
-```
-
-The intervals are wider than with known values: the uncertainty on the
-reference standard carries over to the tests. The last two rows are the
-posterior of the sensitivity and specificity of the reference standard.
-The data cannot estimate them, but they exclude some values. Among the
-verified subjects with profile `(1,1)` most results are positive, and a
-reference standard less sensitive than that proportion could not produce
-them, even among diseased subjects only; likewise the profile `(0,0)`
-bounds the specificity from below.
-[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.md)
-gives these limits, which are estimated from the data. It works from the
-fit that treats the reference standard as perfect, `fit_naive`, whose
-proportions of positive results are not restricted by an assumed
-accuracy:
-
-``` r
-
-reference_bounds(fit = fit_naive)
-#>            quantity      mean    median     lower     upper identified
-#> 1 min Se[reference] 0.9112706 0.9120746 0.8759797 0.9415853       TRUE
-#> 2 min Sp[reference] 0.9631776 0.9645322 0.9346900 0.9835772       TRUE
-```
-
-Any pair of values above both limits explains the data equally well; the
-priors decide among them.
-
-### How much the results depend on the reference standard
-
-[`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.md)
-recomputes the accuracy for other reference standards without a new fit.
-The proportions of positive reference results estimated by `fit_naive`
-are paired with each sensitivity and specificity of the reference
-standard;
-[`reference_grid()`](https://giovannitinervia9.github.io/baysesp/reference/reference_grid.md)
-builds the pairs:
-
-``` r
-
-sa <- sensitivity_analysis(
-  fit = fit_naive,
-  reference = reference_grid(sensitivity = c(0.95, 1), specificity = c(0.97, 0.98, 1))
-)
-sa[sa$quantity == "Se[A]", c("reference", "discarded", "mean", "lower", "upper")]
-#>               reference discarded      mean     lower     upper
-#> 2  Se = 0.95, Sp = 0.97   0.32475 0.8468797 0.7455834 0.9088273
-#> 11    Se = 1, Sp = 0.97   0.32200 0.8465021 0.7477155 0.9090641
-#> 20 Se = 0.95, Sp = 0.98   0.07200 0.8217870 0.7131075 0.8975547
-#> 29    Se = 1, Sp = 0.98   0.06850 0.8205928 0.7115160 0.8976419
-#> 38    Se = 0.95, Sp = 1   0.00350 0.7401668 0.6486670 0.8173759
-#> 47              perfect   0.00000 0.7408667 0.6540862 0.8169917
-```
-
-The sensitivity of `A` depends mostly on the specificity of the
-reference standard and hardly on its sensitivity: a few false positives
-of the reference standard in the large profile `(0,0)` move it far. The
-column `discarded` gives the proportion of posterior draws that a pair
-of values does not fit; a large proportion means that the data
-contradict that reference standard.
-
-[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.md),
-again from `fit_naive`, gives the range of each quantity when the
-accuracy of the reference standard varies over intervals, here every
-sensitivity compatible with the data and a specificity of at least 0.95:
-
-``` r
-
-accuracy_bounds(fit = fit_naive, reference_sensitivity = c(0, 1),
-                reference_specificity = c(0.95, 1))
-#>     quantity lower_bound upper_bound     lower     upper
-#> 1 prevalence   0.1365278   0.1831985 0.1235982 0.2107562
-#> 2      Se[A]   0.7425461   0.8855233 0.6540862 0.9202350
-#> 3      Sp[A]   0.8991996   0.9120367 0.8866718 0.9237301
-#> 4      Se[B]   0.6231935   0.7484259 0.5447496 0.7967206
-#> 5      Sp[B]   0.9383189   0.9495273 0.9281996 0.9583823
-```
-
-### Dependence between the reference standard and the tests
-
-The models above assume that, given the disease, the errors of the
-reference standard do not depend on the test results. When the cases
-that the tests miss are also harder for the reference standard,
-`imperfect(dependence = "test")` lets its accuracy change with each test
-result, and `imperfect(dependence = "profile")` lets each profile have
-its own accuracy around a typical value (Dendukuri and Joseph 2001).
-Both need a further prior, with no default, and
-[`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.md)
-shows the accuracy of the reference standard by profile:
-
-``` r
-
-fit_dep <- baysesp(
-  data = d_ref,
-  model = saturated(reference = imperfect(
-    sensitivity_prior = prior_beta(mean = 0.95, precision = 100),
-    specificity_prior = prior_beta(mean = 0.98, precision = 300),
-    dependence = "test",
-    dependence_prior = prior_normal(mean = 0, sd = 0.5)
-  )),
-  seed = 1
-)
-reference_accuracy(fit = fit_dep)
-```
-
-The models of this section,
-[`imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.md)
-with fixed values, priors and dependence, and
-[`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.md)
-are available for
-[`loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.md)
-and
-[`random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.md)
-too;
-[`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.md),
-[`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.md)
-and `sensitivity_analysis(reference = )` are available for
-[`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md)
-with a perfect reference standard. There, the structure assumed for the
-tests can make the accuracy of the reference standard estimable, as a
-further test of a latent class model; as in [Section 9](#structured),
-this information comes from the assumed structure, not from the data
-alone (Albert and Dodd 2004).
+| Study setting | Models and what they assume | Post-estimation tools |
+|----|----|----|
+| Complete verification, perfect reference ([Section 3](#complete-verification)) | [`model = saturated(verification = mar(), reference = perfect())`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html) makes no assumption on test dependence; [`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html) and [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html) with [`verification = mar()`](https://giovannitinervia9.github.io/baysesp/reference/mar.html) and [`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html) assume a dependence structure among tests. Verification probabilities are fixed at 1. | [`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html), [`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html), [`compare_tests()`](https://giovannitinervia9.github.io/baysesp/reference/compare_tests.html), [`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.html) |
+| Partial verification (MAR), every profile verified ([Section 3](#fitting), [Section 10](#structured)) | [`model = saturated(verification = mar(), reference = perfect())`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html) assumes MAR and makes no assumption on test dependence, so all test accuracies are *identified*; [`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html) and [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html) additionally assume a test-dependence structure. | [`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html), [`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html), [`compare_tests()`](https://giovannitinervia9.github.io/baysesp/reference/compare_tests.html), [`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.html), [`compare_models()`](https://giovannitinervia9.github.io/baysesp/reference/compare_models.html) |
+| Never-verified profiles ([Section 7](#never-verified), [Section 10](#structured)) | [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html) makes no assumption on test dependence and requires an explicit `unverified_prevalence_prior` because disease prevalence in never-verified profiles is *not identified*; [`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html) and [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html) extrapolate to never-verified profiles from the assumed test-dependence structure. | [`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.html) (*identified* ratios and orderings), [`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html), [`sensitivity_analysis(unverified_priors = )`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html), [`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.html) |
+| Verification depending on disease ([Section 8](#mnar), [Section 10](#structured)) | [`verification = mnar()`](https://giovannitinervia9.github.io/baysesp/reference/mnar.html) with an elicited `odds_ratio_prior` (and `by_profile = TRUE` when the odds ratio varies by profile). In [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html), `odds_ratio` is *not identified*; in [`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html) and [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html), estimates of `odds_ratio` rely on the assumed test-dependence structure. | [`sensitivity_analysis(odds_ratios = )`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html), [`accuracy_bounds(odds_ratio = )`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html), [`accuracy_ratios(odds_ratio = )`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.html) |
+| Imperfect reference standard ([Section 9](#imperfect), [Section 10](#structured-imperfect)) | [`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html) with fixed `sensitivity` and `specificity` or elicited `sensitivity_prior` and `specificity_prior`, and `dependence = "none"`, `"test"` (with `dependence_prior`), or `"profile"` (with `heterogeneity_prior`). In [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html), reference accuracy is *not identified*; in [`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html) and [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html), the assumed test dependence acts as a latent-class structure. | [`reference_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/reference_bounds.html), [`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html) (for `"test"` and `"profile"`), [`sensitivity_analysis(reference = )`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html), [`accuracy_bounds(reference_sensitivity = , reference_specificity = )`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html), [`accuracy_ratios(reference_sensitivity = , reference_specificity = )`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.html) |
+| Combined decision rules ([Section 6](#rules), [Section 10](#structured)) | Models that do not assume conditional independence: [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html), [`model = loglinear(interaction_order = 2)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html) or higher, or [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html). | [`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html) with [`any_positive()`](https://giovannitinervia9.github.io/baysesp/reference/any_positive.html), [`all_positive()`](https://giovannitinervia9.github.io/baysesp/reference/all_positive.html), [`min_positive()`](https://giovannitinervia9.github.io/baysesp/reference/min_positive.html), or [`test_rule()`](https://giovannitinervia9.github.io/baysesp/reference/test_rule.html), and [`compare_tests()`](https://giovannitinervia9.github.io/baysesp/reference/compare_tests.html) |
 
 ## References
 
@@ -2477,6 +3712,11 @@ Nonignorable Verification Bias in Assessment of Diagnostic Tests.”
 
 Little, Roderick J. A., and Donald B. Rubin. 2002. *Statistical Analysis
 with Missing Data*. 2nd ed. Wiley.
+
+Lu, Ying, Nandini Dendukuri, Ian Schiller, and Lawrence Joseph. 2010. “A
+Bayesian Approach to Simultaneously Adjusting for Verification and
+Reference Standard Bias in Diagnostic Test Studies.” *Statistics in
+Medicine* 29 (24): 2532–43. <https://doi.org/10.1002/sim.4018>.
 
 Martinez, Edson Zangiacomi, Jorge Alberto Achcar, and Francisco
 Louzada-Neto. 2006. “Estimators of Sensitivity and Specificity in the

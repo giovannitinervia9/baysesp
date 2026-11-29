@@ -49,7 +49,8 @@ First release.
   show how the results change with it.
 - Priors:
   [`prior_beta()`](https://giovannitinervia9.github.io/baysesp/reference/prior_beta.md),
-  [`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.md),
+  [`elicit_beta()`](https://giovannitinervia9.github.io/baysesp/reference/elicit_beta.md)
+  (from a mean and a plausible upper or lower value),
   [`prior_normal()`](https://giovannitinervia9.github.io/baysesp/reference/prior_normal.md),
   [`prior_student()`](https://giovannitinervia9.github.io/baysesp/reference/prior_student.md)
   and

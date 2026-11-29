@@ -199,6 +199,13 @@ change.
 - [`compare_tests()`](https://giovannitinervia9.github.io/baysesp/reference/compare_tests.md)
   : Compare two tests or rules
 
+## Dependence between tests
+
+- [`test_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/test_dependence.md)
+  : Conditional dependence between the tests
+- [`plot(`*`<test_dependence>`*`)`](https://giovannitinervia9.github.io/baysesp/reference/plot.test_dependence.md)
+  : Plot the conditional dependence between tests
+
 ## Never-verified profiles and sensitivity analysis
 
 - [`accuracy_bounds()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.md)

@@ -2745,6 +2745,295 @@ must use a model allowing dependence (<a href="https://giovannitinervia9.github.
 or higher, or <a href="https://giovannitinervia9.github.io/baysesp/reference/random_effects.html"><code>model = random_effects()</code></a>).</p>
 </div>
 <div class="section level3">
+<h3 id="dependence">The estimated dependence between tests<a class="anchor" aria-label="anchor" href="#dependence"></a>
+</h3>
+<p>While <a href="https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html"><code>test_accuracy()</code></a>
+and <a href="https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html"><code>rule_accuracy()</code></a>
+summarize clinical performance, <a href="https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html"><code>test_dependence()</code></a>
+inspects the conditional dependence among the tests within each disease
+group. Because its pairwise measures are computed from the same profile
+probabilities for every model, they allow a direct comparison between
+what <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>
+estimates freely and what each structured model estimates or assumes. We
+start with <code>fit3_sat</code>:</p>
+<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dep_sat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_sat</span><span class="op">)</span></span>
+<span><span class="va">dep_sat</span></span>
+<span><span class="co">#&gt; Conditional dependence between tests (correlation): saturated model, transparent parametrization</span></span>
+<span><span class="co">#&gt;     class pair     measure   mean median  lower upper identified</span></span>
+<span><span class="co">#&gt;  diseased  A:B correlation  0.243  0.240  0.142 0.351       TRUE</span></span>
+<span><span class="co">#&gt;  diseased  A:C correlation  0.102  0.099  0.013 0.201       TRUE</span></span>
+<span><span class="co">#&gt;  diseased  B:C correlation  0.124  0.122  0.054 0.200       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  A:B correlation  0.090  0.090  0.063 0.118       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  A:C correlation -0.002 -0.002 -0.024 0.023       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  B:C correlation  0.000 -0.001 -0.021 0.024       TRUE</span></span></code></pre></div>
+<p><a href="https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html"><code>test_dependence()</code></a>
+takes three arguments:</p>
+<ul>
+<li>
+<code>fit</code>: a fitted model returned by <a href="https://giovannitinervia9.github.io/baysesp/reference/baysesp.html"><code>baysesp()</code></a>;</li>
+<li>
+<code>measure</code>: <code>"correlation"</code> (default),
+<code>"covariance"</code>, <code>"odds_ratio"</code>, or
+<code>"parameters"</code>, choosing the scale on which dependence is
+reported;</li>
+<li>
+<code>level</code>: probability of the credible intervals (default
+0.95).</li>
+</ul>
+<p>The three pairwise measures summarize the <span class="math inline">2
+\times 2</span> joint distribution of each pair of tests <span class="math inline">j</span> and <span class="math inline">k</span>
+within disease class <span class="math inline">d</span> (letting <span class="math inline">p_{j \mid d}</span> and <span class="math inline">p_{k \mid d}</span> be the probabilities that each
+test is positive and <span class="math inline">p_{jk \mid d}</span> the
+probability that both are positive):</p>
+<ul>
+<li>
+<code>"covariance"</code>: the conditional covariance <span class="math inline">p_{jk \mid d} - p_{j \mid d} p_{k \mid d}</span>
+<span class="citation">(<a href="#ref-vacek1985">Vacek 1985</a>)</span>.
+Under conditional independence, both tests would be positive together
+with probability <span class="math inline">p_{j \mid d} p_{k \mid
+d}</span>; the covariance measures how far the actual joint probability
+departs from that product. For example, if two tests with sensitivities
+0.90 and 0.80 are both positive in 75% of diseased subjects rather than
+<span class="math inline">0.90 \times 0.80 = 72\%</span>, their
+conditional covariance is <span class="math inline">+0.03</span>.</li>
+<li>
+<code>"correlation"</code>: the conditional covariance scaled by
+<span class="math inline">\sqrt{p_{j \mid d}(1 - p_{j \mid d})\, p_{k
+\mid d}(1 - p_{k \mid d})}</span>. Zero means independence, positive
+values mean agreement beyond chance, and negative values mean
+disagreement; because binary variables have bounds set by their marginal
+probabilities, the largest attainable correlation depends on the tests’
+sensitivities or specificities.</li>
+<li>
+<code>"odds_ratio"</code>: the pairwise odds ratio <span class="math inline">p_{11} p_{00} / (p_{10} p_{01})</span> within each
+disease class. Values above 1 mean the two tests agree more often than
+under independence (testing positive on one raises the odds of testing
+positive on the other at the same disease status), values below 1 mean
+they tend to disagree, and 1 means conditional independence. Unlike
+covariance and correlation, the odds ratio is not constrained by the
+marginal accuracies of the two tests.</li>
+</ul>
+<p>Calling <a href="https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html"><code>test_dependence()</code></a>
+with <code>measure = "odds_ratio"</code> on <code>fit3_sat</code>
+highlights the simulated structure
+(<code>diseased_loadings = c(1, 1, 0.5)</code>,
+<code>healthy_loadings = c(0.5, 0.5, 0)</code>):</p>
+<div class="sourceCode" id="cb70"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">or_sat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_sat</span>, measure <span class="op">=</span> <span class="st">"odds_ratio"</span><span class="op">)</span></span>
+<span><span class="va">or_sat</span></span>
+<span><span class="co">#&gt; Conditional dependence between tests (odds_ratio): saturated model, transparent parametrization</span></span>
+<span><span class="co">#&gt;     class pair    measure  mean median lower upper identified</span></span>
+<span><span class="co">#&gt;  diseased  A:B odds_ratio 5.280  5.093 2.955 8.596       TRUE</span></span>
+<span><span class="co">#&gt;  diseased  A:C odds_ratio 2.111  2.014 1.115 3.615       TRUE</span></span>
+<span><span class="co">#&gt;  diseased  B:C odds_ratio 1.938  1.900 1.353 2.731       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  A:B odds_ratio 2.028  2.021 1.666 2.424       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  A:C odds_ratio 0.984  0.975 0.700 1.317       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  B:C odds_ratio 1.000  0.991 0.680 1.382       TRUE</span></span></code></pre></div>
+<p>Among diseased subjects, all three odds ratios sit clearly above
+1—strongest for <code>A:B</code> (5.280, 95% interval 2.955 to 8.596)
+and more moderate for <code>A:C</code> (2.111) and <code>B:C</code>
+(1.938). Among healthy subjects, <code>A:B</code> shows clear positive
+association (2.028, interval 1.666 to 2.424), whereas <code>A:C</code>
+(0.984) and <code>B:C</code> (1.000) straddle 1, reflecting that
+<code>C</code> was simulated independently of <code>A</code> and
+<code>B</code> among the healthy.</p>
+<p>Comparing the default pairwise correlations across all four fits
+shows what each model estimates or imposes:</p>
+<div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dep_ci</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ci</span><span class="op">)</span></span>
+<span><span class="va">dep_ll2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ll2</span><span class="op">)</span></span>
+<span><span class="va">dep_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_re</span><span class="op">)</span></span>
+<span><span class="va">dep_ci</span></span>
+<span><span class="co">#&gt; Conditional dependence between tests (correlation): log-linear model of order 1</span></span>
+<span><span class="co">#&gt;     class pair     measure mean median lower upper identified</span></span>
+<span><span class="co">#&gt;  diseased  A:B correlation    0      0     0     0       TRUE</span></span>
+<span><span class="co">#&gt;  diseased  A:C correlation    0      0     0     0       TRUE</span></span>
+<span><span class="co">#&gt;  diseased  B:C correlation    0      0     0     0       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  A:B correlation    0      0     0     0       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  A:C correlation    0      0     0     0       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  B:C correlation    0      0     0     0       TRUE</span></span>
+<span><span class="co">#&gt; Note: Zero by assumption of the model (conditional independence of the tests): A:B, A:C, B:C.</span></span>
+<span><span class="va">dep_ll2</span></span>
+<span><span class="co">#&gt; Conditional dependence between tests (correlation): log-linear model of order 2</span></span>
+<span><span class="co">#&gt;     class pair     measure   mean median  lower upper identified</span></span>
+<span><span class="co">#&gt;  diseased  A:B correlation  0.231  0.230  0.152 0.312       TRUE</span></span>
+<span><span class="co">#&gt;  diseased  A:C correlation  0.098  0.096  0.033 0.171       TRUE</span></span>
+<span><span class="co">#&gt;  diseased  B:C correlation  0.120  0.120  0.062 0.181       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  A:B correlation  0.088  0.088  0.062 0.116       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  A:C correlation -0.003 -0.004 -0.025 0.019       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  B:C correlation -0.002 -0.003 -0.023 0.021       TRUE</span></span>
+<span><span class="va">dep_re</span></span>
+<span><span class="co">#&gt; Conditional dependence between tests (correlation): random effects model, Gauss-Hermite quadrature</span></span>
+<span><span class="co">#&gt;     class pair     measure  mean median lower upper identified</span></span>
+<span><span class="co">#&gt;  diseased  A:B correlation 0.233  0.232 0.155 0.311       TRUE</span></span>
+<span><span class="co">#&gt;  diseased  A:C correlation 0.094  0.092 0.041 0.159       TRUE</span></span>
+<span><span class="co">#&gt;  diseased  B:C correlation 0.116  0.115 0.061 0.173       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  A:B correlation 0.088  0.088 0.062 0.117       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  A:C correlation 0.006  0.004 0.000 0.021       TRUE</span></span>
+<span><span class="co">#&gt;   healthy  B:C correlation 0.006  0.004 0.000 0.019       TRUE</span></span></code></pre></div>
+<p><code>fit3_ci</code> fixes every pair to 0 (with a printed note
+recording that conditional independence is assumed rather than
+estimated). Both <code>fit3_ll2</code> and <code>fit3_re</code> agree
+closely with <code>fit3_sat</code> where true dependence exists—for
+instance, <code>A:B</code> averages 0.243 under <code>fit3_sat</code>,
+0.231 under <code>fit3_ll2</code>, and 0.233 under <code>fit3_re</code>
+among the diseased, and 0.090, 0.088, and 0.088 among the healthy—while
+the structured models yield slightly tighter credible intervals. A
+subtle contrast appears for the independent healthy pairs
+<code>A:C</code> and <code>B:C</code>: <code>fit3_sat</code> (-0.002 and
+0.000) and <code>fit3_ll2</code> (-0.003 and -0.002) center on zero,
+whereas <code>fit3_re</code> stays slightly positive (0.006, interval
+0.000 to 0.021) because <code>positive_loadings = TRUE</code> restricts
+all loadings to positive values.</p>
+<p>Calling <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> on a pairwise result draws two
+upper-triangular matrices side by side, one for <code>diseased</code>
+and one for <code>healthy</code>:</p>
+<div class="sourceCode" id="cb72"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">dep_sat</span><span class="op">)</span></span></code></pre></div>
+<p><img src="baysesp_files/figure-html/s10-dependence-plot-1.png" class="r-plt" alt="" width="672"></p>
+<p>In each panel, the rows from top to bottom give the first test of
+every pair and the columns—labeled along the top—give the second test.
+Each tile displays the posterior mean and credible interval and is
+shaded from orange (negative) through white (independence) to blue
+(positive; on the log scale for <code>measure = "odds_ratio"</code>).
+When <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
+is used, the reference standard is added as the last column, and any
+pair fixed at independence by assumption of the model appears as a gray
+tile labeled “assumed”.</p>
+<p>Finally, <code>measure = "parameters"</code> returns each structured
+model’s own dependence parameters on their native scale, together with a
+legend underneath the table defining each parameter type:</p>
+<div class="sourceCode" id="cb73"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">par_ll2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ll2</span>, measure <span class="op">=</span> <span class="st">"parameters"</span><span class="op">)</span></span>
+<span><span class="va">par_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_re</span>, measure <span class="op">=</span> <span class="st">"parameters"</span><span class="op">)</span></span>
+<span><span class="va">par_ll2</span></span>
+<span><span class="co">#&gt; Dependence parameters: log-linear model of order 2</span></span>
+<span><span class="co">#&gt;     class        parameter   mean median  lower upper</span></span>
+<span><span class="co">#&gt;  diseased interaction[A:B]  1.506  1.508  1.083 1.913</span></span>
+<span><span class="co">#&gt;  diseased interaction[A:C]  0.516  0.513  0.101 0.939</span></span>
+<span><span class="co">#&gt;  diseased interaction[B:C]  0.541  0.542  0.273 0.810</span></span>
+<span><span class="co">#&gt;   healthy interaction[A:B]  0.689  0.691  0.507 0.865</span></span>
+<span><span class="co">#&gt;   healthy interaction[A:C] -0.052 -0.048 -0.378 0.239</span></span>
+<span><span class="co">#&gt;   healthy interaction[B:C] -0.044 -0.043 -0.415 0.304</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; interaction[j:k]: log odds ratio between tests j and k among the subjects</span></span>
+<span><span class="co">#&gt;   negative on the other tests (with order 2, whatever the other tests);</span></span>
+<span><span class="co">#&gt;   exp() gives the odds ratio.</span></span>
+<span><span class="va">par_re</span></span>
+<span><span class="co">#&gt; Dependence parameters: random effects model, Gauss-Hermite quadrature</span></span>
+<span><span class="co">#&gt;     class               parameter  mean median lower upper</span></span>
+<span><span class="co">#&gt;  diseased              loading[A] 0.965  0.907 0.525 1.768</span></span>
+<span><span class="co">#&gt;  diseased              loading[B] 1.055  0.978 0.603 1.992</span></span>
+<span><span class="co">#&gt;  diseased              loading[C] 0.318  0.318 0.178 0.470</span></span>
+<span><span class="co">#&gt;  diseased latent_correlation[A:B] 0.463  0.464 0.339 0.576</span></span>
+<span><span class="co">#&gt;  diseased latent_correlation[A:C] 0.204  0.202 0.096 0.329</span></span>
+<span><span class="co">#&gt;  diseased latent_correlation[B:C] 0.210  0.209 0.115 0.305</span></span>
+<span><span class="co">#&gt;   healthy              loading[A] 0.659  0.502 0.216 1.890</span></span>
+<span><span class="co">#&gt;   healthy              loading[B] 0.660  0.509 0.215 1.885</span></span>
+<span><span class="co">#&gt;   healthy              loading[C] 0.041  0.033 0.002 0.121</span></span>
+<span><span class="co">#&gt;   healthy latent_correlation[A:B] 0.203  0.203 0.149 0.259</span></span>
+<span><span class="co">#&gt;   healthy latent_correlation[A:C] 0.020  0.015 0.001 0.065</span></span>
+<span><span class="co">#&gt;   healthy latent_correlation[B:C] 0.020  0.014 0.001 0.067</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; loading[k]: weight of the latent variable shared by the tests on test k</span></span>
+<span><span class="co">#&gt;   (probit scale); 0 means that test k is independent of the others.</span></span>
+<span><span class="co">#&gt; latent_correlation[j:k]: correlation between the continuous latent variables</span></span>
+<span><span class="co">#&gt;   of tests j and k, before they are reduced to 0/1 results.</span></span></code></pre></div>
+<p>These scales differ from the pairwise summaries above:</p>
+<ul>
+<li>In <a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear(interaction_order = 2)</code></a>,
+as the printed legend summarizes, each <code>interaction[j:k]</code>
+parameter is a <em>conditional</em> log odds ratio between two tests
+given the remaining test and disease status, so <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp()</a></code>
+converts it to the corresponding conditional odds ratio. Among the
+diseased, <code>interaction[A:B]</code> is 1.506 (conditional odds ratio
+4.51), smaller than the marginal pairwise odds ratio 5.280 from
+<code>or_sat</code> because both <code>A</code> and <code>B</code> also
+associate positively with <code>C</code> (0.516 and 0.541). Among the
+healthy, <code>interaction[A:B]</code> is 0.689 while
+<code>interaction[A:C]</code> (-0.052) and <code>interaction[B:C]</code>
+(-0.044) lie near zero.</li>
+<li>In <a href="https://giovannitinervia9.github.io/baysesp/reference/random_effects.html"><code>model = random_effects()</code></a>,
+<code>measure = "parameters"</code> reports the loadings and the
+<em>latent</em> correlations <span class="math inline">b_j b_k /
+\sqrt{(1 + b_j^2)(1 + b_k^2)}</span> between the underlying continuous
+variables <span class="citation">(<a href="#ref-dendukuri2001">Dendukuri
+and Joseph 2001</a>)</span>. Here the estimated loadings (0.965, 1.055,
+0.318 diseased; 0.659, 0.660, 0.041 healthy) and latent correlations
+(<code>A:B</code> 0.463, <code>A:C</code> 0.204, <code>B:C</code> 0.210
+diseased; <code>A:B</code> 0.203, <code>A:C</code> 0.020,
+<code>B:C</code> 0.020 healthy) are close to the simulated values for
+<code>A:B</code> (0.50 among the diseased, 0.20 among the healthy) and
+for the healthy pairs with <code>C</code> (0), and somewhat lower for
+the diseased pairs with <code>C</code> (0.32). Notice that latent
+correlations are substantially larger than the corresponding binary
+correlations (0.463 vs. 0.233 for diseased <code>A:B</code>), because
+reducing continuous latent variables to 0/1 test outcomes attenuates
+correlation. Calling <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> on a <code>"parameters"</code>
+result displays each parameter’s posterior mean and credible interval
+against a vertical line at zero.</li>
+</ul>
+<p>To check whether pairwise associations depend on the third test, we
+can fit a third-order log-linear model
+(<code>interaction_order = 3</code>) and inspect its parameters:</p>
+<div class="sourceCode" id="cb74"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit3_ll3</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit3_sat</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">par_ll3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ll3</span>, measure <span class="op">=</span> <span class="st">"parameters"</span><span class="op">)</span></span>
+<span><span class="va">par_ll3</span></span>
+<span><span class="co">#&gt; Dependence parameters: log-linear model of order 3</span></span>
+<span><span class="co">#&gt;     class          parameter   mean median  lower upper</span></span>
+<span><span class="co">#&gt;  diseased   interaction[A:B]  1.203  1.206  0.447 1.924</span></span>
+<span><span class="co">#&gt;  diseased   interaction[A:C]  0.218  0.219 -0.542 0.927</span></span>
+<span><span class="co">#&gt;  diseased   interaction[B:C]  0.168  0.166 -0.582 0.917</span></span>
+<span><span class="co">#&gt;  diseased interaction[A:B:C]  0.404  0.406 -0.353 1.192</span></span>
+<span><span class="co">#&gt;   healthy   interaction[A:B]  0.701  0.700  0.511 0.884</span></span>
+<span><span class="co">#&gt;   healthy   interaction[A:C] -0.028 -0.025 -0.358 0.294</span></span>
+<span><span class="co">#&gt;   healthy   interaction[B:C] -0.010 -0.004 -0.425 0.355</span></span>
+<span><span class="co">#&gt;   healthy interaction[A:B:C] -0.155 -0.158 -0.954 0.609</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; interaction[j:k]: log odds ratio between tests j and k among the subjects</span></span>
+<span><span class="co">#&gt;   negative on the other tests (with order 2, whatever the other tests);</span></span>
+<span><span class="co">#&gt;   exp() gives the odds ratio.</span></span>
+<span><span class="co">#&gt; interaction[j:k:l]: change in the log odds ratio between any two of the three</span></span>
+<span><span class="co">#&gt;   tests when the third is positive (and so on for higher orders).</span></span></code></pre></div>
+<p>With <code>interaction_order = 3</code>, each pairwise term
+<code>interaction[j:k]</code> is the log odds ratio between tests <span class="math inline">j</span> and <span class="math inline">k</span> when
+the third test is negative, whereas when the third test is positive the
+log odds ratio is <code>interaction[j:k] + interaction[j:k:l]</code>
+(and symmetrically across all pairs). For instance, among the diseased,
+the log odds ratio between <code>A</code> and <code>B</code> is 1.203
+when <code>C</code> is negative and 1.607 when <code>C</code> is
+positive. The three-way interaction <code>interaction[A:B:C]</code>
+therefore measures how much a pairwise association shifts when the third
+test turns positive; a value of <code>0</code> means pairwise
+associations are constant regardless of the third test, which is the
+assumption made by <code>interaction_order = 2</code>. In
+<code>par_ll3</code>, the 95% credible intervals for
+<code>interaction[A:B:C]</code> include <code>0</code> in both classes
+(0.404, 95% interval -0.353 to 1.192 among the diseased; -0.155, 95%
+interval -0.954 to 0.609 among the healthy), giving no evidence of
+three-way interaction. Note also that with <span class="math inline">K =
+3</span> tests, <a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear(interaction_order = 3)</code></a>
+leaves the joint distribution of the three tests unrestricted within
+each class, matching <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>
+while expressing that unrestricted dependence on the log-linear
+interaction scale.</p>
+<p>Because <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>
+and <a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear(interaction_order = 1)</code></a>
+have no test-dependence parameters, <code>measure = "parameters"</code>
+raises an error for them under <a href="https://giovannitinervia9.github.io/baysesp/reference/perfect.html"><code>reference = perfect()</code></a>.
+With <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
+(<a href="#imperfect">Section 9</a>), the reference standard enters
+pairwise tables as <code>reference:A</code>, <code>reference:B</code>,
+and so on (fixed at independence by assumption under
+<code>dependence = "none"</code> or known accuracy), while
+<code>measure = "parameters"</code> reports
+<code>reference_dependence</code> for <code>dependence = "test"</code>
+or <code>reference_heterogeneity</code> for
+<code>dependence = "profile"</code> (complementing <a href="https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html"><code>reference_accuracy()</code></a>).</p>
+</div>
+<div class="section level3">
 <h3 id="when-some-profiles-are-never-verified">When some profiles are never verified<a class="anchor" aria-label="anchor" href="#when-some-profiles-are-never-verified"></a>
 </h3>
 <p>The difference between models becomes critical when some profiles are
@@ -2753,7 +3042,7 @@ population, changing only
 <code>verification_prob = c(0, rep(0.8, 6), 1)</code> so triple-negative
 subjects (<code>0 0 0</code>) are never verified, and build
 <code>d3_never</code>:</p>
-<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb75"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">study3_never</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_study.html">simulate_study</a></span><span class="op">(</span></span>
 <span>  n <span class="op">=</span> <span class="fl">10000</span>,</span>
@@ -2780,7 +3069,7 @@ and <a href="https://giovannitinervia9.github.io/baysesp/reference/random_effect
 to <code>data = d3_never</code>, alongside <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated(unverified_prevalence_prior = elicit_beta(mean = 0.02, upper = 0.05))</code></a>.
 Structured models take no prior on <code>0 0 0</code> because their
 assumed structure fills it in:</p>
-<div class="sourceCode" id="cb70"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb76"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit3n_ci</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">d3_never</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">fit3n_ll2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit3n_ci</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">fit3n_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit3n_ci</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/random_effects.html">random_effects</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
@@ -2802,7 +3091,7 @@ divergent transitions, largest R-hat equal to 1.53 (meaning the Markov
 chains did not mix), and both bulk and tail effective sample sizes too
 low. Next, we run <code>sensitivities()</code> on the three structured
 fits:</p>
-<div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb77"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tab3n</span> <span class="op">&lt;-</span> <span class="fu">sensitivities</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>independence <span class="op">=</span> <span class="va">fit3n_ci</span>, order_2 <span class="op">=</span> <span class="va">fit3n_ll2</span>,</span>
 <span>                            random_effects <span class="op">=</span> <span class="va">fit3n_re</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">tab3n</span></span>
@@ -2828,7 +3117,7 @@ without any warning; <code>order_2</code> stays near truth (0.200,
 <code>Se[A]</code> (0.750, 0.278 to 0.923). To see why
 <code>fit3n_re</code> failed, we check each chain’s mean
 <code>prevalence</code> via <a href="https://mc-stan.org/posterior/reference/extract_variable_matrix.html" class="external-link"><code>posterior::extract_variable_matrix()</code></a>:</p>
-<div class="sourceCode" id="cb72"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">re_chain_means</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="fu">posterior</span><span class="fu">::</span><span class="fu"><a href="https://mc-stan.org/posterior/reference/extract_variable_matrix.html" class="external-link">extract_variable_matrix</a></span><span class="op">(</span><span class="va">fit3n_re</span><span class="op">@</span><span class="va">draws</span>, <span class="st">"prevalence"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">re_chain_means</span></span>
 <span><span class="co">#&gt;         1         2         3         4 </span></span>
@@ -2841,7 +3130,7 @@ splitting the chains across separated modes; a non-convergent fit like
 <code>fit3n_re</code> must never be used.</p>
 <p>By contrast, <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>
 exposes the full range compatible with the data, which we inspect via <a href="https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html"><code>accuracy_bounds(fit = fit3n_sat)</code></a>:</p>
-<div class="sourceCode" id="cb73"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb79"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bounds3n_sat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/accuracy_bounds.html">accuracy_bounds</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3n_sat</span><span class="op">)</span></span>
 <span><span class="va">bounds3n_sat</span></span>
 <span><span class="co">#&gt;     quantity lower_bound upper_bound     lower     upper</span></span>
@@ -2906,7 +3195,7 @@ conditionally independent tests (<code>A</code>, <code>B</code>,
 <code>C</code>), complete verification
 (<code>verification_prob = 1</code>), and an imperfect reference
 standard with true sensitivity 0.90 and true specificity 0.95:</p>
-<div class="sourceCode" id="cb74"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb80"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2028</span><span class="op">)</span></span>
 <span><span class="va">study3_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_study.html">simulate_study</a></span><span class="op">(</span></span>
 <span>  n <span class="op">=</span> <span class="fl">5000</span>,</span>
@@ -2923,7 +3212,7 @@ standard with true sensitivity 0.90 and true specificity 0.95:</p>
 and then use <a href="https://giovannitinervia9.github.io/baysesp/reference/update.baysesp_fit.html"><code>update()</code></a>
 to switch to <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
 with elicited priors on the reference standard:</p>
-<div class="sourceCode" id="cb75"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb81"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit3_ref_perf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span></span>
 <span>  data <span class="op">=</span> <span class="va">d3_ref</span>,</span>
 <span>  model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">1</span>, reference <span class="op">=</span> <span class="fu"><a href="../reference/perfect.html">perfect</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -2941,7 +3230,7 @@ with elicited priors on the reference standard:</p>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Next, we compare the posterior summaries from <a href="https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html"><code>test_accuracy(fit = fit3_ref_perf)</code></a>
 and <a href="https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html"><code>test_accuracy(fit = fit3_ref_imp)</code></a>:</p>
-<div class="sourceCode" id="cb76"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb82"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">acc3_ref_perf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ref_perf</span><span class="op">)</span></span>
 <span><span class="va">acc3_ref_imp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ref_imp</span><span class="op">)</span></span>
 <span><span class="va">qty_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"prevalence"</span>, <span class="st">"Se[A]"</span>, <span class="st">"Se[B]"</span>, <span class="st">"Se[C]"</span>,</span>
@@ -3018,7 +3307,7 @@ with the observed counts.</p>
 on <code>fit3_ll2</code> to fit a log-linear model of order 2 where
 verification may depend on the disease (<a href="https://giovannitinervia9.github.io/baysesp/reference/mnar.html"><code>verification = mnar()</code></a>),
 reusing the data, backend, and sampling settings:</p>
-<div class="sourceCode" id="cb77"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb83"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit3_ll2_mnar</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit3_ll2</span>,</span>
 <span>  model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span></span>
@@ -3029,7 +3318,7 @@ reusing the data, backend, and sampling settings:</p>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Now we compare all five fits to <code>d3</code> with <a href="https://giovannitinervia9.github.io/baysesp/reference/compare_models.html"><code>compare_models()</code></a>
 after setting <code>set.seed(1)</code>:</p>
-<div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb84"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">comparison</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compare_models.html">compare_models</a></span><span class="op">(</span></span>
 <span>  saturated <span class="op">=</span> <span class="va">fit3_sat</span>,</span>
@@ -3205,7 +3494,7 @@ dependence structure rather than directly by the data.</p>
 <p>To see which cells <code>independence</code> misses, we inspect the
 <code>checks</code> data frame inside <code>comparison</code> (one row
 per model and cell) and filter for <code>p_value &lt; 0.05</code>:</p>
-<div class="sourceCode" id="cb79"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb85"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">checks</span> <span class="op">&lt;-</span> <span class="va">comparison</span><span class="op">$</span><span class="va">checks</span></span>
 <span><span class="va">ind_bad</span> <span class="op">&lt;-</span> <span class="va">checks</span><span class="op">[</span><span class="va">checks</span><span class="op">$</span><span class="va">model</span> <span class="op">==</span> <span class="st">"independence"</span> <span class="op">&amp;</span> <span class="va">checks</span><span class="op">$</span><span class="va">p_value</span> <span class="op">&lt;</span> <span class="fl">0.05</span>, <span class="op">]</span></span>
 <span><span class="va">ind_bad</span></span>
@@ -3232,7 +3521,7 @@ more likely to be missed by the others too.</p>
 displays these posterior predictive checks graphically, showing each
 cell’s observed count (orange) alongside the 95% interval of replicated
 counts (blue):</p>
-<div class="sourceCode" id="cb80"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb86"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">comparison</span><span class="op">)</span></span></code></pre></div>
 <p><img src="baysesp_files/figure-html/s11-plot-compare-1.png" class="r-plt" alt="" width="672"></p>
 <p>Counts are plotted on a square-root scale so both small and large
@@ -3258,14 +3547,14 @@ on <code>fit3n_sat</code> to fit a second saturated model with a higher
 prior on <code>(0,0,0)</code> (<code>mean = 0.1</code>,
 <code>upper = 0.2</code>) and compare it with
 <code>fit3n_sat</code>:</p>
-<div class="sourceCode" id="cb81"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb87"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit3n_sat_high</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit3n_sat</span>,</span>
 <span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span></span>
 <span>    unverified_prevalence_prior <span class="op">=</span> <span class="fu"><a href="../reference/elicit_beta.html">elicit_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.1</span>, upper <span class="op">=</span> <span class="fl">0.2</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb82"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb88"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">cmp_never</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compare_models.html">compare_models</a></span><span class="op">(</span></span>
 <span>  low_prior <span class="op">=</span> <span class="va">fit3n_sat</span>,</span>
@@ -3320,7 +3609,7 @@ fits to <code>d3_ref</code> from <a href="#structured-imperfect">Section
 10</a>—one with <a href="https://giovannitinervia9.github.io/baysesp/reference/perfect.html"><code>reference = perfect()</code></a>
 and one with <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>—illustrates
 this:</p>
-<div class="sourceCode" id="cb83"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb89"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">cmp_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compare_models.html">compare_models</a></span><span class="op">(</span></span>
 <span>  perfect <span class="op">=</span> <span class="va">fit3_ref_perf</span>,</span>

@@ -68,6 +68,11 @@ First release.
   [`compare_tests()`](https://giovannitinervia9.github.io/baysesp/reference/compare_tests.md)
   and
   [`accuracy_ratios()`](https://giovannitinervia9.github.io/baysesp/reference/accuracy_ratios.md).
+- [`test_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/test_dependence.md)
+  reports the dependence between the tests given the disease status
+  (correlation, covariance or odds ratio of each pair, the same for
+  every model, with the reference standard as one more test when it is
+  imperfect) or the dependence parameters of the model.
 - Quantities that the data cannot identify:
   [`sensitivity_analysis()`](https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.md)
   over priors and odds ratios of verification,

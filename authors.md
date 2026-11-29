@@ -10,12 +10,12 @@
 Source:
 [`DESCRIPTION`](https://github.com/giovannitinervia9/baysesp/blob/main/DESCRIPTION)
 
-Tinervia G (2026). *baysesp: Bayesian Accuracy of Multiple Diagnostic
-Tests under Partial Verification*. R package version 0.1.0,
+Tinervia G (2026). *baysesp: Bayesian Diagnostic Accuracy under Partial
+Verification and Imperfect Reference*. R package version 0.1.0,
 <https://github.com/giovannitinervia9/baysesp>.
 
     @Manual{,
-      title = {baysesp: Bayesian Accuracy of Multiple Diagnostic Tests under Partial Verification},
+      title = {baysesp: Bayesian Diagnostic Accuracy under Partial Verification and Imperfect Reference},
       author = {Giovanni Tinervia},
       year = {2026},
       note = {R package version 0.1.0},

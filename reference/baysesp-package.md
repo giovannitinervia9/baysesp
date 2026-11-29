@@ -2,12 +2,14 @@
 
 `{baysesp}` estimates the sensitivity, specificity and predictive values
 of one or more binary diagnostic tests performed on the same subjects,
-when the disease status is ascertained by the reference standard only
-for a subset of them. Verification that depends on the test results
-produces verification bias if it is ignored (Begg and Greenes, 1983).
-The package takes a Bayesian approach, which places priors on the
-parameters that are not identified (Buzoianu and Kadane, 2008). The
-models are computed in Stan (Carpenter et al., 2017).
+when the reference standard is applied only to a subset of them, when it
+can itself misclassify, or both. Verification that depends on the test
+results produces verification bias if it is ignored (Begg and Greenes,
+1983), and a reference standard treated as perfect attributes its errors
+to the tests (Joseph et al., 1995). The package takes a Bayesian
+approach, which places priors on the parameters that are not identified
+(Buzoianu and Kadane, 2008). The models are computed in Stan (Carpenter
+et al., 2017).
 
 ## References
 
@@ -25,6 +27,11 @@ Betancourt, M., Brubaker, M., Guo, J., Li, P. and Riddell, A. (2017).
 Stan: A probabilistic programming language. *Journal of Statistical
 Software*, 76(1), 1–32.
 [doi:10.18637/jss.v076.i01](https://doi.org/10.18637/jss.v076.i01)
+
+Joseph, L., Gyorkos, T. W. and Coupal, L. (1995). Bayesian estimation of
+disease prevalence and the parameters of diagnostic tests in the absence
+of a gold standard. *American Journal of Epidemiology*, 141(3), 263–272.
+[doi:10.1093/oxfordjournals.aje.a117428](https://doi.org/10.1093/oxfordjournals.aje.a117428)
 
 ## See also
 

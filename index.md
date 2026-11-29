@@ -3,15 +3,19 @@
 [baysesp](https://github.com/giovannitinervia9/baysesp) provides
 Bayesian estimation of the accuracy (sensitivity, specificity and
 predictive values) of one or more binary diagnostic tests performed on
-the same subjects, when the disease status is ascertained by the
-reference standard only for a subset of them (*partial verification*).
+the same subjects, when the reference standard is applied only to a
+subset of them (*partial verification*), when the reference standard can
+itself misclassify (*imperfect reference standard*), or both.
 
 Estimating accuracy from the verified subjects alone is biased whenever
 the decision to verify depends on the test results, as it usually does
-in screening studies.
-[baysesp](https://github.com/giovannitinervia9/baysesp) corrects this
-*verification bias* with a joint model for the tests, the disease and
-the verification process, written in [Stan](https://mc-stan.org).
+in screening studies (*verification bias*); treating an error-prone
+reference standard as perfect attributes its errors to the tests.
+[baysesp](https://github.com/giovannitinervia9/baysesp) corrects both
+biases with a joint model for the tests, the disease, the verification
+process and the reference standard, written in
+[Stan](https://mc-stan.org). With every subject verified by a perfect
+reference standard, it fits the classical analysis.
 
 ## Features
 
@@ -31,6 +35,9 @@ the verification process, written in [Stan](https://mc-stan.org).
   whatever that prior is.
 - A **reference standard that can misclassify**, with known accuracy or
   priors on it, also when its errors depend on the test results.
+- The **dependence between the tests** given the disease status, as
+  estimated or assumed by each model
+  ([`test_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/test_dependence.md)).
 - **Sensitivity analyses** over the parameters that are not identified,
   without fitting the model again, and prior-posterior comparisons.
 - Two Stan backends: [rstan](https://mc-stan.org/rstan/) (default,

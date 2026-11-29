@@ -52,22 +52,11 @@ and `upper`. It has a
 
 ## Details
 
-With `reference = imperfect()` and priors on the sensitivity and
-specificity of the reference standard, the same in every profile
-(`dependence = "none"`), the rows `Se[reference]` and `Sp[reference]` of
-the saturated model compare the posterior with these priors, restricted
-to \\Se_R + Sp_R \> 1\\, not with the draws of the prior fit. In the
-log-linear and random effects models, and with `dependence = "test"` or
-`"profile"`, the prior rows are the draws of the prior fit. In the
-saturated model the prior on the proportion of positive reference
-results among the verified subjects of each profile, `positive_prior`,
-restricts the joint prior to the values compatible with it: with \\J_v\\
-profiles with verified subjects and uniform `positive_prior`, the joint
-prior of the sensitivity \\Se_R\\ and specificity \\Sp_R\\ of the
-reference standard is proportional to \\p(Se_R)\\ p(Sp_R)\\ (Se_R +
-Sp_R - 1)^{J_v}\\, which favours accurate reference standards more than
-the priors given. With many subjects the posterior tends to the priors
-given, restricted to the values compatible with the data.
+With `reference = imperfect()` the prior rows of the reference standard
+are the draws of the prior fit: the priors given, with the constraints
+of
+[`imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.md)
+(for example \\Se_R + Sp_R \> 1\\).
 
 The accuracy is defined for a *rule* \\R\\, which declares a subject
 positive or negative from the response profile \\t\\, the vector of the

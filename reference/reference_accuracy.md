@@ -97,13 +97,13 @@ m <- saturated(reference = imperfect(sensitivity_prior = prior_beta(0.9, 50),
 fit <- baysesp(d, m, seed = 1)
 reference_accuracy(fit)
 #>             quantity      mean    median     lower     upper identified
-#> 1 Se[reference](0,0) 0.9123497 0.9163011 0.8312394 0.9696744      FALSE
-#> 2 Sp[reference](0,0) 0.9881906 0.9889938 0.9736259 0.9982425      FALSE
-#> 3 Se[reference](1,0) 0.9360357 0.9406542 0.8619583 0.9824495      FALSE
-#> 4 Sp[reference](1,0) 0.9899458 0.9915082 0.9715954 0.9987637      FALSE
-#> 5 Se[reference](0,1) 0.9353662 0.9398287 0.8606233 0.9836127      FALSE
-#> 6 Sp[reference](0,1) 0.9898086 0.9914337 0.9707896 0.9987648      FALSE
-#> 7 Se[reference](1,1) 0.9540444 0.9565438 0.9052154 0.9900423      FALSE
-#> 8 Sp[reference](1,1) 0.9913290 0.9934185 0.9708518 0.9991701      FALSE
+#> 1 Se[reference](0,0) 0.9021068 0.9062646 0.8204579 0.9632704      FALSE
+#> 2 Sp[reference](0,0) 0.9854105 0.9857896 0.9698071 0.9977403      FALSE
+#> 3 Se[reference](1,0) 0.9234894 0.9276115 0.8423142 0.9780598      FALSE
+#> 4 Sp[reference](1,0) 0.9878835 0.9896316 0.9676583 0.9984157      FALSE
+#> 5 Se[reference](0,1) 0.9239254 0.9286907 0.8419833 0.9783491      FALSE
+#> 6 Sp[reference](0,1) 0.9877393 0.9896331 0.9660620 0.9983293      FALSE
+#> 7 Se[reference](1,1) 0.9421921 0.9426003 0.8923318 0.9861539      FALSE
+#> 8 Sp[reference](1,1) 0.9898349 0.9921097 0.9672256 0.9988729      FALSE
 # }
 ```

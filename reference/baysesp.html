@@ -133,7 +133,10 @@ method of <code>cmdstanr</code> when <code>backend</code> is <code>"cmdstanr"</c
 <code>parallel_chains</code>, or <code>adapt_delta</code>). With <code><a href="saturated.html">saturated()</a></code> the target
 acceptance rate <code>adapt_delta</code> is 0.95 unless given here, instead of the
 Stan default 0.8: see the <code>positive_prior</code> argument of
-<code><a href="saturated.html">saturated()</a></code>. Do not repeat <code>chains</code>,
+<code><a href="saturated.html">saturated()</a></code>. With <code>reference = imperfect(dependence = "test")</code> or
+<code>imperfect(dependence = "profile")</code> it is 0.99 for every model, since the
+layer of the reference standard otherwise gives divergent transitions; the
+fit takes about 1.5 to 3 times longer. Do not repeat <code>chains</code>,
 <code>iter_warmup</code>, <code>iter_sampling</code> or <code>seed</code>, which <code>baysesp()</code> already passes to
 the backend.</p></dd>
 

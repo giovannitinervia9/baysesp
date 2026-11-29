@@ -97,8 +97,12 @@ baysesp(
   the target acceptance rate `adapt_delta` is 0.95 unless given here,
   instead of the Stan default 0.8: see the `positive_prior` argument of
   [`saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.md).
-  Do not repeat `chains`, `iter_warmup`, `iter_sampling` or `seed`,
-  which `baysesp()` already passes to the backend.
+  With `reference = imperfect(dependence = "test")` or
+  `imperfect(dependence = "profile")` it is 0.99 for every model, since
+  the layer of the reference standard otherwise gives divergent
+  transitions; the fit takes about 1.5 to 3 times longer. Do not repeat
+  `chains`, `iter_warmup`, `iter_sampling` or `seed`, which `baysesp()`
+  already passes to the backend.
 
 ## Value
 

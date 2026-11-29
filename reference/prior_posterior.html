@@ -106,23 +106,9 @@ and <code>upper</code>. It has a <code><a href="https://rdrr.io/r/graphics/plot.
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>With <code>reference = imperfect()</code> and priors on the sensitivity and
-specificity of the reference standard, the same in every profile
-(<code>dependence = "none"</code>), the rows <code>Se[reference]</code> and <code>Sp[reference]</code> of the
-saturated model compare the posterior with these priors, restricted to
-\(Se_R + Sp_R &gt; 1\), not with the draws of the prior fit. In the
-log-linear and random effects models, and with <code>dependence = "test"</code> or
-<code>"profile"</code>, the prior rows are the draws of the prior fit. In the saturated
-model the prior on the proportion of positive reference results
-among the verified subjects of each profile, <code>positive_prior</code>, restricts the
-joint prior to the values compatible with it: with \(J_v\) profiles with
-verified subjects and uniform <code>positive_prior</code>, the joint prior of the
-sensitivity \(Se_R\) and specificity \(Sp_R\) of the reference standard
-is proportional to
-\(p(Se_R)\, p(Sp_R)\, (Se_R + Sp_R - 1)^{J_v}\), which favours accurate
-reference standards more than the priors given. With many subjects the
-posterior tends to the priors given, restricted to the values compatible
-with the data.</p>
+    <p>With <code>reference = imperfect()</code> the prior rows of the reference standard
+are the draws of the prior fit: the priors given, with the constraints of
+<code><a href="imperfect.html">imperfect()</a></code> (for example \(Se_R + Sp_R &gt; 1\)).</p>
 <p>The accuracy is defined for a <em>rule</em> \(R\), which declares a subject
 positive or negative from the response profile \(t\), the vector of the
 results of the tests: \(r_R(t) = 1\) if the profile is declared positive,

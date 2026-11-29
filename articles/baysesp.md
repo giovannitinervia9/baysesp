@@ -2232,25 +2232,25 @@ acc_naive <- test_accuracy(fit = fit_naive)
 acc_known <- test_accuracy(fit = fit_known)
 fit_known
 #> <baysesp_fit> saturated model, MAR verification, 4 chains x 1000 draws (rstan)
-#> Convergence: max R-hat 1.002, min bulk ESS 2828, min tail ESS 1191, 0 divergent transitions
+#> Convergence: max R-hat 1.002, min bulk ESS 2003, min tail ESS 899, 0 divergent transitions
 #> 
 #>    quantity  mean median lower upper identified
-#>  prevalence 0.160  0.159 0.141 0.185      FALSE
-#>       Se[A] 0.807  0.810 0.708 0.889      FALSE
-#>       Sp[A] 0.906  0.906 0.892 0.918      FALSE
-#>      PPV[A] 0.619  0.619 0.575 0.664      FALSE
-#>      NPV[A] 0.961  0.962 0.934 0.979      FALSE
-#>       Se[B] 0.681  0.685 0.593 0.758      FALSE
-#>       Sp[B] 0.944  0.944 0.934 0.954      FALSE
-#>      PPV[B] 0.699  0.699 0.652 0.745      FALSE
-#>      NPV[B] 0.939  0.941 0.912 0.958      FALSE
+#>  prevalence 0.157  0.156 0.137 0.183      FALSE
+#>       Se[A] 0.822  0.827 0.713 0.899      FALSE
+#>       Sp[A] 0.906  0.906 0.893 0.918      FALSE
+#>      PPV[A] 0.620  0.621 0.575 0.664      FALSE
+#>      NPV[A] 0.964  0.966 0.935 0.981      FALSE
+#>       Se[B] 0.694  0.698 0.599 0.770      FALSE
+#>       Sp[B] 0.945  0.945 0.935 0.955      FALSE
+#>      PPV[B] 0.701  0.701 0.651 0.749      FALSE
+#>      NPV[B] 0.943  0.944 0.916 0.961      FALSE
 #> 
 #> Odds ratio of verification fixed at 1 (MAR).
 #> Reference standard with sensitivity fixed at 0.95 and specificity fixed at 0.98: the results depend on these values.
 ```
 
 Treating the reference standard as perfect gives a sensitivity of `A` of
-0.741 and a prevalence of 0.168; with its accuracy, 0.807 and 0.16,
+0.741 and a prevalence of 0.168; with its accuracy, 0.822 and 0.157,
 against the true 0.85 and 0.15. The false positives of the reference
 standard fall mostly in the profile `(0,0)`, the most frequent, where
 they add diseased subjects that both tests miss and lower the
@@ -2285,11 +2285,11 @@ acc_prior <- test_accuracy(fit = fit_prior)
 acc_prior[acc_prior$quantity %in% c("prevalence", "Se[A]", "Sp[A]", "Se[reference]",
                                     "Sp[reference]"), ]
 #>         quantity      mean    median     lower     upper identified
-#> 1     prevalence 0.1607142 0.1597408 0.1389215 0.1876056      FALSE
-#> 2          Se[A] 0.8015672 0.8042360 0.6939901 0.8885230      FALSE
-#> 3          Sp[A] 0.9050818 0.9050808 0.8915955 0.9180380      FALSE
-#> 10 Se[reference] 0.9532364 0.9546648 0.9153547 0.9836639      FALSE
-#> 11 Sp[reference] 0.9812688 0.9818732 0.9659099 0.9928484      FALSE
+#> 1     prevalence 0.1581051 0.1570316 0.1360230 0.1863706      FALSE
+#> 2          Se[A] 0.8201038 0.8253667 0.7077183 0.8990570      FALSE
+#> 3          Sp[A] 0.9063408 0.9065491 0.8923211 0.9193955      FALSE
+#> 10 Se[reference] 0.9465914 0.9474711 0.9063087 0.9814697      FALSE
+#> 11 Sp[reference] 0.9790705 0.9796908 0.9624567 0.9917412      FALSE
 ```
 
 The intervals are wider than with known values: the uncertainty on the
@@ -2335,11 +2335,11 @@ sa <- sensitivity_analysis(
 )
 sa[sa$quantity == "Se[A]", c("reference", "discarded", "mean", "lower", "upper")]
 #>               reference discarded      mean     lower     upper
-#> 2  Se = 0.95, Sp = 0.97   0.32475 0.8293262 0.7290397 0.8991607
-#> 11    Se = 1, Sp = 0.97   0.32200 0.8293505 0.7294332 0.8991384
-#> 20 Se = 0.95, Sp = 0.98   0.07200 0.8074566 0.7063851 0.8874885
-#> 29    Se = 1, Sp = 0.98   0.06850 0.8074762 0.7064454 0.8874496
-#> 38    Se = 0.95, Sp = 1   0.00350 0.7408594 0.6540836 0.8170446
+#> 2  Se = 0.95, Sp = 0.97   0.32475 0.8468797 0.7455834 0.9088273
+#> 11    Se = 1, Sp = 0.97   0.32200 0.8465021 0.7477155 0.9090641
+#> 20 Se = 0.95, Sp = 0.98   0.07200 0.8217870 0.7131075 0.8975547
+#> 29    Se = 1, Sp = 0.98   0.06850 0.8205928 0.7115160 0.8976419
+#> 38    Se = 0.95, Sp = 1   0.00350 0.7401668 0.6486670 0.8173759
 #> 47              perfect   0.00000 0.7408667 0.6540862 0.8169917
 ```
 

@@ -135,8 +135,9 @@ the new fits, such as <code>chains</code> and <code>seed</code>.</p></dd>
     <p>A data frame with the columns <code>odds_ratio</code> (<code>NA</code> when it follows the
 prior of a model with <code>verification = mnar()</code>) and <code>unverified_prior</code>, which describe the
 assumptions; with <code>reference</code>, the columns <code>reference</code> (a description of the
-reference standard) and <code>discarded</code> (the proportion of posterior draws left
-out as not compatible with it); then the columns of <code><a href="test_accuracy.html">test_accuracy()</a></code> or
+reference standard), <code>discarded</code> (the proportion of posterior draws left
+out as not compatible with it) and <code>pareto_k</code> (of the weights; <code>NA</code> for a
+perfect reference standard, which needs none); then the columns of <code><a href="test_accuracy.html">test_accuracy()</a></code> or
 <code><a href="rule_accuracy.html">rule_accuracy()</a></code>, without <code>identified</code>.</p>
     </div>
     <div class="section level2">
@@ -177,12 +178,16 @@ The model must be fitted with <code>reference = perfect()</code>, so that
 with its reference standard, and is not accepted. Each posterior draw of \(\rho\) is
 paired with the fixed values of the reference standard, or with values
 drawn from its priors, and the pairs that give some \(\phi^{(1)}_t\)
-outside 0 and 1 are left out: they are not compatible with the data. With
-priors, the result is a sample of the posterior that a fit with
-<code>reference = imperfect()</code> and these priors would give, as long as
-<code>positive_prior</code> is the same (Gustafson, 2015). When more than 90% of the draws are left out, the priors contradict
-the data, and a warning suggests fitting the model with this reference
-standard instead. The priors are sampled with the random number generator
+outside 0 and 1 are left out: they are not compatible with the data. The
+fit has <code>positive_prior</code> on \(\rho_t\), a model with this reference
+standard on \(\phi^{(1)}_t\): the pairs left are weighted by the ratio
+of the two priors, Pareto smoothed (Vehtari et al., 2024), and resampled.
+The result is a sample of the posterior that a fit with
+<code>reference = imperfect()</code> would give, with the same <code>positive_prior</code>
+(Gustafson, 2015). When more than 90% of the draws are left out, the
+priors contradict the data; when the Pareto \(k\) of the weights is
+above 0.7, the weights are unreliable. In both cases a warning suggests
+fitting the model with this reference standard instead. The priors are sampled with the random number generator
 of R: set the seed for reproducible results.</p>
 <p>The accuracy is defined for a <em>rule</em> \(R\), which declares a subject
 positive or negative from the response profile \(t\), the vector of the
@@ -222,6 +227,7 @@ and median and an equal-tailed credible interval with probability <code>level</c
 <p>Kosinski, A. S. and Barnhart, H. X. (2003b). A global sensitivity analysis of performance of a medical diagnostic test when verification bias is present. <em>Statistics in Medicine</em>, 22(17), 2711–2721. <a href="https://doi.org/10.1002/sim.1517" class="external-link">doi:10.1002/sim.1517</a></p>
 <p>Torrance-Rynard, V. L. and Walter, S. D. (1997). Effects of dependent errors in the assessment of diagnostic test performance. <em>Statistics in Medicine</em>, 16(19), 2157–2175. <a href="https://doi.org/10.1002/%28SICI%291097-0258%2819971015%2916%3A19%3C2157%3A%3AAID-SIM653%3E3.0.CO%3B2-X" class="external-link">doi:10.1002/(SICI)1097-0258(19971015)16:19&lt;2157::AID-SIM653&gt;3.0.CO;2-X</a></p>
 <p>Vacek, P. M. (1985). The effect of conditional dependence on the evaluation of diagnostic tests. <em>Biometrics</em>, 41(4), 959–968. <a href="https://doi.org/10.2307/2530967" class="external-link">doi:10.2307/2530967</a></p>
+<p>Vehtari, A., Simpson, D., Gelman, A., Yao, Y. and Gabry, J. (2024). Pareto smoothed importance sampling. <em>Journal of Machine Learning Research</em>, 25(72), 1–58.</p>
     </div>
 
     <div class="section level2">

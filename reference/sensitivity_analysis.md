@@ -83,9 +83,10 @@ sensitivity_analysis(
 A data frame with the columns `odds_ratio` (`NA` when it follows the
 prior of a model with `verification = mnar()`) and `unverified_prior`,
 which describe the assumptions; with `reference`, the columns
-`reference` (a description of the reference standard) and `discarded`
-(the proportion of posterior draws left out as not compatible with it);
-then the columns of
+`reference` (a description of the reference standard), `discarded` (the
+proportion of posterior draws left out as not compatible with it) and
+`pareto_k` (of the weights; `NA` for a perfect reference standard, which
+needs none); then the columns of
 [`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.md)
 or
 [`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.md),
@@ -137,10 +138,14 @@ with its reference standard, and is not accepted. Each posterior draw of
 \\\rho\\ is paired with the fixed values of the reference standard, or
 with values drawn from its priors, and the pairs that give some
 \\\phi^{(1)}\_t\\ outside 0 and 1 are left out: they are not compatible
-with the data. With priors, the result is a sample of the posterior that
-a fit with `reference = imperfect()` and these priors would give, as
-long as `positive_prior` is the same (Gustafson, 2015). When more than
-90% of the draws are left out, the priors contradict the data, and a
+with the data. The fit has `positive_prior` on \\\rho_t\\, a model with
+this reference standard on \\\phi^{(1)}\_t\\: the pairs left are
+weighted by the ratio of the two priors, Pareto smoothed (Vehtari et
+al., 2024), and resampled. The result is a sample of the posterior that
+a fit with `reference = imperfect()` would give, with the same
+`positive_prior` (Gustafson, 2015). When more than 90% of the draws are
+left out, the priors contradict the data; when the Pareto \\k\\ of the
+weights is above 0.7, the weights are unreliable. In both cases a
 warning suggests fitting the model with this reference standard instead.
 The priors are sampled with the random number generator of R: set the
 seed for reproducible results.
@@ -216,6 +221,10 @@ Medicine*, 16(19), 2157–2175.
 Vacek, P. M. (1985). The effect of conditional dependence on the
 evaluation of diagnostic tests. *Biometrics*, 41(4), 959–968.
 [doi:10.2307/2530967](https://doi.org/10.2307/2530967)
+
+Vehtari, A., Simpson, D., Gelman, A., Yao, Y. and Gabry, J. (2024).
+Pareto smoothed importance sampling. *Journal of Machine Learning
+Research*, 25(72), 1–58.
 
 ## Examples
 

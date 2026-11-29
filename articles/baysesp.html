@@ -2291,24 +2291,24 @@ uses its accuracy:</p>
 <span><span class="va">acc_known</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_known</span><span class="op">)</span></span>
 <span><span class="va">fit_known</span></span>
 <span><span class="co">#&gt; &lt;baysesp_fit&gt; saturated model, MAR verification, 4 chains x 1000 draws (rstan)</span></span>
-<span><span class="co">#&gt; Convergence: max R-hat 1.002, min bulk ESS 2828, min tail ESS 1191, 0 divergent transitions</span></span>
+<span><span class="co">#&gt; Convergence: max R-hat 1.002, min bulk ESS 2003, min tail ESS 899, 0 divergent transitions</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;    quantity  mean median lower upper identified</span></span>
-<span><span class="co">#&gt;  prevalence 0.160  0.159 0.141 0.185      FALSE</span></span>
-<span><span class="co">#&gt;       Se[A] 0.807  0.810 0.708 0.889      FALSE</span></span>
-<span><span class="co">#&gt;       Sp[A] 0.906  0.906 0.892 0.918      FALSE</span></span>
-<span><span class="co">#&gt;      PPV[A] 0.619  0.619 0.575 0.664      FALSE</span></span>
-<span><span class="co">#&gt;      NPV[A] 0.961  0.962 0.934 0.979      FALSE</span></span>
-<span><span class="co">#&gt;       Se[B] 0.681  0.685 0.593 0.758      FALSE</span></span>
-<span><span class="co">#&gt;       Sp[B] 0.944  0.944 0.934 0.954      FALSE</span></span>
-<span><span class="co">#&gt;      PPV[B] 0.699  0.699 0.652 0.745      FALSE</span></span>
-<span><span class="co">#&gt;      NPV[B] 0.939  0.941 0.912 0.958      FALSE</span></span>
+<span><span class="co">#&gt;  prevalence 0.157  0.156 0.137 0.183      FALSE</span></span>
+<span><span class="co">#&gt;       Se[A] 0.822  0.827 0.713 0.899      FALSE</span></span>
+<span><span class="co">#&gt;       Sp[A] 0.906  0.906 0.893 0.918      FALSE</span></span>
+<span><span class="co">#&gt;      PPV[A] 0.620  0.621 0.575 0.664      FALSE</span></span>
+<span><span class="co">#&gt;      NPV[A] 0.964  0.966 0.935 0.981      FALSE</span></span>
+<span><span class="co">#&gt;       Se[B] 0.694  0.698 0.599 0.770      FALSE</span></span>
+<span><span class="co">#&gt;       Sp[B] 0.945  0.945 0.935 0.955      FALSE</span></span>
+<span><span class="co">#&gt;      PPV[B] 0.701  0.701 0.651 0.749      FALSE</span></span>
+<span><span class="co">#&gt;      NPV[B] 0.943  0.944 0.916 0.961      FALSE</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Odds ratio of verification fixed at 1 (MAR).</span></span>
 <span><span class="co">#&gt; Reference standard with sensitivity fixed at 0.95 and specificity fixed at 0.98: the results depend on these values.</span></span></code></pre></div>
 <p>Treating the reference standard as perfect gives a sensitivity of
 <code>A</code> of 0.741 and a prevalence of 0.168; with its accuracy,
-0.807 and 0.16, against the true 0.85 and 0.15. The false positives of
+0.822 and 0.157, against the true 0.85 and 0.15. The false positives of
 the reference standard fall mostly in the profile <code>(0,0)</code>,
 the most frequent, where they add diseased subjects that both tests miss
 and lower the sensitivities. The printout ends with a note: the column
@@ -2340,11 +2340,11 @@ one:</p>
 <span><span class="va">acc_prior</span><span class="op">[</span><span class="va">acc_prior</span><span class="op">$</span><span class="va">quantity</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"prevalence"</span>, <span class="st">"Se[A]"</span>, <span class="st">"Sp[A]"</span>, <span class="st">"Se[reference]"</span>,</span>
 <span>                                    <span class="st">"Sp[reference]"</span><span class="op">)</span>, <span class="op">]</span></span>
 <span><span class="co">#&gt;         quantity      mean    median     lower     upper identified</span></span>
-<span><span class="co">#&gt; 1     prevalence 0.1607142 0.1597408 0.1389215 0.1876056      FALSE</span></span>
-<span><span class="co">#&gt; 2          Se[A] 0.8015672 0.8042360 0.6939901 0.8885230      FALSE</span></span>
-<span><span class="co">#&gt; 3          Sp[A] 0.9050818 0.9050808 0.8915955 0.9180380      FALSE</span></span>
-<span><span class="co">#&gt; 10 Se[reference] 0.9532364 0.9546648 0.9153547 0.9836639      FALSE</span></span>
-<span><span class="co">#&gt; 11 Sp[reference] 0.9812688 0.9818732 0.9659099 0.9928484      FALSE</span></span></code></pre></div>
+<span><span class="co">#&gt; 1     prevalence 0.1581051 0.1570316 0.1360230 0.1863706      FALSE</span></span>
+<span><span class="co">#&gt; 2          Se[A] 0.8201038 0.8253667 0.7077183 0.8990570      FALSE</span></span>
+<span><span class="co">#&gt; 3          Sp[A] 0.9063408 0.9065491 0.8923211 0.9193955      FALSE</span></span>
+<span><span class="co">#&gt; 10 Se[reference] 0.9465914 0.9474711 0.9063087 0.9814697      FALSE</span></span>
+<span><span class="co">#&gt; 11 Sp[reference] 0.9790705 0.9796908 0.9624567 0.9917412      FALSE</span></span></code></pre></div>
 <p>The intervals are wider than with known values: the uncertainty on
 the reference standard carries over to the tests. The last two rows are
 the posterior of the sensitivity and specificity of the reference
@@ -2380,11 +2380,11 @@ each sensitivity and specificity of the reference standard;
 <span><span class="op">)</span></span>
 <span><span class="va">sa</span><span class="op">[</span><span class="va">sa</span><span class="op">$</span><span class="va">quantity</span> <span class="op">==</span> <span class="st">"Se[A]"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"reference"</span>, <span class="st">"discarded"</span>, <span class="st">"mean"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;               reference discarded      mean     lower     upper</span></span>
-<span><span class="co">#&gt; 2  Se = 0.95, Sp = 0.97   0.32475 0.8293262 0.7290397 0.8991607</span></span>
-<span><span class="co">#&gt; 11    Se = 1, Sp = 0.97   0.32200 0.8293505 0.7294332 0.8991384</span></span>
-<span><span class="co">#&gt; 20 Se = 0.95, Sp = 0.98   0.07200 0.8074566 0.7063851 0.8874885</span></span>
-<span><span class="co">#&gt; 29    Se = 1, Sp = 0.98   0.06850 0.8074762 0.7064454 0.8874496</span></span>
-<span><span class="co">#&gt; 38    Se = 0.95, Sp = 1   0.00350 0.7408594 0.6540836 0.8170446</span></span>
+<span><span class="co">#&gt; 2  Se = 0.95, Sp = 0.97   0.32475 0.8468797 0.7455834 0.9088273</span></span>
+<span><span class="co">#&gt; 11    Se = 1, Sp = 0.97   0.32200 0.8465021 0.7477155 0.9090641</span></span>
+<span><span class="co">#&gt; 20 Se = 0.95, Sp = 0.98   0.07200 0.8217870 0.7131075 0.8975547</span></span>
+<span><span class="co">#&gt; 29    Se = 1, Sp = 0.98   0.06850 0.8205928 0.7115160 0.8976419</span></span>
+<span><span class="co">#&gt; 38    Se = 0.95, Sp = 1   0.00350 0.7401668 0.6486670 0.8173759</span></span>
 <span><span class="co">#&gt; 47              perfect   0.00000 0.7408667 0.6540862 0.8169917</span></span></code></pre></div>
 <p>The sensitivity of <code>A</code> depends mostly on the specificity
 of the reference standard and hardly on its sensitivity: a few false

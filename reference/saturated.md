@@ -58,22 +58,26 @@ saturated(
 
 - positive_prior:
 
-  Prior on \\\rho_t = P(R = 1 \mid T = t, V = 1)\\, the proportion of
-  positive results of the reference standard among the verified subjects
-  of each profile with at least one verified subject. With
-  `reference = perfect()` the result is the disease status, so \\\rho_t
-  = \phi^{(1)}\_t\\, the proportion of diseased among them. The same
-  prior is used, independently, for each such profile, with the same
-  rules as `verified_prior`: a prior on a probability acts on the
-  proportion, a prior on the real line on its logit. Default
-  `prior_beta(0.5, 1)`, the Jeffreys prior Beta(1/2, 1/2). It matters in
-  profiles with few verified subjects and almost all of one class,
-  typically the profile with all tests negative when few negatives are
-  verified: there the uniform `prior_beta(0.5, 2)` pulls
-  \\\phi^{(1)}\_t\\ towards 0.5 more, moving diseased subjects into that
-  profile, so that the sensitivities are underestimated. In simulations
-  with 5% to 10% of the negatives verified, the Jeffreys prior about
-  halved this bias. With this prior the posterior of
+  Prior on \\\phi^{(1)}\_t = P(D = 1 \mid T = t, V = 1)\\, the
+  proportion of diseased among the verified subjects of each profile
+  with at least one verified subject. With `reference = perfect()` it is
+  also the proportion of positive results of the reference standard,
+  \\\rho_t\\; with `reference = imperfect()`, \\\rho_t = s\_{0,t} +
+  (s\_{1,t} - s\_{0,t})\\\phi^{(1)}\_t\\. The same prior is used,
+  independently, for each such profile, with the same rules as
+  `verified_prior`: a prior on a probability acts on the proportion, a
+  prior on the real line on its logit. Default `prior_beta(0.5, 1)`, the
+  Jeffreys prior Beta(1/2, 1/2). It matters in profiles with few
+  verified subjects and almost all of one class, typically the profile
+  with all tests negative when few negatives are verified: there the
+  uniform `prior_beta(0.5, 2)` pulls \\\phi^{(1)}\_t\\ towards 0.5 more,
+  moving diseased subjects into that profile, so that the sensitivities
+  are underestimated. In simulations with 5% to 10% of the negatives
+  verified, the Jeffreys prior about halved this bias. With an imperfect
+  reference the true \\\rho_t\\ of these profiles lies close to
+  \\s\_{0,t}\\ or \\s\_{1,t}\\, and a prior on \\\rho_t\\ instead of
+  \\\phi^{(1)}\_t\\ underestimated the sensitivities by 0.05 to 0.15
+  (validation). With this prior the posterior of
   \\\mathrm{logit}\\\phi^{(1)}\_t\\ can have a long tail, so
   [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
   uses `adapt_delta = 0.95` for this model.
@@ -188,8 +192,9 @@ equals its prior.
 a verified subject may differ from the disease status: the data
 estimate, for each profile with verified subjects, the proportion of
 positive reference results \\\rho_t = s\_{0,t} + (s\_{1,t} - s\_{0,t})\\
-\phi^{(1)}\_t\\, with \\s\_{d,t} = P(R = 1 \mid D = d, T = t)\\, and
-`positive_prior` is the prior on \\\rho_t\\ (Joseph et al., 1995). The
+\phi^{(1)}\_t\\, with \\s\_{d,t} = P(R = 1 \mid D = d, T = t)\\;
+`positive_prior` stays the prior on \\\phi^{(1)}\_t\\, and \\\rho_t\\
+lies between \\s\_{0,t}\\ and \\s\_{1,t}\\ (Joseph et al., 1995). The
 accuracy of the reference standard is not identified: it has fixed
 values or priors. When every subject is verified, \\v_t = 1\\ has no
 parameter, and `verification = mnar()` is not allowed.

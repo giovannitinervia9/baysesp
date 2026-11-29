@@ -49,6 +49,7 @@ Watanabe
 Yao
 Youden
 Zhou
+accuracies
 al
 cmdstanr
 csda
@@ -59,12 +60,15 @@ et
 ignorable
 jss
 mathrm
+misclassify
+misspecified
 nd
 neq
 nonignorable
 precompiled
 rFPR
 rTPR
+reweighting
 rstan
 screenees
 specificities

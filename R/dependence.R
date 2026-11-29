@@ -338,12 +338,19 @@ plot.test_dependence <- function(x, ...) {
                     sprintf("%.2f\n(%.2f, %.2f)", x$mean, x$lower, x$upper))
   x$fill <- if (measure == "odds_ratio") log(x$mean) else x$mean
   x$fill[assumed] <- NA
+  # fixed, symmetric limits, so that the colour shows the strength of the
+  # dependence and not its size relative to the other pairs: the range of a
+  # correlation, the largest covariance of two binary variables, and at least
+  # odds ratios from 1/10 to 10
+  limit <- switch(measure, correlation = 1, covariance = 0.25,
+                  odds_ratio = max(log(10), abs(x$fill), na.rm = TRUE))
   ggplot2::ggplot(x, ggplot2::aes(x = .data$second, y = .data$first)) +
-    ggplot2::geom_tile(ggplot2::aes(fill = .data$fill), colour = "white") +
+    ggplot2::geom_tile(ggplot2::aes(fill = .data$fill), colour = "grey70") +
     ggplot2::geom_text(ggplot2::aes(label = .data$label), size = 3) +
     ggplot2::scale_x_discrete(position = "top") +
     ggplot2::scale_fill_gradient2(low = colours[["prior"]], high = colours[["posterior"]],
                                   mid = "white", midpoint = 0, na.value = "grey90",
+                                  limits = c(-limit, limit),
                                   name = if (measure == "odds_ratio") "log odds ratio" else measure) +
     ggplot2::facet_wrap(ggplot2::vars(.data$class)) +
     ggplot2::labs(x = NULL, y = NULL,

@@ -212,11 +212,12 @@ test_that("known reference accuracy: Example 9.6 at a vertex of the identified s
                tolerance = 0.01)
   r_tpr <- accuracy_ratios(fit0, reference_specificity = 0.96)
   expect_identical(r_tpr$quantity, "TPR[T1] / TPR[T2]")
-  expect_equal(r_tpr$median, r$median[1])
+  # equal up to the draws discarded as incompatible with the given sensitivity
+  expect_equal(r_tpr$median, r$median[1], tolerance = 1e-3)
   # only the sensitivity: the ratios of the false positive rates (review P7)
   r_fpr <- accuracy_ratios(fit0, reference_sensitivity = se)
   expect_identical(r_fpr$quantity, "FPR[T1] / FPR[T2]")
-  expect_equal(r_fpr$median, r$median[2])
+  expect_equal(r_fpr$median, r$median[2], tolerance = 1e-3)
   expect_error(accuracy_ratios(fit0, odds_ratio = 2, reference_specificity = 0.96), "both")
   expect_error(accuracy_ratios(fit0, reference_sensitivity = 0.5, reference_specificity = 0.5),
                "greater than 1")

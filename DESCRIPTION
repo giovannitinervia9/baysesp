@@ -1,5 +1,5 @@
 Package: baysesp
-Title: Bayesian Accuracy of Multiple Diagnostic Tests under Partial Verification
+Title: Bayesian Diagnostic Accuracy under Partial Verification and Imperfect Reference
 Version: 0.1.0
 Authors@R:
     person("Giovanni", "Tinervia", , "giovannitinervia9@gmail.com", role = c("aut", "cre"),

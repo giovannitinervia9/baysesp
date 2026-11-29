@@ -32,6 +32,10 @@ First release.
   `all_positive()`, `min_positive()`) with `test_accuracy()` and
   `rule_accuracy()`; comparisons between tests with `compare_tests()` and
   `accuracy_ratios()`.
+* `test_dependence()` reports the dependence between the tests given the
+  disease status (correlation, covariance or odds ratio of each pair, the same
+  for every model, with the reference standard as one more test when it is
+  imperfect) or the dependence parameters of the model.
 * Quantities that the data cannot identify: `sensitivity_analysis()` over
   priors and odds ratios of verification, `accuracy_bounds()`, and
   `prior_posterior()` to compare priors and posteriors.

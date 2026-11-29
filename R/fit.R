@@ -174,6 +174,10 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
   variables <- c("prevalence", "theta_healthy", "theta_diseased",
                  if (S7::S7_inherits(model, saturated)) c("omega", "v", "phi1"),
                  if (S7::S7_inherits(model, saturated) && isTRUE(sdata$reference > 0L)) "rho",
+                 # dependence parameters, for test_dependence(measure = "parameters")
+                 if (S7::S7_inherits(model, loglinear) && model@interaction_order > 1L)
+                   c("eta0", "eta1"),
+                 if (S7::S7_inherits(model, random_effects)) "b",
                  if (isTRUE(sdata$reference >= 2L))
                    c("reference_sensitivity", "reference_specificity"),
                  if (isTRUE(sdata$reference >= 3L)) "reference_positive",

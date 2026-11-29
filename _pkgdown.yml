@@ -55,6 +55,10 @@ reference:
   - test_accuracy
   - rule_accuracy
   - compare_tests
+- title: Dependence between tests
+  contents:
+  - test_dependence
+  - plot.test_dependence
 - title: Never-verified profiles and sensitivity analysis
   contents:
   - accuracy_bounds

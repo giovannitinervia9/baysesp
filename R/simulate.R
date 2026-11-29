@@ -277,7 +277,7 @@ simulate_study <- function(n, prevalence, sensitivity, specificity,
     stop("`reference_sensitivity + reference_specificity` must be greater than 1 ",
          "in every profile.", call. = FALSE)
   }
-  if (!S7::S7_inherits(dependence, test_dependence)) {
+  if (!S7::S7_inherits(dependence, dependence_structure)) {
     stop("`dependence` must be a dependence mechanism, such as `independence()`.",
          call. = FALSE)
   }
@@ -314,7 +314,7 @@ simulate_study <- function(n, prevalence, sensitivity, specificity,
 # Dependence between the tests in simulate_study() -----------------------------
 
 # Abstract parent of the dependence mechanisms; not exported.
-test_dependence <- S7::new_class("test_dependence", abstract = TRUE)
+dependence_structure <- S7::new_class("dependence_structure", abstract = TRUE)
 
 # Draws the n x K matrix of 0/1 test results given the disease status.
 draw_tests <- S7::new_generic(
@@ -347,7 +347,7 @@ draw_tests <- S7::new_generic(
 #'                     specificity = c(0.9, 0.95), verification_prob = 1,
 #'                     dependence = independence())
 #' @export
-independence <- S7::new_class("independence", parent = test_dependence)
+independence <- S7::new_class("independence", parent = dependence_structure)
 
 S7::method(print_generic, independence) <- function(x, ...) {
   cat("<independence> tests independent given the disease status\n")
@@ -479,7 +479,7 @@ S7::method(draw_tests, independence) <- function(dependence, disease, sensitivit
 #' @export
 latent_dependence <- S7::new_class(
   "latent_dependence",
-  parent = test_dependence,
+  parent = dependence_structure,
   properties = list(
     diseased_loadings = S7::class_numeric,
     healthy_loadings = S7::class_numeric
@@ -609,7 +609,7 @@ S7::method(draw_tests, latent_dependence) <- function(dependence, disease, sensi
 #' @export
 probit_dependence <- S7::new_class(
   "probit_dependence",
-  parent = test_dependence,
+  parent = dependence_structure,
   properties = list(
     diseased_correlation = S7::class_numeric,
     healthy_correlation = S7::class_numeric

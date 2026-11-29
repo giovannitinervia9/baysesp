@@ -2745,18 +2745,257 @@ must use a model allowing dependence (<a href="https://giovannitinervia9.github.
 or higher, or <a href="https://giovannitinervia9.github.io/baysesp/reference/random_effects.html"><code>model = random_effects()</code></a>).</p>
 </div>
 <div class="section level3">
+<h3 id="when-some-profiles-are-never-verified">When some profiles are never verified<a class="anchor" aria-label="anchor" href="#when-some-profiles-are-never-verified"></a>
+</h3>
+<p>The difference between models becomes critical when some profiles are
+never verified. We simulate <code>study3_never</code> from the same
+population, changing only
+<code>verification_prob = c(0, rep(0.8, 6), 1)</code> so triple-negative
+subjects (<code>0 0 0</code>) are never verified, and build
+<code>d3_never</code>:</p>
+<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
+<span><span class="va">study3_never</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_study.html">simulate_study</a></span><span class="op">(</span></span>
+<span>  n <span class="op">=</span> <span class="fl">10000</span>,</span>
+<span>  prevalence <span class="op">=</span> <span class="fl">0.2</span>,</span>
+<span>  sensitivity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.9</span>, B <span class="op">=</span> <span class="fl">0.8</span>, C <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span>,</span>
+<span>  specificity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.85</span>, B <span class="op">=</span> <span class="fl">0.9</span>, C <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span>,</span>
+<span>  verification_prob <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0.8</span>, <span class="fl">6</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>  odds_ratio <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  dependence <span class="op">=</span> <span class="fu"><a href="../reference/latent_dependence.html">latent_dependence</a></span><span class="op">(</span></span>
+<span>    diseased_loadings <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
+<span>    healthy_loadings <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">0.5</span>, <span class="fl">0</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">d3_never</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp_data.html">baysesp_data</a></span><span class="op">(</span></span>
+<span>  data <span class="op">=</span> <span class="va">study3_never</span>,</span>
+<span>  tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span><span class="op">)</span>,</span>
+<span>  reference <span class="op">=</span> <span class="st">"reference"</span>,</span>
+<span>  verified <span class="op">=</span> <span class="st">"verified"</span>,</span>
+<span>  counts <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>Now we fit <a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear(interaction_order = 1)</code></a>,
+<a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear(interaction_order = 2)</code></a>,
+and <a href="https://giovannitinervia9.github.io/baysesp/reference/random_effects.html"><code>model = random_effects()</code></a>
+to <code>data = d3_never</code>, alongside <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated(unverified_prevalence_prior = elicit_beta(mean = 0.02, upper = 0.05))</code></a>.
+Structured models take no prior on <code>0 0 0</code> because their
+assumed structure fills it in:</p>
+<div class="sourceCode" id="cb70"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit3n_ci</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">d3_never</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">fit3n_ll2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit3n_ci</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">fit3n_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit3n_ci</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/random_effects.html">random_effects</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: The largest R-hat is 1.53, indicating chains have not mixed.</span></span>
+<span><span class="co">#&gt; Running the chains for more iterations may help. See</span></span>
+<span><span class="co">#&gt; https://mc-stan.org/misc/warnings.html#r-hat</span></span>
+<span><span class="co">#&gt; Warning: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.</span></span>
+<span><span class="co">#&gt; Running the chains for more iterations may help. See</span></span>
+<span><span class="co">#&gt; https://mc-stan.org/misc/warnings.html#bulk-ess</span></span>
+<span><span class="co">#&gt; Warning: Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.</span></span>
+<span><span class="co">#&gt; Running the chains for more iterations may help. See</span></span>
+<span><span class="co">#&gt; https://mc-stan.org/misc/warnings.html#tail-ess</span></span>
+<span><span class="va">fit3n_sat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span></span>
+<span>  <span class="va">fit3n_ci</span>,</span>
+<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span>unverified_prevalence_prior <span class="op">=</span> <span class="fu"><a href="../reference/elicit_beta.html">elicit_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.02</span>, upper <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>Notice the <a href="https://mc-stan.org/rstan/" class="external-link">rstan</a> warnings on <code>fit3n_re</code>: 0
+divergent transitions, largest R-hat equal to 1.53 (meaning the Markov
+chains did not mix), and both bulk and tail effective sample sizes too
+low. Next, we run <code>sensitivities()</code> on the three structured
+fits:</p>
+<div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tab3n</span> <span class="op">&lt;-</span> <span class="fu">sensitivities</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>independence <span class="op">=</span> <span class="va">fit3n_ci</span>, order_2 <span class="op">=</span> <span class="va">fit3n_ll2</span>,</span>
+<span>                            random_effects <span class="op">=</span> <span class="va">fit3n_re</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">tab3n</span></span>
+<span><span class="co">#&gt;              model   quantity      mean     lower     upper</span></span>
+<span><span class="co">#&gt; 1     independence prevalence 0.1953353 0.1874344 0.2032667</span></span>
+<span><span class="co">#&gt; 2     independence      Se[A] 0.9276658 0.9145406 0.9400566</span></span>
+<span><span class="co">#&gt; 6     independence      Se[B] 0.8322502 0.8146705 0.8498236</span></span>
+<span><span class="co">#&gt; 10    independence      Se[C] 0.7122842 0.6923109 0.7325706</span></span>
+<span><span class="co">#&gt; 11         order_2 prevalence 0.1999705 0.1916471 0.2086709</span></span>
+<span><span class="co">#&gt; 21         order_2      Se[A] 0.9028841 0.8775643 0.9224495</span></span>
+<span><span class="co">#&gt; 61         order_2      Se[B] 0.8084350 0.7829065 0.8309064</span></span>
+<span><span class="co">#&gt; 101        order_2      Se[C] 0.6979987 0.6736609 0.7211821</span></span>
+<span><span class="co">#&gt; 12  random_effects prevalence 0.2931294 0.1913374 0.5879100</span></span>
+<span><span class="co">#&gt; 22  random_effects      Se[A] 0.7497621 0.2781880 0.9230916</span></span>
+<span><span class="co">#&gt; 62  random_effects      Se[B] 0.6708816 0.2481710 0.8299138</span></span>
+<span><span class="co">#&gt; 102 random_effects      Se[C] 0.5798321 0.2156167 0.7216010</span></span></code></pre></div>
+<p>The three models give three different answers:
+<code>independence</code> again overestimates <code>Se[A]</code>
+(0.928), <code>Se[B]</code> (0.832), and <code>Se[C]</code> (0.712)
+without any warning; <code>order_2</code> stays near truth (0.200,
+0.903, 0.808, 0.698); and <code>random_effects</code> gives a distorted
+<code>prevalence</code> mean (0.293, 0.191 to 0.588) and
+<code>Se[A]</code> (0.750, 0.278 to 0.923). To see why
+<code>fit3n_re</code> failed, we check each chain’s mean
+<code>prevalence</code> via <a href="https://mc-stan.org/posterior/reference/extract_variable_matrix.html" class="external-link"><code>posterior::extract_variable_matrix()</code></a>:</p>
+<div class="sourceCode" id="cb72"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">re_chain_means</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="fu">posterior</span><span class="fu">::</span><span class="fu"><a href="https://mc-stan.org/posterior/reference/extract_variable_matrix.html" class="external-link">extract_variable_matrix</a></span><span class="op">(</span><span class="va">fit3n_re</span><span class="op">@</span><span class="va">draws</span>, <span class="st">"prevalence"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">re_chain_means</span></span>
+<span><span class="co">#&gt;         1         2         3         4 </span></span>
+<span><span class="co">#&gt; 0.5741164 0.1994698 0.1995423 0.1993891</span></span></code></pre></div>
+<p>One chain averages 0.199 (near 0.2), while the other chains average
+up to 0.574, placing most diseased subjects in <code>0 0 0</code>.
+Without verified <code>0 0 0</code> subjects, both explanations fit the
+data under <a href="https://giovannitinervia9.github.io/baysesp/reference/random_effects.html"><code>model = random_effects()</code></a>,
+splitting the chains across separated modes; a non-convergent fit like
+<code>fit3n_re</code> must never be used.</p>
+<p>By contrast, <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>
+exposes the full range compatible with the data, which we inspect via <a href="https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html"><code>accuracy_bounds(fit = fit3n_sat)</code></a>:</p>
+<div class="sourceCode" id="cb73"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">bounds3n_sat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/accuracy_bounds.html">accuracy_bounds</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3n_sat</span><span class="op">)</span></span>
+<span><span class="va">bounds3n_sat</span></span>
+<span><span class="co">#&gt;     quantity lower_bound upper_bound     lower     upper</span></span>
+<span><span class="co">#&gt; 1 prevalence   0.1947730   0.7906172 0.1870416 0.7984846</span></span>
+<span><span class="co">#&gt; 2      Se[A]   0.2284660   0.9274812 0.2190242 0.9391424</span></span>
+<span><span class="co">#&gt; 3      Sp[A]   0.4301776   0.8518883 0.4088486 0.8596628</span></span>
+<span><span class="co">#&gt; 4      Se[B]   0.2045237   0.8301409 0.1957153 0.8475305</span></span>
+<span><span class="co">#&gt; 5      Sp[B]   0.6214616   0.9016596 0.5997606 0.9083200</span></span>
+<span><span class="co">#&gt; 6      Se[C]   0.1765615   0.7168516 0.1681971 0.7375715</span></span>
+<span><span class="co">#&gt; 7      Sp[C]   0.8153309   0.9520483 0.7979150 0.9567550</span></span></code></pre></div>
+<p>Look at <code>lower_bound</code> and <code>upper_bound</code> (and
+credible limits <code>lower</code> and <code>upper</code>):
+<code>prevalence</code> can lie from 0.195 to 0.791 (0.187 to 0.798),
+and <code>Se[A]</code> from 0.228 to 0.927 (0.219 to 0.939). Within this
+range only the assumed structure chooses; <code>independence</code> sits
+at the edge (<code>prevalence</code> 0.195, <code>Se[A]</code> 0.928),
+implying almost no diseased subjects in <code>0 0 0</code>.</p>
+<p>This precision comes from the assumed structure, not the data, so a
+wrong structure gives a wrong answer with a confident interval <span class="citation">(<a href="#ref-albert2004">Albert and Dodd 2004</a>, <a href="#ref-albert2008">2008</a>)</span>. The same holds for
+<code>odds_ratio</code> under <a href="https://giovannitinervia9.github.io/baysesp/reference/mnar.html"><code>verification = mnar()</code></a>,
+which structured models appear to estimate. Their
+<code>identified</code> column is <code>TRUE</code> only for quantities
+not involving never-verified profiles (and under <a href="https://giovannitinervia9.github.io/baysesp/reference/mar.html"><code>verification = mar()</code></a>
+with <a href="https://giovannitinervia9.github.io/baysesp/reference/perfect.html"><code>reference = perfect()</code></a>);
+quantities relying on never-verified profiles or <code>odds_ratio</code>
+under <a href="https://giovannitinervia9.github.io/baysesp/reference/mnar.html"><code>verification = mnar()</code></a>
+are <em>not identified</em> from the data alone. Use <a href="https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.html"><code>prior_posterior()</code></a>
+to see the induced prior on accuracy, and <a href="https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html"><code>sensitivity_analysis()</code></a>
+to refit for each <code>odds_ratio</code> (forwarding arguments like
+<code>seed</code> to <a href="https://giovannitinervia9.github.io/baysesp/reference/baysesp.html"><code>baysesp()</code></a>).</p>
+</div>
+<div class="section level3">
+<h3 id="structured-imperfect">Structured models with an imperfect reference<a class="anchor" aria-label="anchor" href="#structured-imperfect"></a>
+</h3>
+<p>Both <a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear()</code></a>
+and <a href="https://giovannitinervia9.github.io/baysesp/reference/random_effects.html"><code>model = random_effects()</code></a>
+accept <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
+at every dependence level (<code>dependence = "none"</code>,
+<code>"test"</code>, and <code>"profile"</code>). In this setting, the
+structured model acts as a latent-class model <span class="citation">(<a href="#ref-joseph1995">Joseph et al. 1995</a>; <a href="#ref-qu1996">Qu
+et al. 1996</a>; <a href="#ref-dendukuri2001">Dendukuri and Joseph
+2001</a>)</span>: because the dependence between the tests is
+restricted, the sensitivity and specificity of the reference standard
+(<code>Se[reference]</code> and <code>Sp[reference]</code>) become
+formally estimable alongside the accuracy of the tests. As with
+never-verified profiles and MNAR verification, however, this extra
+information comes entirely from the assumed dependence structure rather
+than from the data alone, and estimates can be badly biased if that
+structure is wrong <span class="citation">(<a href="#ref-albert2004">Albert and Dodd 2004</a>)</span>. For this
+reason, <a href="https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html"><code>test_accuracy()</code></a>
+marks <code>identified</code> as <code>FALSE</code> for every row when
+<a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>.</p>
+<p>Because a latent-class posterior also has a symmetric mode with the
+diseased and healthy labels swapped—which the better-than-chance
+constraint excludes, yet chains started near it can stick at the
+boundary—<a href="https://giovannitinervia9.github.io/baysesp/reference/baysesp.html"><code>baysesp()</code></a>
+automatically initializes the chains of structured models with <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
+from a short pilot fit of the same model with <a href="https://giovannitinervia9.github.io/baysesp/reference/perfect.html"><code>reference = perfect()</code></a>,
+unless the user passes <code>init</code>.</p>
+<p>To illustrate, we simulate <code>n = 5000</code> subjects with three
+conditionally independent tests (<code>A</code>, <code>B</code>,
+<code>C</code>), complete verification
+(<code>verification_prob = 1</code>), and an imperfect reference
+standard with true sensitivity 0.90 and true specificity 0.95:</p>
+<div class="sourceCode" id="cb74"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2028</span><span class="op">)</span></span>
+<span><span class="va">study3_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_study.html">simulate_study</a></span><span class="op">(</span></span>
+<span>  n <span class="op">=</span> <span class="fl">5000</span>,</span>
+<span>  prevalence <span class="op">=</span> <span class="fl">0.2</span>,</span>
+<span>  sensitivity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.9</span>, B <span class="op">=</span> <span class="fl">0.8</span>, C <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span>,</span>
+<span>  specificity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.85</span>, B <span class="op">=</span> <span class="fl">0.9</span>, C <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span>,</span>
+<span>  verification_prob <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  dependence <span class="op">=</span> <span class="fu"><a href="../reference/independence.html">independence</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  reference_sensitivity <span class="op">=</span> <span class="fl">0.90</span>,</span>
+<span>  reference_specificity <span class="op">=</span> <span class="fl">0.95</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">d3_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp_data.html">baysesp_data</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">study3_ref</span>, tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span><span class="op">)</span>, reference <span class="op">=</span> <span class="st">"reference"</span><span class="op">)</span></span></code></pre></div>
+<p>We fit <a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear(interaction_order = 1, reference = perfect())</code></a>
+and then use <a href="https://giovannitinervia9.github.io/baysesp/reference/update.baysesp_fit.html"><code>update()</code></a>
+to switch to <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
+with elicited priors on the reference standard:</p>
+<div class="sourceCode" id="cb75"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit3_ref_perf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span></span>
+<span>  data <span class="op">=</span> <span class="va">d3_ref</span>,</span>
+<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">1</span>, reference <span class="op">=</span> <span class="fu"><a href="../reference/perfect.html">perfect</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">1</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">fit3_ref_imp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span></span>
+<span>  <span class="va">fit3_ref_perf</span>,</span>
+<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span></span>
+<span>    interaction_order <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>    reference <span class="op">=</span> <span class="fu"><a href="../reference/imperfect.html">imperfect</a></span><span class="op">(</span></span>
+<span>      sensitivity_prior <span class="op">=</span> <span class="fu"><a href="../reference/elicit_beta.html">elicit_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.90</span>, lower <span class="op">=</span> <span class="fl">0.82</span><span class="op">)</span>,</span>
+<span>      specificity_prior <span class="op">=</span> <span class="fu"><a href="../reference/elicit_beta.html">elicit_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.95</span>, lower <span class="op">=</span> <span class="fl">0.90</span><span class="op">)</span></span>
+<span>    <span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>Next, we compare the posterior summaries from <a href="https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html"><code>test_accuracy(fit = fit3_ref_perf)</code></a>
+and <a href="https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html"><code>test_accuracy(fit = fit3_ref_imp)</code></a>:</p>
+<div class="sourceCode" id="cb76"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">acc3_ref_perf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ref_perf</span><span class="op">)</span></span>
+<span><span class="va">acc3_ref_imp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ref_imp</span><span class="op">)</span></span>
+<span><span class="va">qty_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"prevalence"</span>, <span class="st">"Se[A]"</span>, <span class="st">"Se[B]"</span>, <span class="st">"Se[C]"</span>,</span>
+<span>             <span class="st">"Sp[A]"</span>, <span class="st">"Sp[B]"</span>, <span class="st">"Sp[C]"</span>, <span class="st">"Se[reference]"</span>, <span class="st">"Sp[reference]"</span><span class="op">)</span></span>
+<span><span class="va">i_perf</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="va">qty_ref</span>, <span class="va">acc3_ref_perf</span><span class="op">$</span><span class="va">quantity</span><span class="op">)</span></span>
+<span><span class="va">i_imp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="va">qty_ref</span>, <span class="va">acc3_ref_imp</span><span class="op">$</span><span class="va">quantity</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  quantity <span class="op">=</span> <span class="va">qty_ref</span>,</span>
+<span>  perfect_mean <span class="op">=</span> <span class="va">acc3_ref_perf</span><span class="op">$</span><span class="va">mean</span><span class="op">[</span><span class="va">i_perf</span><span class="op">]</span>,</span>
+<span>  imperfect_mean <span class="op">=</span> <span class="va">acc3_ref_imp</span><span class="op">$</span><span class="va">mean</span><span class="op">[</span><span class="va">i_imp</span><span class="op">]</span>,</span>
+<span>  imperfect_lower <span class="op">=</span> <span class="va">acc3_ref_imp</span><span class="op">$</span><span class="va">lower</span><span class="op">[</span><span class="va">i_imp</span><span class="op">]</span>,</span>
+<span>  imperfect_upper <span class="op">=</span> <span class="va">acc3_ref_imp</span><span class="op">$</span><span class="va">upper</span><span class="op">[</span><span class="va">i_imp</span><span class="op">]</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt;        quantity perfect_mean imperfect_mean imperfect_lower imperfect_upper</span></span>
+<span><span class="co">#&gt; 1    prevalence    0.2270067      0.2006506       0.1879758       0.2139259</span></span>
+<span><span class="co">#&gt; 2         Se[A]    0.7459025      0.8972900       0.8745851       0.9192662</span></span>
+<span><span class="co">#&gt; 3         Se[B]    0.6586581      0.7978356       0.7688882       0.8255448</span></span>
+<span><span class="co">#&gt; 4         Se[C]    0.5747985      0.7051423       0.6728592       0.7364089</span></span>
+<span><span class="co">#&gt; 5         Sp[A]    0.8368482      0.8554843       0.8437170       0.8673327</span></span>
+<span><span class="co">#&gt; 6         Sp[B]    0.8831566      0.9001103       0.8896912       0.9100551</span></span>
+<span><span class="co">#&gt; 7         Sp[C]    0.9309775      0.9467928       0.9389784       0.9540449</span></span>
+<span><span class="co">#&gt; 8 Se[reference]           NA      0.9024554       0.8781886       0.9245260</span></span>
+<span><span class="co">#&gt; 9 Sp[reference]           NA      0.9425840       0.9338239       0.9509127</span></span></code></pre></div>
+<p>Treating the imperfect reference as error-free
+(<code>fit3_ref_perf</code>) pulls the estimated sensitivities down to
+0.746, 0.659, and 0.575 (true values 0.9, 0.8, 0.7) and the
+specificities down to 0.837, 0.883, and 0.931 (true values 0.85, 0.9,
+0.95), because reference errors are attributed to the tests. Under
+<code>fit3_ref_imp</code>, the model recovers the test sensitivities
+(0.897, 0.798, 0.705), the test specificities (0.855, 0.900, 0.947), and
+the prevalence (0.201, true 0.2), while estimating
+<code>Se[reference]</code> at 0.902 (0.878 to 0.925) and
+<code>Sp[reference]</code> at 0.943 (0.934 to 0.951).</p>
+<p>Before turning to model comparison in <a href="#comparison">Section
+11</a>, we inspect the conditional dependence that each model estimates
+or assumes—both among the tests and between an imperfect reference
+standard and the tests.</p>
+</div>
+<div class="section level3">
 <h3 id="dependence">The estimated dependence between tests<a class="anchor" aria-label="anchor" href="#dependence"></a>
 </h3>
 <p>While <a href="https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html"><code>test_accuracy()</code></a>
 and <a href="https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html"><code>rule_accuracy()</code></a>
 summarize clinical performance, <a href="https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html"><code>test_dependence()</code></a>
-inspects the conditional dependence among the tests within each disease
-group. Because its pairwise measures are computed from the same profile
-probabilities for every model, they allow a direct comparison between
-what <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>
+inspects the conditional dependence within each disease group—among the
+tests, and also between the reference standard and each test when <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
+is used. Because its pairwise measures are computed from the same
+profile probabilities for every model, they allow a direct comparison
+between what <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>
 estimates freely and what each structured model estimates or assumes. We
-start with <code>fit3_sat</code>:</p>
-<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
+start with the saturated fit <code>fit3_sat</code> on the three-test
+study <code>d3</code> from <a href="#fitting-structured">earlier in this
+section</a>:</p>
+<div class="sourceCode" id="cb77"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dep_sat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_sat</span><span class="op">)</span></span>
 <span><span class="va">dep_sat</span></span>
 <span><span class="co">#&gt; Conditional dependence between tests (correlation): saturated model, transparent parametrization</span></span>
@@ -2819,7 +3058,7 @@ with <code>measure = "odds_ratio"</code> on <code>fit3_sat</code>
 highlights the simulated structure
 (<code>diseased_loadings = c(1, 1, 0.5)</code>,
 <code>healthy_loadings = c(0.5, 0.5, 0)</code>):</p>
-<div class="sourceCode" id="cb70"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">or_sat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_sat</span>, measure <span class="op">=</span> <span class="st">"odds_ratio"</span><span class="op">)</span></span>
 <span><span class="va">or_sat</span></span>
 <span><span class="co">#&gt; Conditional dependence between tests (odds_ratio): saturated model, transparent parametrization</span></span>
@@ -2838,9 +3077,9 @@ association (2.028, interval 1.666 to 2.424), whereas <code>A:C</code>
 (0.984) and <code>B:C</code> (1.000) straddle 1, reflecting that
 <code>C</code> was simulated independently of <code>A</code> and
 <code>B</code> among the healthy.</p>
-<p>Comparing the default pairwise correlations across all four fits
-shows what each model estimates or imposes:</p>
-<div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
+<p>Comparing the default pairwise correlations across all four fits to
+<code>d3</code> shows what each model estimates or imposes:</p>
+<div class="sourceCode" id="cb79"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dep_ci</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ci</span><span class="op">)</span></span>
 <span><span class="va">dep_ll2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ll2</span><span class="op">)</span></span>
 <span><span class="va">dep_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_re</span><span class="op">)</span></span>
@@ -2889,7 +3128,7 @@ all loadings to positive values.</p>
 <p>Calling <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> on a pairwise result draws two
 upper-triangular matrices side by side, one for <code>diseased</code>
 and one for <code>healthy</code>:</p>
-<div class="sourceCode" id="cb72"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb80"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">dep_sat</span><span class="op">)</span></span></code></pre></div>
 <p><img src="baysesp_files/figure-html/s10-dependence-plot-1.png" class="r-plt" alt="" width="672"></p>
 <p>In each panel, the rows from top to bottom give the first test of
@@ -2897,14 +3136,16 @@ every pair and the columns—labeled along the top—give the second test.
 Each tile displays the posterior mean and credible interval and is
 shaded from orange (negative) through white (independence) to blue
 (positive; on the log scale for <code>measure = "odds_ratio"</code>).
-When <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
+The color scale is fixed (from -1 to 1 for correlations), so the
+intensity of a tile shows how strong the dependence is, not how it
+compares with the other pairs. When <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
 is used, the reference standard is added as the last column, and any
 pair fixed at independence by assumption of the model appears as a gray
 tile labeled “assumed”.</p>
 <p>Finally, <code>measure = "parameters"</code> returns each structured
 model’s own dependence parameters on their native scale, together with a
 legend underneath the table defining each parameter type:</p>
-<div class="sourceCode" id="cb73"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb81"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">par_ll2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ll2</span>, measure <span class="op">=</span> <span class="st">"parameters"</span><span class="op">)</span></span>
 <span><span class="va">par_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_re</span>, measure <span class="op">=</span> <span class="st">"parameters"</span><span class="op">)</span></span>
 <span><span class="va">par_ll2</span></span>
@@ -2977,7 +3218,7 @@ against a vertical line at zero.</li>
 <p>To check whether pairwise associations depend on the third test, we
 can fit a third-order log-linear model
 (<code>interaction_order = 3</code>) and inspect its parameters:</p>
-<div class="sourceCode" id="cb74"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb82"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit3_ll3</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit3_sat</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">par_ll3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ll3</span>, measure <span class="op">=</span> <span class="st">"parameters"</span><span class="op">)</span></span>
 <span><span class="va">par_ll3</span></span>
@@ -3025,245 +3266,156 @@ have no test-dependence parameters, <code>measure = "parameters"</code>
 raises an error for them under <a href="https://giovannitinervia9.github.io/baysesp/reference/perfect.html"><code>reference = perfect()</code></a>.
 With <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
 (<a href="#imperfect">Section 9</a>), the reference standard enters
-pairwise tables as <code>reference:A</code>, <code>reference:B</code>,
-and so on (fixed at independence by assumption under
-<code>dependence = "none"</code> or known accuracy), while
-<code>measure = "parameters"</code> reports
-<code>reference_dependence</code> for <code>dependence = "test"</code>
-or <code>reference_heterogeneity</code> for
-<code>dependence = "profile"</code> (complementing <a href="https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html"><code>reference_accuracy()</code></a>).</p>
-</div>
-<div class="section level3">
-<h3 id="when-some-profiles-are-never-verified">When some profiles are never verified<a class="anchor" aria-label="anchor" href="#when-some-profiles-are-never-verified"></a>
-</h3>
-<p>The difference between models becomes critical when some profiles are
-never verified. We simulate <code>study3_never</code> from the same
-population, changing only
-<code>verification_prob = c(0, rep(0.8, 6), 1)</code> so triple-negative
-subjects (<code>0 0 0</code>) are never verified, and build
-<code>d3_never</code>:</p>
-<div class="sourceCode" id="cb75"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
-<span><span class="va">study3_never</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_study.html">simulate_study</a></span><span class="op">(</span></span>
-<span>  n <span class="op">=</span> <span class="fl">10000</span>,</span>
-<span>  prevalence <span class="op">=</span> <span class="fl">0.2</span>,</span>
-<span>  sensitivity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.9</span>, B <span class="op">=</span> <span class="fl">0.8</span>, C <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span>,</span>
-<span>  specificity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.85</span>, B <span class="op">=</span> <span class="fl">0.9</span>, C <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span>,</span>
-<span>  verification_prob <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0.8</span>, <span class="fl">6</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span>,</span>
-<span>  odds_ratio <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  dependence <span class="op">=</span> <span class="fu"><a href="../reference/latent_dependence.html">latent_dependence</a></span><span class="op">(</span></span>
-<span>    diseased_loadings <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
-<span>    healthy_loadings <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">0.5</span>, <span class="fl">0</span><span class="op">)</span></span>
-<span>  <span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">d3_never</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp_data.html">baysesp_data</a></span><span class="op">(</span></span>
-<span>  data <span class="op">=</span> <span class="va">study3_never</span>,</span>
-<span>  tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span><span class="op">)</span>,</span>
-<span>  reference <span class="op">=</span> <span class="st">"reference"</span>,</span>
-<span>  verified <span class="op">=</span> <span class="st">"verified"</span>,</span>
-<span>  counts <span class="op">=</span> <span class="cn">NULL</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p>Now we fit <a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear(interaction_order = 1)</code></a>,
-<a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear(interaction_order = 2)</code></a>,
-and <a href="https://giovannitinervia9.github.io/baysesp/reference/random_effects.html"><code>model = random_effects()</code></a>
-to <code>data = d3_never</code>, alongside <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated(unverified_prevalence_prior = elicit_beta(mean = 0.02, upper = 0.05))</code></a>.
-Structured models take no prior on <code>0 0 0</code> because their
-assumed structure fills it in:</p>
-<div class="sourceCode" id="cb76"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit3n_ci</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">d3_never</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">fit3n_ll2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit3n_ci</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">fit3n_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit3n_ci</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/random_effects.html">random_effects</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: The largest R-hat is 1.53, indicating chains have not mixed.</span></span>
-<span><span class="co">#&gt; Running the chains for more iterations may help. See</span></span>
-<span><span class="co">#&gt; https://mc-stan.org/misc/warnings.html#r-hat</span></span>
-<span><span class="co">#&gt; Warning: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.</span></span>
-<span><span class="co">#&gt; Running the chains for more iterations may help. See</span></span>
-<span><span class="co">#&gt; https://mc-stan.org/misc/warnings.html#bulk-ess</span></span>
-<span><span class="co">#&gt; Warning: Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.</span></span>
-<span><span class="co">#&gt; Running the chains for more iterations may help. See</span></span>
-<span><span class="co">#&gt; https://mc-stan.org/misc/warnings.html#tail-ess</span></span>
-<span><span class="va">fit3n_sat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span></span>
-<span>  <span class="va">fit3n_ci</span>,</span>
-<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span>unverified_prevalence_prior <span class="op">=</span> <span class="fu"><a href="../reference/elicit_beta.html">elicit_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.02</span>, upper <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p>Notice the <a href="https://mc-stan.org/rstan/" class="external-link">rstan</a> warnings on <code>fit3n_re</code>: 0
-divergent transitions, largest R-hat equal to 1.53 (meaning the Markov
-chains did not mix), and both bulk and tail effective sample sizes too
-low. Next, we run <code>sensitivities()</code> on the three structured
-fits:</p>
-<div class="sourceCode" id="cb77"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">tab3n</span> <span class="op">&lt;-</span> <span class="fu">sensitivities</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>independence <span class="op">=</span> <span class="va">fit3n_ci</span>, order_2 <span class="op">=</span> <span class="va">fit3n_ll2</span>,</span>
-<span>                            random_effects <span class="op">=</span> <span class="va">fit3n_re</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">tab3n</span></span>
-<span><span class="co">#&gt;              model   quantity      mean     lower     upper</span></span>
-<span><span class="co">#&gt; 1     independence prevalence 0.1953353 0.1874344 0.2032667</span></span>
-<span><span class="co">#&gt; 2     independence      Se[A] 0.9276658 0.9145406 0.9400566</span></span>
-<span><span class="co">#&gt; 6     independence      Se[B] 0.8322502 0.8146705 0.8498236</span></span>
-<span><span class="co">#&gt; 10    independence      Se[C] 0.7122842 0.6923109 0.7325706</span></span>
-<span><span class="co">#&gt; 11         order_2 prevalence 0.1999705 0.1916471 0.2086709</span></span>
-<span><span class="co">#&gt; 21         order_2      Se[A] 0.9028841 0.8775643 0.9224495</span></span>
-<span><span class="co">#&gt; 61         order_2      Se[B] 0.8084350 0.7829065 0.8309064</span></span>
-<span><span class="co">#&gt; 101        order_2      Se[C] 0.6979987 0.6736609 0.7211821</span></span>
-<span><span class="co">#&gt; 12  random_effects prevalence 0.2931294 0.1913374 0.5879100</span></span>
-<span><span class="co">#&gt; 22  random_effects      Se[A] 0.7497621 0.2781880 0.9230916</span></span>
-<span><span class="co">#&gt; 62  random_effects      Se[B] 0.6708816 0.2481710 0.8299138</span></span>
-<span><span class="co">#&gt; 102 random_effects      Se[C] 0.5798321 0.2156167 0.7216010</span></span></code></pre></div>
-<p>The three models give three different answers:
-<code>independence</code> again overestimates <code>Se[A]</code>
-(0.928), <code>Se[B]</code> (0.832), and <code>Se[C]</code> (0.712)
-without any warning; <code>order_2</code> stays near truth (0.200,
-0.903, 0.808, 0.698); and <code>random_effects</code> gives a distorted
-<code>prevalence</code> mean (0.293, 0.191 to 0.588) and
-<code>Se[A]</code> (0.750, 0.278 to 0.923). To see why
-<code>fit3n_re</code> failed, we check each chain’s mean
-<code>prevalence</code> via <a href="https://mc-stan.org/posterior/reference/extract_variable_matrix.html" class="external-link"><code>posterior::extract_variable_matrix()</code></a>:</p>
-<div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">re_chain_means</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="fu">posterior</span><span class="fu">::</span><span class="fu"><a href="https://mc-stan.org/posterior/reference/extract_variable_matrix.html" class="external-link">extract_variable_matrix</a></span><span class="op">(</span><span class="va">fit3n_re</span><span class="op">@</span><span class="va">draws</span>, <span class="st">"prevalence"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">re_chain_means</span></span>
-<span><span class="co">#&gt;         1         2         3         4 </span></span>
-<span><span class="co">#&gt; 0.5741164 0.1994698 0.1995423 0.1993891</span></span></code></pre></div>
-<p>One chain averages 0.199 (near 0.2), while the other chains average
-up to 0.574, placing most diseased subjects in <code>0 0 0</code>.
-Without verified <code>0 0 0</code> subjects, both explanations fit the
-data under <a href="https://giovannitinervia9.github.io/baysesp/reference/random_effects.html"><code>model = random_effects()</code></a>,
-splitting the chains across separated modes; a non-convergent fit like
-<code>fit3n_re</code> must never be used.</p>
-<p>By contrast, <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>
-exposes the full range compatible with the data, which we inspect via <a href="https://giovannitinervia9.github.io/baysesp/reference/accuracy_bounds.html"><code>accuracy_bounds(fit = fit3n_sat)</code></a>:</p>
-<div class="sourceCode" id="cb79"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">bounds3n_sat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/accuracy_bounds.html">accuracy_bounds</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3n_sat</span><span class="op">)</span></span>
-<span><span class="va">bounds3n_sat</span></span>
-<span><span class="co">#&gt;     quantity lower_bound upper_bound     lower     upper</span></span>
-<span><span class="co">#&gt; 1 prevalence   0.1947730   0.7906172 0.1870416 0.7984846</span></span>
-<span><span class="co">#&gt; 2      Se[A]   0.2284660   0.9274812 0.2190242 0.9391424</span></span>
-<span><span class="co">#&gt; 3      Sp[A]   0.4301776   0.8518883 0.4088486 0.8596628</span></span>
-<span><span class="co">#&gt; 4      Se[B]   0.2045237   0.8301409 0.1957153 0.8475305</span></span>
-<span><span class="co">#&gt; 5      Sp[B]   0.6214616   0.9016596 0.5997606 0.9083200</span></span>
-<span><span class="co">#&gt; 6      Se[C]   0.1765615   0.7168516 0.1681971 0.7375715</span></span>
-<span><span class="co">#&gt; 7      Sp[C]   0.8153309   0.9520483 0.7979150 0.9567550</span></span></code></pre></div>
-<p>Look at <code>lower_bound</code> and <code>upper_bound</code> (and
-credible limits <code>lower</code> and <code>upper</code>):
-<code>prevalence</code> can lie from 0.195 to 0.791 (0.187 to 0.798),
-and <code>Se[A]</code> from 0.228 to 0.927 (0.219 to 0.939). Within this
-range only the assumed structure chooses; <code>independence</code> sits
-at the edge (<code>prevalence</code> 0.195, <code>Se[A]</code> 0.928),
-implying almost no diseased subjects in <code>0 0 0</code>.</p>
-<p>This precision comes from the assumed structure, not the data, so a
-wrong structure gives a wrong answer with a confident interval <span class="citation">(<a href="#ref-albert2004">Albert and Dodd 2004</a>, <a href="#ref-albert2008">2008</a>)</span>. The same holds for
-<code>odds_ratio</code> under <a href="https://giovannitinervia9.github.io/baysesp/reference/mnar.html"><code>verification = mnar()</code></a>,
-which structured models appear to estimate. Their
-<code>identified</code> column is <code>TRUE</code> only for quantities
-not involving never-verified profiles (and under <a href="https://giovannitinervia9.github.io/baysesp/reference/mar.html"><code>verification = mar()</code></a>
-with <a href="https://giovannitinervia9.github.io/baysesp/reference/perfect.html"><code>reference = perfect()</code></a>);
-quantities relying on never-verified profiles or <code>odds_ratio</code>
-under <a href="https://giovannitinervia9.github.io/baysesp/reference/mnar.html"><code>verification = mnar()</code></a>
-are <em>not identified</em> from the data alone. Use <a href="https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.html"><code>prior_posterior()</code></a>
-to see the induced prior on accuracy, and <a href="https://giovannitinervia9.github.io/baysesp/reference/sensitivity_analysis.html"><code>sensitivity_analysis()</code></a>
-to refit for each <code>odds_ratio</code> (forwarding arguments like
-<code>seed</code> to <a href="https://giovannitinervia9.github.io/baysesp/reference/baysesp.html"><code>baysesp()</code></a>).</p>
-</div>
-<div class="section level3">
-<h3 id="structured-imperfect">Structured models with an imperfect reference<a class="anchor" aria-label="anchor" href="#structured-imperfect"></a>
-</h3>
-<p>Both <a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear()</code></a>
-and <a href="https://giovannitinervia9.github.io/baysesp/reference/random_effects.html"><code>model = random_effects()</code></a>
-accept <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
-at every dependence level (<code>dependence = "none"</code>,
-<code>"test"</code>, and <code>"profile"</code>). In this setting, the
-structured model acts as a latent-class model <span class="citation">(<a href="#ref-joseph1995">Joseph et al. 1995</a>; <a href="#ref-qu1996">Qu
-et al. 1996</a>; <a href="#ref-dendukuri2001">Dendukuri and Joseph
-2001</a>)</span>: because the dependence between the tests is
-restricted, the sensitivity and specificity of the reference standard
-(<code>Se[reference]</code> and <code>Sp[reference]</code>) become
-formally estimable alongside the accuracy of the tests. As with
-never-verified profiles and MNAR verification, however, this extra
-information comes entirely from the assumed dependence structure rather
-than from the data alone, and estimates can be badly biased if that
-structure is wrong <span class="citation">(<a href="#ref-albert2004">Albert and Dodd 2004</a>)</span>. For this
-reason, <a href="https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html"><code>test_accuracy()</code></a>
-marks <code>identified</code> as <code>FALSE</code> for every row when
-<a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>.</p>
-<p>Because a latent-class posterior also has a symmetric mode with the
-diseased and healthy labels swapped—which the better-than-chance
-constraint excludes, yet chains started near it can stick at the
-boundary—<a href="https://giovannitinervia9.github.io/baysesp/reference/baysesp.html"><code>baysesp()</code></a>
-automatically initializes the chains of structured models with <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
-from a short pilot fit of the same model with <a href="https://giovannitinervia9.github.io/baysesp/reference/perfect.html"><code>reference = perfect()</code></a>,
-unless the user passes <code>init</code>.</p>
-<p>To illustrate, we simulate <code>n = 5000</code> subjects with three
-conditionally independent tests (<code>A</code>, <code>B</code>,
-<code>C</code>), complete verification
-(<code>verification_prob = 1</code>), and an imperfect reference
-standard with true sensitivity 0.90 and true specificity 0.95:</p>
-<div class="sourceCode" id="cb80"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2028</span><span class="op">)</span></span>
-<span><span class="va">study3_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_study.html">simulate_study</a></span><span class="op">(</span></span>
-<span>  n <span class="op">=</span> <span class="fl">5000</span>,</span>
-<span>  prevalence <span class="op">=</span> <span class="fl">0.2</span>,</span>
-<span>  sensitivity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.9</span>, B <span class="op">=</span> <span class="fl">0.8</span>, C <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span>,</span>
-<span>  specificity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0.85</span>, B <span class="op">=</span> <span class="fl">0.9</span>, C <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span>,</span>
-<span>  verification_prob <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  dependence <span class="op">=</span> <span class="fu"><a href="../reference/independence.html">independence</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  reference_sensitivity <span class="op">=</span> <span class="fl">0.90</span>,</span>
-<span>  reference_specificity <span class="op">=</span> <span class="fl">0.95</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">d3_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp_data.html">baysesp_data</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">study3_ref</span>, tests <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span><span class="op">)</span>, reference <span class="op">=</span> <span class="st">"reference"</span><span class="op">)</span></span></code></pre></div>
-<p>We fit <a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear(interaction_order = 1, reference = perfect())</code></a>
-and then use <a href="https://giovannitinervia9.github.io/baysesp/reference/update.baysesp_fit.html"><code>update()</code></a>
-to switch to <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
-with elicited priors on the reference standard:</p>
-<div class="sourceCode" id="cb81"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit3_ref_perf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/baysesp.html">baysesp</a></span><span class="op">(</span></span>
-<span>  data <span class="op">=</span> <span class="va">d3_ref</span>,</span>
-<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span>interaction_order <span class="op">=</span> <span class="fl">1</span>, reference <span class="op">=</span> <span class="fu"><a href="../reference/perfect.html">perfect</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>  seed <span class="op">=</span> <span class="fl">1</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">fit3_ref_imp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span></span>
-<span>  <span class="va">fit3_ref_perf</span>,</span>
-<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span></span>
-<span>    interaction_order <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>    reference <span class="op">=</span> <span class="fu"><a href="../reference/imperfect.html">imperfect</a></span><span class="op">(</span></span>
-<span>      sensitivity_prior <span class="op">=</span> <span class="fu"><a href="../reference/elicit_beta.html">elicit_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.90</span>, lower <span class="op">=</span> <span class="fl">0.82</span><span class="op">)</span>,</span>
-<span>      specificity_prior <span class="op">=</span> <span class="fu"><a href="../reference/elicit_beta.html">elicit_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.95</span>, lower <span class="op">=</span> <span class="fl">0.90</span><span class="op">)</span></span>
-<span>    <span class="op">)</span></span>
-<span>  <span class="op">)</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p>Next, we compare the posterior summaries from <a href="https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html"><code>test_accuracy(fit = fit3_ref_perf)</code></a>
-and <a href="https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html"><code>test_accuracy(fit = fit3_ref_imp)</code></a>:</p>
-<div class="sourceCode" id="cb82"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">acc3_ref_perf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ref_perf</span><span class="op">)</span></span>
-<span><span class="va">acc3_ref_imp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_accuracy.html">test_accuracy</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ref_imp</span><span class="op">)</span></span>
-<span><span class="va">qty_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"prevalence"</span>, <span class="st">"Se[A]"</span>, <span class="st">"Se[B]"</span>, <span class="st">"Se[C]"</span>,</span>
-<span>             <span class="st">"Sp[A]"</span>, <span class="st">"Sp[B]"</span>, <span class="st">"Sp[C]"</span>, <span class="st">"Se[reference]"</span>, <span class="st">"Sp[reference]"</span><span class="op">)</span></span>
-<span><span class="va">i_perf</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="va">qty_ref</span>, <span class="va">acc3_ref_perf</span><span class="op">$</span><span class="va">quantity</span><span class="op">)</span></span>
-<span><span class="va">i_imp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="va">qty_ref</span>, <span class="va">acc3_ref_imp</span><span class="op">$</span><span class="va">quantity</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>  quantity <span class="op">=</span> <span class="va">qty_ref</span>,</span>
-<span>  perfect_mean <span class="op">=</span> <span class="va">acc3_ref_perf</span><span class="op">$</span><span class="va">mean</span><span class="op">[</span><span class="va">i_perf</span><span class="op">]</span>,</span>
-<span>  imperfect_mean <span class="op">=</span> <span class="va">acc3_ref_imp</span><span class="op">$</span><span class="va">mean</span><span class="op">[</span><span class="va">i_imp</span><span class="op">]</span>,</span>
-<span>  imperfect_lower <span class="op">=</span> <span class="va">acc3_ref_imp</span><span class="op">$</span><span class="va">lower</span><span class="op">[</span><span class="va">i_imp</span><span class="op">]</span>,</span>
-<span>  imperfect_upper <span class="op">=</span> <span class="va">acc3_ref_imp</span><span class="op">$</span><span class="va">upper</span><span class="op">[</span><span class="va">i_imp</span><span class="op">]</span></span>
-<span><span class="op">)</span></span>
-<span><span class="co">#&gt;        quantity perfect_mean imperfect_mean imperfect_lower imperfect_upper</span></span>
-<span><span class="co">#&gt; 1    prevalence    0.2270067      0.2006506       0.1879758       0.2139259</span></span>
-<span><span class="co">#&gt; 2         Se[A]    0.7459025      0.8972900       0.8745851       0.9192662</span></span>
-<span><span class="co">#&gt; 3         Se[B]    0.6586581      0.7978356       0.7688882       0.8255448</span></span>
-<span><span class="co">#&gt; 4         Se[C]    0.5747985      0.7051423       0.6728592       0.7364089</span></span>
-<span><span class="co">#&gt; 5         Sp[A]    0.8368482      0.8554843       0.8437170       0.8673327</span></span>
-<span><span class="co">#&gt; 6         Sp[B]    0.8831566      0.9001103       0.8896912       0.9100551</span></span>
-<span><span class="co">#&gt; 7         Sp[C]    0.9309775      0.9467928       0.9389784       0.9540449</span></span>
-<span><span class="co">#&gt; 8 Se[reference]           NA      0.9024554       0.8781886       0.9245260</span></span>
-<span><span class="co">#&gt; 9 Sp[reference]           NA      0.9425840       0.9338239       0.9509127</span></span></code></pre></div>
-<p>Treating the imperfect reference as error-free
-(<code>fit3_ref_perf</code>) pulls the estimated sensitivities down to
-0.746, 0.659, and 0.575 (true values 0.9, 0.8, 0.7) and the
-specificities down to 0.837, 0.883, and 0.931 (true values 0.85, 0.9,
-0.95), because reference errors are attributed to the tests. Under
-<code>fit3_ref_imp</code>, the model recovers the test sensitivities
-(0.897, 0.798, 0.705), the test specificities (0.855, 0.900, 0.947), and
-the prevalence (0.201, true 0.2), while estimating
-<code>Se[reference]</code> at 0.902 (0.878 to 0.925) and
-<code>Sp[reference]</code> at 0.943 (0.934 to 0.951).</p>
+pairwise tables as an additional test (<code>reference:A</code>,
+<code>reference:B</code>, and so on), and the <code>identified</code>
+column is <code>FALSE</code> in every row—matching <a href="https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html"><code>test_accuracy()</code></a>
+and <a href="https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html"><code>reference_accuracy()</code></a>.
+Calling <a href="https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html"><code>test_dependence()</code></a>
+on <code>fit3_ref_imp</code> (<a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear(interaction_order = 1)</code></a>
+with <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect(dependence = "none")</code></a>
+from <a href="#structured-imperfect">Structured models with an imperfect
+reference</a>) illustrates this:</p>
+<div class="sourceCode" id="cb83"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dep_ref_imp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit3_ref_imp</span><span class="op">)</span></span>
+<span><span class="va">dep_ref_imp</span></span>
+<span><span class="co">#&gt; Conditional dependence between tests (correlation): log-linear model of order 1</span></span>
+<span><span class="co">#&gt;     class        pair     measure mean median lower upper identified</span></span>
+<span><span class="co">#&gt;  diseased         A:B correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt;  diseased         A:C correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt;  diseased         B:C correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt;  diseased reference:A correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt;  diseased reference:B correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt;  diseased reference:C correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt;   healthy         A:B correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt;   healthy         A:C correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt;   healthy         B:C correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt;   healthy reference:A correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt;   healthy reference:B correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt;   healthy reference:C correlation    0      0     0     0      FALSE</span></span>
+<span><span class="co">#&gt; Note: Zero by assumption of the model (conditional independence of the tests; a reference standard whose accuracy is the same in every profile): A:B, A:C, B:C, reference:A, reference:B, reference:C.</span></span></code></pre></div>
+<p>In <code>fit3_ref_imp</code>, every pair is fixed at <code>0</code>
+by assumption—the test pairs (<code>A:B</code>, <code>A:C</code>,
+<code>B:C</code>) by conditional independence and the reference pairs
+(<code>reference:A</code>, <code>reference:B</code>,
+<code>reference:C</code>) by constant reference accuracy across profiles
+(<code>dependence = "none"</code>, the same assumption made when
+reference accuracy is passed as fixed values)—as recorded in the printed
+note, and <code>identified</code> is <code>FALSE</code> throughout.</p>
+<p>When <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>
+allows dependence between the reference standard and the tests, the
+<code>reference</code> pairs are estimated instead. We inspect
+<code>fit_dep</code> from <a href="#imperfect">Section 9</a>—<a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>
+with <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect(dependence = "test", dependence_prior = prior_normal(mean = 0, sd = 0.5))</code></a>
+fitted to the two-test study <code>d_ref</code>—both on the correlation
+and on the odds-ratio scale:</p>
+<div class="sourceCode" id="cb84"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dep_dep</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_dep</span><span class="op">)</span></span>
+<span><span class="va">dep_dep</span></span>
+<span><span class="co">#&gt; Conditional dependence between tests (correlation): saturated model, transparent parametrization</span></span>
+<span><span class="co">#&gt;     class        pair     measure   mean median  lower upper identified</span></span>
+<span><span class="co">#&gt;  diseased         A:B correlation  0.092  0.113 -0.212 0.392      FALSE</span></span>
+<span><span class="co">#&gt;  diseased reference:A correlation  0.021  0.018 -0.036 0.091      FALSE</span></span>
+<span><span class="co">#&gt;  diseased reference:B correlation  0.023  0.022 -0.047 0.098      FALSE</span></span>
+<span><span class="co">#&gt;   healthy         A:B correlation  0.008  0.013 -0.069 0.082      FALSE</span></span>
+<span><span class="co">#&gt;   healthy reference:A correlation -0.008 -0.008 -0.032 0.025      FALSE</span></span>
+<span><span class="co">#&gt;   healthy reference:B correlation -0.006 -0.006 -0.025 0.020      FALSE</span></span>
+<span><span class="va">or_dep</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_dep</span>, measure <span class="op">=</span> <span class="st">"odds_ratio"</span><span class="op">)</span></span>
+<span><span class="va">or_dep</span></span>
+<span><span class="co">#&gt; Conditional dependence between tests (odds_ratio): saturated model, transparent parametrization</span></span>
+<span><span class="co">#&gt;     class        pair    measure  mean median lower upper identified</span></span>
+<span><span class="co">#&gt;  diseased         A:B odds_ratio 2.084  1.837 0.011 6.092      FALSE</span></span>
+<span><span class="co">#&gt;  diseased reference:A odds_ratio 1.448  1.295 0.622 3.164      FALSE</span></span>
+<span><span class="co">#&gt;  diseased reference:B odds_ratio 1.442  1.303 0.595 3.069      FALSE</span></span>
+<span><span class="co">#&gt;   healthy         A:B odds_ratio 1.154  1.193 0.025 2.382      FALSE</span></span>
+<span><span class="co">#&gt;   healthy reference:A odds_ratio 0.813  0.753 0.321 1.627      FALSE</span></span>
+<span><span class="co">#&gt;   healthy reference:B odds_ratio 0.816  0.765 0.321 1.638      FALSE</span></span></code></pre></div>
+<p>All pairs (<code>A:B</code>, <code>reference:A</code>,
+<code>reference:B</code>) are estimated rather than fixed by assumption,
+with <code>identified = FALSE</code> in every row. Both correlations and
+odds ratios carry wide intervals spanning independence (<code>0</code>
+for correlations, <code>1</code> for odds ratios): among the diseased,
+<code>reference:A</code> and <code>reference:B</code> have mean
+correlations 0.021 (-0.036 to 0.091) and 0.023 (-0.047 to 0.098) and
+mean odds ratios 1.448 (0.622 to 3.164) and 1.442 (0.595 to 3.069),
+while among the healthy they average -0.008 and -0.006 (odds ratios
+0.813 and 0.816). Plotting <code>dep_dep</code> shows how the reference
+standard enters the matrix:</p>
+<div class="sourceCode" id="cb85"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">dep_dep</span><span class="op">)</span></span></code></pre></div>
+<p><img src="baysesp_files/figure-html/s10-dependence-reference-plot-1.png" class="r-plt" alt="" width="672"></p>
+<p>In both panels, <code>reference</code> appears as the last column
+alongside <code>B</code>, with faint shading and credible intervals
+crossing zero for every pair (none of the tiles are gray “assumed”,
+because neither <code>A:B</code> nor the reference pairs are fixed by
+assumption).</p>
+<p>Even under <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>,
+<code>measure = "parameters"</code> returns the reference-dependence
+parameters on their native scale: <code>reference_dependence[k]</code>
+(<span class="math inline">\gamma_{d,k}</span>) when
+<code>dependence = "test"</code>, as in <code>fit_dep</code>, and
+<code>reference_heterogeneity</code> (<span class="math inline">\tau_d</span>) when
+<code>dependence = "profile"</code>, as in <code>fit_prof</code> from <a href="#imperfect">Section 9</a>, each defined by the legend printed
+underneath the table (complementing <a href="https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html"><code>reference_accuracy()</code></a>):</p>
+<div class="sourceCode" id="cb86"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">par_dep</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_dep</span>, measure <span class="op">=</span> <span class="st">"parameters"</span><span class="op">)</span></span>
+<span><span class="va">par_dep</span></span>
+<span><span class="co">#&gt; Dependence parameters: saturated model, transparent parametrization</span></span>
+<span><span class="co">#&gt;     class               parameter   mean median  lower upper</span></span>
+<span><span class="co">#&gt;  diseased reference_dependence[A]  0.259  0.238 -0.480 1.092</span></span>
+<span><span class="co">#&gt;  diseased reference_dependence[B]  0.253  0.241 -0.546 1.073</span></span>
+<span><span class="co">#&gt;   healthy reference_dependence[A] -0.291 -0.284 -1.133 0.492</span></span>
+<span><span class="co">#&gt;   healthy reference_dependence[B] -0.288 -0.269 -1.140 0.499</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; reference_dependence[k]: log odds ratio between the reference standard and</span></span>
+<span><span class="co">#&gt;   test k; exp() gives the odds ratio.</span></span>
+<span><span class="va">par_prof</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/test_dependence.html">test_dependence</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit_prof</span>, measure <span class="op">=</span> <span class="st">"parameters"</span><span class="op">)</span></span>
+<span><span class="va">par_prof</span></span>
+<span><span class="co">#&gt; Dependence parameters: saturated model, transparent parametrization</span></span>
+<span><span class="co">#&gt;     class               parameter  mean median lower upper</span></span>
+<span><span class="co">#&gt;  diseased reference_heterogeneity 0.379  0.314 0.017 1.087</span></span>
+<span><span class="co">#&gt;   healthy reference_heterogeneity 0.388  0.324 0.015 1.100</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; reference_heterogeneity: standard deviation across profiles of the logit of</span></span>
+<span><span class="co">#&gt;   the reference sensitivity (diseased) or specificity (healthy).</span></span></code></pre></div>
+<p>Comparing these numbers with how <code>d_ref</code> was generated
+shows what <a href="https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html"><code>test_dependence()</code></a>
+can and cannot tell when the reference standard is imperfect. In <a href="#imperfect-partial">Section 9</a>, <code>d_ref</code> was
+simulated with constant reference accuracy
+(<code>reference_sensitivity = 0.95</code> and
+<code>reference_specificity = 0.98</code> in every profile) and
+conditionally independent tests, so the true conditional dependence
+between the reference standard and each test is zero. In <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>,
+neither the log odds ratios <span class="math inline">\gamma_{d,k}</span>
+(<code>reference_dependence[k]</code>) nor the profile standard
+deviations <span class="math inline">\tau_d</span>
+(<code>reference_heterogeneity</code>) are identified: the data carry no
+information about them, so their posteriors reflect almost entirely the
+priors (<code>dependence_prior = prior_normal(mean = 0, sd = 0.5)</code>
+in <code>fit_dep</code>;
+<code>heterogeneity_prior = prior_normal(mean = 0, sd = 0.5)</code>
+truncated to positive values in <code>fit_prof</code>, yielding
+posterior means 0.379, interval 0.017 to 1.087, among the diseased and
+0.388, interval 0.015 to 1.100, among the healthy) together with the
+model’s constraints. In <code>par_dep</code>,
+<code>reference_dependence[A]</code> and
+<code>reference_dependence[B]</code> average 0.259 (-0.480 to 1.092) and
+0.253 (-0.546 to 1.073) among the diseased, versus -0.291 (-1.133 to
+0.492) and -0.288 (-1.140 to 0.499) among the healthy—a shift mirrored
+in <code>dep_dep</code> and <code>or_dep</code>. This difference is not
+a signal in the data—every 95% credible interval includes
+<code>0</code>—but an effect of the constraint <span class="math inline">\gamma_{1,k} \ge \gamma_{0,k}</span> that ensures
+<span class="math inline">\mathrm{Se}_R + \mathrm{Sp}_R &gt; 1</span> in
+every profile, pulling diseased <span class="math inline">\gamma_{1,k}</span> toward positive values and
+healthy <span class="math inline">\gamma_{0,k}</span> toward negative
+values relative to the zero-centered prior. Under <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>,
+these quantities therefore serve to show what the model assumes and how
+uncertainty about reference dependence propagates through the fit,
+rather than estimating that dependence from the data; structured models
+(<a href="https://giovannitinervia9.github.io/baysesp/reference/loglinear.html"><code>model = loglinear()</code></a>
+and <a href="https://giovannitinervia9.github.io/baysesp/reference/random_effects.html"><code>model = random_effects()</code></a>)
+can supply some information through their assumed test-dependence
+structure, with the same fragility to misspecification discussed in <a href="#structured-imperfect">Structured models with an imperfect
+reference</a>.</p>
 <p><a href="#comparison">Section 11</a> shows how to compare fitted
 models on predictive accuracy and how to match models and tools to the
 study design.</p>
@@ -3307,7 +3459,7 @@ with the observed counts.</p>
 on <code>fit3_ll2</code> to fit a log-linear model of order 2 where
 verification may depend on the disease (<a href="https://giovannitinervia9.github.io/baysesp/reference/mnar.html"><code>verification = mnar()</code></a>),
 reusing the data, backend, and sampling settings:</p>
-<div class="sourceCode" id="cb83"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb87"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit3_ll2_mnar</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit3_ll2</span>,</span>
 <span>  model <span class="op">=</span> <span class="fu"><a href="../reference/loglinear.html">loglinear</a></span><span class="op">(</span></span>
@@ -3318,7 +3470,7 @@ reusing the data, backend, and sampling settings:</p>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Now we compare all five fits to <code>d3</code> with <a href="https://giovannitinervia9.github.io/baysesp/reference/compare_models.html"><code>compare_models()</code></a>
 after setting <code>set.seed(1)</code>:</p>
-<div class="sourceCode" id="cb84"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb88"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">comparison</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compare_models.html">compare_models</a></span><span class="op">(</span></span>
 <span>  saturated <span class="op">=</span> <span class="va">fit3_sat</span>,</span>
@@ -3494,7 +3646,7 @@ dependence structure rather than directly by the data.</p>
 <p>To see which cells <code>independence</code> misses, we inspect the
 <code>checks</code> data frame inside <code>comparison</code> (one row
 per model and cell) and filter for <code>p_value &lt; 0.05</code>:</p>
-<div class="sourceCode" id="cb85"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb89"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">checks</span> <span class="op">&lt;-</span> <span class="va">comparison</span><span class="op">$</span><span class="va">checks</span></span>
 <span><span class="va">ind_bad</span> <span class="op">&lt;-</span> <span class="va">checks</span><span class="op">[</span><span class="va">checks</span><span class="op">$</span><span class="va">model</span> <span class="op">==</span> <span class="st">"independence"</span> <span class="op">&amp;</span> <span class="va">checks</span><span class="op">$</span><span class="va">p_value</span> <span class="op">&lt;</span> <span class="fl">0.05</span>, <span class="op">]</span></span>
 <span><span class="va">ind_bad</span></span>
@@ -3521,7 +3673,7 @@ more likely to be missed by the others too.</p>
 displays these posterior predictive checks graphically, showing each
 cell’s observed count (orange) alongside the 95% interval of replicated
 counts (blue):</p>
-<div class="sourceCode" id="cb86"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb90"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">comparison</span><span class="op">)</span></span></code></pre></div>
 <p><img src="baysesp_files/figure-html/s11-plot-compare-1.png" class="r-plt" alt="" width="672"></p>
 <p>Counts are plotted on a square-root scale so both small and large
@@ -3547,14 +3699,14 @@ on <code>fit3n_sat</code> to fit a second saturated model with a higher
 prior on <code>(0,0,0)</code> (<code>mean = 0.1</code>,
 <code>upper = 0.2</code>) and compare it with
 <code>fit3n_sat</code>:</p>
-<div class="sourceCode" id="cb87"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb91"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit3n_sat_high</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit3n_sat</span>,</span>
 <span>  model <span class="op">=</span> <span class="fu"><a href="../reference/saturated.html">saturated</a></span><span class="op">(</span></span>
 <span>    unverified_prevalence_prior <span class="op">=</span> <span class="fu"><a href="../reference/elicit_beta.html">elicit_beta</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0.1</span>, upper <span class="op">=</span> <span class="fl">0.2</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb88"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb92"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">cmp_never</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compare_models.html">compare_models</a></span><span class="op">(</span></span>
 <span>  low_prior <span class="op">=</span> <span class="va">fit3n_sat</span>,</span>
@@ -3609,7 +3761,7 @@ fits to <code>d3_ref</code> from <a href="#structured-imperfect">Section
 10</a>—one with <a href="https://giovannitinervia9.github.io/baysesp/reference/perfect.html"><code>reference = perfect()</code></a>
 and one with <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>—illustrates
 this:</p>
-<div class="sourceCode" id="cb89"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb93"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">cmp_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compare_models.html">compare_models</a></span><span class="op">(</span></span>
 <span>  perfect <span class="op">=</span> <span class="va">fit3_ref_perf</span>,</span>

@@ -2916,313 +2916,6 @@ model allowing dependence
 or higher, or
 [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html)).
 
-### The estimated dependence between tests
-
-While
-[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
-and
-[`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html)
-summarize clinical performance,
-[`test_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html)
-inspects the conditional dependence among the tests within each disease
-group. Because its pairwise measures are computed from the same profile
-probabilities for every model, they allow a direct comparison between
-what
-[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
-estimates freely and what each structured model estimates or assumes. We
-start with `fit3_sat`:
-
-``` r
-
-dep_sat <- test_dependence(fit = fit3_sat)
-dep_sat
-#> Conditional dependence between tests (correlation): saturated model, transparent parametrization
-#>     class pair     measure   mean median  lower upper identified
-#>  diseased  A:B correlation  0.243  0.240  0.142 0.351       TRUE
-#>  diseased  A:C correlation  0.102  0.099  0.013 0.201       TRUE
-#>  diseased  B:C correlation  0.124  0.122  0.054 0.200       TRUE
-#>   healthy  A:B correlation  0.090  0.090  0.063 0.118       TRUE
-#>   healthy  A:C correlation -0.002 -0.002 -0.024 0.023       TRUE
-#>   healthy  B:C correlation  0.000 -0.001 -0.021 0.024       TRUE
-```
-
-[`test_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html)
-takes three arguments:
-
-- `fit`: a fitted model returned by
-  [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html);
-- `measure`: `"correlation"` (default), `"covariance"`, `"odds_ratio"`,
-  or `"parameters"`, choosing the scale on which dependence is reported;
-- `level`: probability of the credible intervals (default 0.95).
-
-The three pairwise measures summarize the 2 \times 2 joint distribution
-of each pair of tests j and k within disease class d (letting p\_{j \mid
-d} and p\_{k \mid d} be the probabilities that each test is positive and
-p\_{jk \mid d} the probability that both are positive):
-
-- `"covariance"`: the conditional covariance p\_{jk \mid d} - p\_{j \mid
-  d} p\_{k \mid d} ([Vacek 1985](#ref-vacek1985)). Under conditional
-  independence, both tests would be positive together with probability
-  p\_{j \mid d} p\_{k \mid d}; the covariance measures how far the
-  actual joint probability departs from that product. For example, if
-  two tests with sensitivities 0.90 and 0.80 are both positive in 75% of
-  diseased subjects rather than 0.90 \times 0.80 = 72\\, their
-  conditional covariance is +0.03.
-- `"correlation"`: the conditional covariance scaled by \sqrt{p\_{j \mid
-  d}(1 - p\_{j \mid d})\\ p\_{k \mid d}(1 - p\_{k \mid d})}. Zero means
-  independence, positive values mean agreement beyond chance, and
-  negative values mean disagreement; because binary variables have
-  bounds set by their marginal probabilities, the largest attainable
-  correlation depends on the tests’ sensitivities or specificities.
-- `"odds_ratio"`: the pairwise odds ratio p\_{11} p\_{00} / (p\_{10}
-  p\_{01}) within each disease class. Values above 1 mean the two tests
-  agree more often than under independence (testing positive on one
-  raises the odds of testing positive on the other at the same disease
-  status), values below 1 mean they tend to disagree, and 1 means
-  conditional independence. Unlike covariance and correlation, the odds
-  ratio is not constrained by the marginal accuracies of the two tests.
-
-Calling
-[`test_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html)
-with `measure = "odds_ratio"` on `fit3_sat` highlights the simulated
-structure (`diseased_loadings = c(1, 1, 0.5)`,
-`healthy_loadings = c(0.5, 0.5, 0)`):
-
-``` r
-
-or_sat <- test_dependence(fit = fit3_sat, measure = "odds_ratio")
-or_sat
-#> Conditional dependence between tests (odds_ratio): saturated model, transparent parametrization
-#>     class pair    measure  mean median lower upper identified
-#>  diseased  A:B odds_ratio 5.280  5.093 2.955 8.596       TRUE
-#>  diseased  A:C odds_ratio 2.111  2.014 1.115 3.615       TRUE
-#>  diseased  B:C odds_ratio 1.938  1.900 1.353 2.731       TRUE
-#>   healthy  A:B odds_ratio 2.028  2.021 1.666 2.424       TRUE
-#>   healthy  A:C odds_ratio 0.984  0.975 0.700 1.317       TRUE
-#>   healthy  B:C odds_ratio 1.000  0.991 0.680 1.382       TRUE
-```
-
-Among diseased subjects, all three odds ratios sit clearly above
-1—strongest for `A:B` (5.280, 95% interval 2.955 to 8.596) and more
-moderate for `A:C` (2.111) and `B:C` (1.938). Among healthy subjects,
-`A:B` shows clear positive association (2.028, interval 1.666 to 2.424),
-whereas `A:C` (0.984) and `B:C` (1.000) straddle 1, reflecting that `C`
-was simulated independently of `A` and `B` among the healthy.
-
-Comparing the default pairwise correlations across all four fits shows
-what each model estimates or imposes:
-
-``` r
-
-dep_ci <- test_dependence(fit = fit3_ci)
-dep_ll2 <- test_dependence(fit = fit3_ll2)
-dep_re <- test_dependence(fit = fit3_re)
-dep_ci
-#> Conditional dependence between tests (correlation): log-linear model of order 1
-#>     class pair     measure mean median lower upper identified
-#>  diseased  A:B correlation    0      0     0     0       TRUE
-#>  diseased  A:C correlation    0      0     0     0       TRUE
-#>  diseased  B:C correlation    0      0     0     0       TRUE
-#>   healthy  A:B correlation    0      0     0     0       TRUE
-#>   healthy  A:C correlation    0      0     0     0       TRUE
-#>   healthy  B:C correlation    0      0     0     0       TRUE
-#> Note: Zero by assumption of the model (conditional independence of the tests): A:B, A:C, B:C.
-dep_ll2
-#> Conditional dependence between tests (correlation): log-linear model of order 2
-#>     class pair     measure   mean median  lower upper identified
-#>  diseased  A:B correlation  0.231  0.230  0.152 0.312       TRUE
-#>  diseased  A:C correlation  0.098  0.096  0.033 0.171       TRUE
-#>  diseased  B:C correlation  0.120  0.120  0.062 0.181       TRUE
-#>   healthy  A:B correlation  0.088  0.088  0.062 0.116       TRUE
-#>   healthy  A:C correlation -0.003 -0.004 -0.025 0.019       TRUE
-#>   healthy  B:C correlation -0.002 -0.003 -0.023 0.021       TRUE
-dep_re
-#> Conditional dependence between tests (correlation): random effects model, Gauss-Hermite quadrature
-#>     class pair     measure  mean median lower upper identified
-#>  diseased  A:B correlation 0.233  0.232 0.155 0.311       TRUE
-#>  diseased  A:C correlation 0.094  0.092 0.041 0.159       TRUE
-#>  diseased  B:C correlation 0.116  0.115 0.061 0.173       TRUE
-#>   healthy  A:B correlation 0.088  0.088 0.062 0.117       TRUE
-#>   healthy  A:C correlation 0.006  0.004 0.000 0.021       TRUE
-#>   healthy  B:C correlation 0.006  0.004 0.000 0.019       TRUE
-```
-
-`fit3_ci` fixes every pair to 0 (with a printed note recording that
-conditional independence is assumed rather than estimated). Both
-`fit3_ll2` and `fit3_re` agree closely with `fit3_sat` where true
-dependence exists—for instance, `A:B` averages 0.243 under `fit3_sat`,
-0.231 under `fit3_ll2`, and 0.233 under `fit3_re` among the diseased,
-and 0.090, 0.088, and 0.088 among the healthy—while the structured
-models yield slightly tighter credible intervals. A subtle contrast
-appears for the independent healthy pairs `A:C` and `B:C`: `fit3_sat`
-(-0.002 and 0.000) and `fit3_ll2` (-0.003 and -0.002) center on zero,
-whereas `fit3_re` stays slightly positive (0.006, interval 0.000 to
-0.021) because `positive_loadings = TRUE` restricts all loadings to
-positive values.
-
-Calling [`plot()`](https://rdrr.io/r/graphics/plot.default.html) on a
-pairwise result draws two upper-triangular matrices side by side, one
-for `diseased` and one for `healthy`:
-
-``` r
-
-plot(dep_sat)
-```
-
-![](baysesp_files/figure-html/s10-dependence-plot-1.png)
-
-In each panel, the rows from top to bottom give the first test of every
-pair and the columns—labeled along the top—give the second test. Each
-tile displays the posterior mean and credible interval and is shaded
-from orange (negative) through white (independence) to blue (positive;
-on the log scale for `measure = "odds_ratio"`). When
-[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
-is used, the reference standard is added as the last column, and any
-pair fixed at independence by assumption of the model appears as a gray
-tile labeled “assumed”.
-
-Finally, `measure = "parameters"` returns each structured model’s own
-dependence parameters on their native scale, together with a legend
-underneath the table defining each parameter type:
-
-``` r
-
-par_ll2 <- test_dependence(fit = fit3_ll2, measure = "parameters")
-par_re <- test_dependence(fit = fit3_re, measure = "parameters")
-par_ll2
-#> Dependence parameters: log-linear model of order 2
-#>     class        parameter   mean median  lower upper
-#>  diseased interaction[A:B]  1.506  1.508  1.083 1.913
-#>  diseased interaction[A:C]  0.516  0.513  0.101 0.939
-#>  diseased interaction[B:C]  0.541  0.542  0.273 0.810
-#>   healthy interaction[A:B]  0.689  0.691  0.507 0.865
-#>   healthy interaction[A:C] -0.052 -0.048 -0.378 0.239
-#>   healthy interaction[B:C] -0.044 -0.043 -0.415 0.304
-#> 
-#> interaction[j:k]: log odds ratio between tests j and k among the subjects
-#>   negative on the other tests (with order 2, whatever the other tests);
-#>   exp() gives the odds ratio.
-par_re
-#> Dependence parameters: random effects model, Gauss-Hermite quadrature
-#>     class               parameter  mean median lower upper
-#>  diseased              loading[A] 0.965  0.907 0.525 1.768
-#>  diseased              loading[B] 1.055  0.978 0.603 1.992
-#>  diseased              loading[C] 0.318  0.318 0.178 0.470
-#>  diseased latent_correlation[A:B] 0.463  0.464 0.339 0.576
-#>  diseased latent_correlation[A:C] 0.204  0.202 0.096 0.329
-#>  diseased latent_correlation[B:C] 0.210  0.209 0.115 0.305
-#>   healthy              loading[A] 0.659  0.502 0.216 1.890
-#>   healthy              loading[B] 0.660  0.509 0.215 1.885
-#>   healthy              loading[C] 0.041  0.033 0.002 0.121
-#>   healthy latent_correlation[A:B] 0.203  0.203 0.149 0.259
-#>   healthy latent_correlation[A:C] 0.020  0.015 0.001 0.065
-#>   healthy latent_correlation[B:C] 0.020  0.014 0.001 0.067
-#> 
-#> loading[k]: weight of the latent variable shared by the tests on test k
-#>   (probit scale); 0 means that test k is independent of the others.
-#> latent_correlation[j:k]: correlation between the continuous latent variables
-#>   of tests j and k, before they are reduced to 0/1 results.
-```
-
-These scales differ from the pairwise summaries above:
-
-- In
-  [`model = loglinear(interaction_order = 2)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
-  as the printed legend summarizes, each `interaction[j:k]` parameter is
-  a *conditional* log odds ratio between two tests given the remaining
-  test and disease status, so [`exp()`](https://rdrr.io/r/base/Log.html)
-  converts it to the corresponding conditional odds ratio. Among the
-  diseased, `interaction[A:B]` is 1.506 (conditional odds ratio 4.51),
-  smaller than the marginal pairwise odds ratio 5.280 from `or_sat`
-  because both `A` and `B` also associate positively with `C` (0.516 and
-  0.541). Among the healthy, `interaction[A:B]` is 0.689 while
-  `interaction[A:C]` (-0.052) and `interaction[B:C]` (-0.044) lie near
-  zero.
-- In
-  [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html),
-  `measure = "parameters"` reports the loadings and the *latent*
-  correlations b_j b_k / \sqrt{(1 + b_j^2)(1 + b_k^2)} between the
-  underlying continuous variables ([Dendukuri and Joseph
-  2001](#ref-dendukuri2001)). Here the estimated loadings (0.965, 1.055,
-  0.318 diseased; 0.659, 0.660, 0.041 healthy) and latent correlations
-  (`A:B` 0.463, `A:C` 0.204, `B:C` 0.210 diseased; `A:B` 0.203, `A:C`
-  0.020, `B:C` 0.020 healthy) are close to the simulated values for
-  `A:B` (0.50 among the diseased, 0.20 among the healthy) and for the
-  healthy pairs with `C` (0), and somewhat lower for the diseased pairs
-  with `C` (0.32). Notice that latent correlations are substantially
-  larger than the corresponding binary correlations (0.463 vs. 0.233 for
-  diseased `A:B`), because reducing continuous latent variables to 0/1
-  test outcomes attenuates correlation. Calling
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) on a
-  `"parameters"` result displays each parameter’s posterior mean and
-  credible interval against a vertical line at zero.
-
-To check whether pairwise associations depend on the third test, we can
-fit a third-order log-linear model (`interaction_order = 3`) and inspect
-its parameters:
-
-``` r
-
-fit3_ll3 <- update(fit3_sat, model = loglinear(interaction_order = 3))
-par_ll3 <- test_dependence(fit = fit3_ll3, measure = "parameters")
-par_ll3
-#> Dependence parameters: log-linear model of order 3
-#>     class          parameter   mean median  lower upper
-#>  diseased   interaction[A:B]  1.203  1.206  0.447 1.924
-#>  diseased   interaction[A:C]  0.218  0.219 -0.542 0.927
-#>  diseased   interaction[B:C]  0.168  0.166 -0.582 0.917
-#>  diseased interaction[A:B:C]  0.404  0.406 -0.353 1.192
-#>   healthy   interaction[A:B]  0.701  0.700  0.511 0.884
-#>   healthy   interaction[A:C] -0.028 -0.025 -0.358 0.294
-#>   healthy   interaction[B:C] -0.010 -0.004 -0.425 0.355
-#>   healthy interaction[A:B:C] -0.155 -0.158 -0.954 0.609
-#> 
-#> interaction[j:k]: log odds ratio between tests j and k among the subjects
-#>   negative on the other tests (with order 2, whatever the other tests);
-#>   exp() gives the odds ratio.
-#> interaction[j:k:l]: change in the log odds ratio between any two of the three
-#>   tests when the third is positive (and so on for higher orders).
-```
-
-With `interaction_order = 3`, each pairwise term `interaction[j:k]` is
-the log odds ratio between tests j and k when the third test is
-negative, whereas when the third test is positive the log odds ratio is
-`interaction[j:k] + interaction[j:k:l]` (and symmetrically across all
-pairs). For instance, among the diseased, the log odds ratio between `A`
-and `B` is 1.203 when `C` is negative and 1.607 when `C` is positive.
-The three-way interaction `interaction[A:B:C]` therefore measures how
-much a pairwise association shifts when the third test turns positive; a
-value of `0` means pairwise associations are constant regardless of the
-third test, which is the assumption made by `interaction_order = 2`. In
-`par_ll3`, the 95% credible intervals for `interaction[A:B:C]` include
-`0` in both classes (0.404, 95% interval -0.353 to 1.192 among the
-diseased; -0.155, 95% interval -0.954 to 0.609 among the healthy),
-giving no evidence of three-way interaction. Note also that with K = 3
-tests,
-[`model = loglinear(interaction_order = 3)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
-leaves the joint distribution of the three tests unrestricted within
-each class, matching
-[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
-while expressing that unrestricted dependence on the log-linear
-interaction scale.
-
-Because
-[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
-and
-[`model = loglinear(interaction_order = 1)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
-have no test-dependence parameters, `measure = "parameters"` raises an
-error for them under
-[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html).
-With
-[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
-([Section 9](#imperfect)), the reference standard enters pairwise tables
-as `reference:A`, `reference:B`, and so on (fixed at independence by
-assumption under `dependence = "none"` or known accuracy), while
-`measure = "parameters"` reports `reference_dependence` for
-`dependence = "test"` or `reference_heterogeneity` for
-`dependence = "profile"` (complementing
-[`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html)).
-
 ### When some profiles are never verified
 
 The difference between models becomes critical when some profiles are
@@ -3501,6 +3194,488 @@ sensitivities (0.897, 0.798, 0.705), the test specificities (0.855,
 0.900, 0.947), and the prevalence (0.201, true 0.2), while estimating
 `Se[reference]` at 0.902 (0.878 to 0.925) and `Sp[reference]` at 0.943
 (0.934 to 0.951).
+
+Before turning to model comparison in [Section 11](#comparison), we
+inspect the conditional dependence that each model estimates or
+assumes—both among the tests and between an imperfect reference standard
+and the tests.
+
+### The estimated dependence between tests
+
+While
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
+and
+[`rule_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/rule_accuracy.html)
+summarize clinical performance,
+[`test_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html)
+inspects the conditional dependence within each disease group—among the
+tests, and also between the reference standard and each test when
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+is used. Because its pairwise measures are computed from the same
+profile probabilities for every model, they allow a direct comparison
+between what
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+estimates freely and what each structured model estimates or assumes. We
+start with the saturated fit `fit3_sat` on the three-test study `d3`
+from [earlier in this section](#fitting-structured):
+
+``` r
+
+dep_sat <- test_dependence(fit = fit3_sat)
+dep_sat
+#> Conditional dependence between tests (correlation): saturated model, transparent parametrization
+#>     class pair     measure   mean median  lower upper identified
+#>  diseased  A:B correlation  0.243  0.240  0.142 0.351       TRUE
+#>  diseased  A:C correlation  0.102  0.099  0.013 0.201       TRUE
+#>  diseased  B:C correlation  0.124  0.122  0.054 0.200       TRUE
+#>   healthy  A:B correlation  0.090  0.090  0.063 0.118       TRUE
+#>   healthy  A:C correlation -0.002 -0.002 -0.024 0.023       TRUE
+#>   healthy  B:C correlation  0.000 -0.001 -0.021 0.024       TRUE
+```
+
+[`test_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html)
+takes three arguments:
+
+- `fit`: a fitted model returned by
+  [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.html);
+- `measure`: `"correlation"` (default), `"covariance"`, `"odds_ratio"`,
+  or `"parameters"`, choosing the scale on which dependence is reported;
+- `level`: probability of the credible intervals (default 0.95).
+
+The three pairwise measures summarize the 2 \times 2 joint distribution
+of each pair of tests j and k within disease class d (letting p\_{j \mid
+d} and p\_{k \mid d} be the probabilities that each test is positive and
+p\_{jk \mid d} the probability that both are positive):
+
+- `"covariance"`: the conditional covariance p\_{jk \mid d} - p\_{j \mid
+  d} p\_{k \mid d} ([Vacek 1985](#ref-vacek1985)). Under conditional
+  independence, both tests would be positive together with probability
+  p\_{j \mid d} p\_{k \mid d}; the covariance measures how far the
+  actual joint probability departs from that product. For example, if
+  two tests with sensitivities 0.90 and 0.80 are both positive in 75% of
+  diseased subjects rather than 0.90 \times 0.80 = 72\\, their
+  conditional covariance is +0.03.
+- `"correlation"`: the conditional covariance scaled by \sqrt{p\_{j \mid
+  d}(1 - p\_{j \mid d})\\ p\_{k \mid d}(1 - p\_{k \mid d})}. Zero means
+  independence, positive values mean agreement beyond chance, and
+  negative values mean disagreement; because binary variables have
+  bounds set by their marginal probabilities, the largest attainable
+  correlation depends on the tests’ sensitivities or specificities.
+- `"odds_ratio"`: the pairwise odds ratio p\_{11} p\_{00} / (p\_{10}
+  p\_{01}) within each disease class. Values above 1 mean the two tests
+  agree more often than under independence (testing positive on one
+  raises the odds of testing positive on the other at the same disease
+  status), values below 1 mean they tend to disagree, and 1 means
+  conditional independence. Unlike covariance and correlation, the odds
+  ratio is not constrained by the marginal accuracies of the two tests.
+
+Calling
+[`test_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html)
+with `measure = "odds_ratio"` on `fit3_sat` highlights the simulated
+structure (`diseased_loadings = c(1, 1, 0.5)`,
+`healthy_loadings = c(0.5, 0.5, 0)`):
+
+``` r
+
+or_sat <- test_dependence(fit = fit3_sat, measure = "odds_ratio")
+or_sat
+#> Conditional dependence between tests (odds_ratio): saturated model, transparent parametrization
+#>     class pair    measure  mean median lower upper identified
+#>  diseased  A:B odds_ratio 5.280  5.093 2.955 8.596       TRUE
+#>  diseased  A:C odds_ratio 2.111  2.014 1.115 3.615       TRUE
+#>  diseased  B:C odds_ratio 1.938  1.900 1.353 2.731       TRUE
+#>   healthy  A:B odds_ratio 2.028  2.021 1.666 2.424       TRUE
+#>   healthy  A:C odds_ratio 0.984  0.975 0.700 1.317       TRUE
+#>   healthy  B:C odds_ratio 1.000  0.991 0.680 1.382       TRUE
+```
+
+Among diseased subjects, all three odds ratios sit clearly above
+1—strongest for `A:B` (5.280, 95% interval 2.955 to 8.596) and more
+moderate for `A:C` (2.111) and `B:C` (1.938). Among healthy subjects,
+`A:B` shows clear positive association (2.028, interval 1.666 to 2.424),
+whereas `A:C` (0.984) and `B:C` (1.000) straddle 1, reflecting that `C`
+was simulated independently of `A` and `B` among the healthy.
+
+Comparing the default pairwise correlations across all four fits to `d3`
+shows what each model estimates or imposes:
+
+``` r
+
+dep_ci <- test_dependence(fit = fit3_ci)
+dep_ll2 <- test_dependence(fit = fit3_ll2)
+dep_re <- test_dependence(fit = fit3_re)
+dep_ci
+#> Conditional dependence between tests (correlation): log-linear model of order 1
+#>     class pair     measure mean median lower upper identified
+#>  diseased  A:B correlation    0      0     0     0       TRUE
+#>  diseased  A:C correlation    0      0     0     0       TRUE
+#>  diseased  B:C correlation    0      0     0     0       TRUE
+#>   healthy  A:B correlation    0      0     0     0       TRUE
+#>   healthy  A:C correlation    0      0     0     0       TRUE
+#>   healthy  B:C correlation    0      0     0     0       TRUE
+#> Note: Zero by assumption of the model (conditional independence of the tests): A:B, A:C, B:C.
+dep_ll2
+#> Conditional dependence between tests (correlation): log-linear model of order 2
+#>     class pair     measure   mean median  lower upper identified
+#>  diseased  A:B correlation  0.231  0.230  0.152 0.312       TRUE
+#>  diseased  A:C correlation  0.098  0.096  0.033 0.171       TRUE
+#>  diseased  B:C correlation  0.120  0.120  0.062 0.181       TRUE
+#>   healthy  A:B correlation  0.088  0.088  0.062 0.116       TRUE
+#>   healthy  A:C correlation -0.003 -0.004 -0.025 0.019       TRUE
+#>   healthy  B:C correlation -0.002 -0.003 -0.023 0.021       TRUE
+dep_re
+#> Conditional dependence between tests (correlation): random effects model, Gauss-Hermite quadrature
+#>     class pair     measure  mean median lower upper identified
+#>  diseased  A:B correlation 0.233  0.232 0.155 0.311       TRUE
+#>  diseased  A:C correlation 0.094  0.092 0.041 0.159       TRUE
+#>  diseased  B:C correlation 0.116  0.115 0.061 0.173       TRUE
+#>   healthy  A:B correlation 0.088  0.088 0.062 0.117       TRUE
+#>   healthy  A:C correlation 0.006  0.004 0.000 0.021       TRUE
+#>   healthy  B:C correlation 0.006  0.004 0.000 0.019       TRUE
+```
+
+`fit3_ci` fixes every pair to 0 (with a printed note recording that
+conditional independence is assumed rather than estimated). Both
+`fit3_ll2` and `fit3_re` agree closely with `fit3_sat` where true
+dependence exists—for instance, `A:B` averages 0.243 under `fit3_sat`,
+0.231 under `fit3_ll2`, and 0.233 under `fit3_re` among the diseased,
+and 0.090, 0.088, and 0.088 among the healthy—while the structured
+models yield slightly tighter credible intervals. A subtle contrast
+appears for the independent healthy pairs `A:C` and `B:C`: `fit3_sat`
+(-0.002 and 0.000) and `fit3_ll2` (-0.003 and -0.002) center on zero,
+whereas `fit3_re` stays slightly positive (0.006, interval 0.000 to
+0.021) because `positive_loadings = TRUE` restricts all loadings to
+positive values.
+
+Calling [`plot()`](https://rdrr.io/r/graphics/plot.default.html) on a
+pairwise result draws two upper-triangular matrices side by side, one
+for `diseased` and one for `healthy`:
+
+``` r
+
+plot(dep_sat)
+```
+
+![](baysesp_files/figure-html/s10-dependence-plot-1.png)
+
+In each panel, the rows from top to bottom give the first test of every
+pair and the columns—labeled along the top—give the second test. Each
+tile displays the posterior mean and credible interval and is shaded
+from orange (negative) through white (independence) to blue (positive;
+on the log scale for `measure = "odds_ratio"`). The color scale is fixed
+(from -1 to 1 for correlations), so the intensity of a tile shows how
+strong the dependence is, not how it compares with the other pairs. When
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+is used, the reference standard is added as the last column, and any
+pair fixed at independence by assumption of the model appears as a gray
+tile labeled “assumed”.
+
+Finally, `measure = "parameters"` returns each structured model’s own
+dependence parameters on their native scale, together with a legend
+underneath the table defining each parameter type:
+
+``` r
+
+par_ll2 <- test_dependence(fit = fit3_ll2, measure = "parameters")
+par_re <- test_dependence(fit = fit3_re, measure = "parameters")
+par_ll2
+#> Dependence parameters: log-linear model of order 2
+#>     class        parameter   mean median  lower upper
+#>  diseased interaction[A:B]  1.506  1.508  1.083 1.913
+#>  diseased interaction[A:C]  0.516  0.513  0.101 0.939
+#>  diseased interaction[B:C]  0.541  0.542  0.273 0.810
+#>   healthy interaction[A:B]  0.689  0.691  0.507 0.865
+#>   healthy interaction[A:C] -0.052 -0.048 -0.378 0.239
+#>   healthy interaction[B:C] -0.044 -0.043 -0.415 0.304
+#> 
+#> interaction[j:k]: log odds ratio between tests j and k among the subjects
+#>   negative on the other tests (with order 2, whatever the other tests);
+#>   exp() gives the odds ratio.
+par_re
+#> Dependence parameters: random effects model, Gauss-Hermite quadrature
+#>     class               parameter  mean median lower upper
+#>  diseased              loading[A] 0.965  0.907 0.525 1.768
+#>  diseased              loading[B] 1.055  0.978 0.603 1.992
+#>  diseased              loading[C] 0.318  0.318 0.178 0.470
+#>  diseased latent_correlation[A:B] 0.463  0.464 0.339 0.576
+#>  diseased latent_correlation[A:C] 0.204  0.202 0.096 0.329
+#>  diseased latent_correlation[B:C] 0.210  0.209 0.115 0.305
+#>   healthy              loading[A] 0.659  0.502 0.216 1.890
+#>   healthy              loading[B] 0.660  0.509 0.215 1.885
+#>   healthy              loading[C] 0.041  0.033 0.002 0.121
+#>   healthy latent_correlation[A:B] 0.203  0.203 0.149 0.259
+#>   healthy latent_correlation[A:C] 0.020  0.015 0.001 0.065
+#>   healthy latent_correlation[B:C] 0.020  0.014 0.001 0.067
+#> 
+#> loading[k]: weight of the latent variable shared by the tests on test k
+#>   (probit scale); 0 means that test k is independent of the others.
+#> latent_correlation[j:k]: correlation between the continuous latent variables
+#>   of tests j and k, before they are reduced to 0/1 results.
+```
+
+These scales differ from the pairwise summaries above:
+
+- In
+  [`model = loglinear(interaction_order = 2)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html),
+  as the printed legend summarizes, each `interaction[j:k]` parameter is
+  a *conditional* log odds ratio between two tests given the remaining
+  test and disease status, so [`exp()`](https://rdrr.io/r/base/Log.html)
+  converts it to the corresponding conditional odds ratio. Among the
+  diseased, `interaction[A:B]` is 1.506 (conditional odds ratio 4.51),
+  smaller than the marginal pairwise odds ratio 5.280 from `or_sat`
+  because both `A` and `B` also associate positively with `C` (0.516 and
+  0.541). Among the healthy, `interaction[A:B]` is 0.689 while
+  `interaction[A:C]` (-0.052) and `interaction[B:C]` (-0.044) lie near
+  zero.
+- In
+  [`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html),
+  `measure = "parameters"` reports the loadings and the *latent*
+  correlations b_j b_k / \sqrt{(1 + b_j^2)(1 + b_k^2)} between the
+  underlying continuous variables ([Dendukuri and Joseph
+  2001](#ref-dendukuri2001)). Here the estimated loadings (0.965, 1.055,
+  0.318 diseased; 0.659, 0.660, 0.041 healthy) and latent correlations
+  (`A:B` 0.463, `A:C` 0.204, `B:C` 0.210 diseased; `A:B` 0.203, `A:C`
+  0.020, `B:C` 0.020 healthy) are close to the simulated values for
+  `A:B` (0.50 among the diseased, 0.20 among the healthy) and for the
+  healthy pairs with `C` (0), and somewhat lower for the diseased pairs
+  with `C` (0.32). Notice that latent correlations are substantially
+  larger than the corresponding binary correlations (0.463 vs. 0.233 for
+  diseased `A:B`), because reducing continuous latent variables to 0/1
+  test outcomes attenuates correlation. Calling
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) on a
+  `"parameters"` result displays each parameter’s posterior mean and
+  credible interval against a vertical line at zero.
+
+To check whether pairwise associations depend on the third test, we can
+fit a third-order log-linear model (`interaction_order = 3`) and inspect
+its parameters:
+
+``` r
+
+fit3_ll3 <- update(fit3_sat, model = loglinear(interaction_order = 3))
+par_ll3 <- test_dependence(fit = fit3_ll3, measure = "parameters")
+par_ll3
+#> Dependence parameters: log-linear model of order 3
+#>     class          parameter   mean median  lower upper
+#>  diseased   interaction[A:B]  1.203  1.206  0.447 1.924
+#>  diseased   interaction[A:C]  0.218  0.219 -0.542 0.927
+#>  diseased   interaction[B:C]  0.168  0.166 -0.582 0.917
+#>  diseased interaction[A:B:C]  0.404  0.406 -0.353 1.192
+#>   healthy   interaction[A:B]  0.701  0.700  0.511 0.884
+#>   healthy   interaction[A:C] -0.028 -0.025 -0.358 0.294
+#>   healthy   interaction[B:C] -0.010 -0.004 -0.425 0.355
+#>   healthy interaction[A:B:C] -0.155 -0.158 -0.954 0.609
+#> 
+#> interaction[j:k]: log odds ratio between tests j and k among the subjects
+#>   negative on the other tests (with order 2, whatever the other tests);
+#>   exp() gives the odds ratio.
+#> interaction[j:k:l]: change in the log odds ratio between any two of the three
+#>   tests when the third is positive (and so on for higher orders).
+```
+
+With `interaction_order = 3`, each pairwise term `interaction[j:k]` is
+the log odds ratio between tests j and k when the third test is
+negative, whereas when the third test is positive the log odds ratio is
+`interaction[j:k] + interaction[j:k:l]` (and symmetrically across all
+pairs). For instance, among the diseased, the log odds ratio between `A`
+and `B` is 1.203 when `C` is negative and 1.607 when `C` is positive.
+The three-way interaction `interaction[A:B:C]` therefore measures how
+much a pairwise association shifts when the third test turns positive; a
+value of `0` means pairwise associations are constant regardless of the
+third test, which is the assumption made by `interaction_order = 2`. In
+`par_ll3`, the 95% credible intervals for `interaction[A:B:C]` include
+`0` in both classes (0.404, 95% interval -0.353 to 1.192 among the
+diseased; -0.155, 95% interval -0.954 to 0.609 among the healthy),
+giving no evidence of three-way interaction. Note also that with K = 3
+tests,
+[`model = loglinear(interaction_order = 3)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+leaves the joint distribution of the three tests unrestricted within
+each class, matching
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+while expressing that unrestricted dependence on the log-linear
+interaction scale.
+
+Because
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+and
+[`model = loglinear(interaction_order = 1)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+have no test-dependence parameters, `measure = "parameters"` raises an
+error for them under
+[`reference = perfect()`](https://giovannitinervia9.github.io/baysesp/reference/perfect.html).
+With
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+([Section 9](#imperfect)), the reference standard enters pairwise tables
+as an additional test (`reference:A`, `reference:B`, and so on), and the
+`identified` column is `FALSE` in every row—matching
+[`test_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/test_accuracy.html)
+and
+[`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html).
+Calling
+[`test_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html)
+on `fit3_ref_imp`
+([`model = loglinear(interaction_order = 1)`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+with
+[`reference = imperfect(dependence = "none")`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+from [Structured models with an imperfect
+reference](#structured-imperfect)) illustrates this:
+
+``` r
+
+dep_ref_imp <- test_dependence(fit = fit3_ref_imp)
+dep_ref_imp
+#> Conditional dependence between tests (correlation): log-linear model of order 1
+#>     class        pair     measure mean median lower upper identified
+#>  diseased         A:B correlation    0      0     0     0      FALSE
+#>  diseased         A:C correlation    0      0     0     0      FALSE
+#>  diseased         B:C correlation    0      0     0     0      FALSE
+#>  diseased reference:A correlation    0      0     0     0      FALSE
+#>  diseased reference:B correlation    0      0     0     0      FALSE
+#>  diseased reference:C correlation    0      0     0     0      FALSE
+#>   healthy         A:B correlation    0      0     0     0      FALSE
+#>   healthy         A:C correlation    0      0     0     0      FALSE
+#>   healthy         B:C correlation    0      0     0     0      FALSE
+#>   healthy reference:A correlation    0      0     0     0      FALSE
+#>   healthy reference:B correlation    0      0     0     0      FALSE
+#>   healthy reference:C correlation    0      0     0     0      FALSE
+#> Note: Zero by assumption of the model (conditional independence of the tests; a reference standard whose accuracy is the same in every profile): A:B, A:C, B:C, reference:A, reference:B, reference:C.
+```
+
+In `fit3_ref_imp`, every pair is fixed at `0` by assumption—the test
+pairs (`A:B`, `A:C`, `B:C`) by conditional independence and the
+reference pairs (`reference:A`, `reference:B`, `reference:C`) by
+constant reference accuracy across profiles (`dependence = "none"`, the
+same assumption made when reference accuracy is passed as fixed
+values)—as recorded in the printed note, and `identified` is `FALSE`
+throughout.
+
+When
+[`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+allows dependence between the reference standard and the tests, the
+`reference` pairs are estimated instead. We inspect `fit_dep` from
+[Section
+9](#imperfect)—[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html)
+with
+[`reference = imperfect(dependence = "test", dependence_prior = prior_normal(mean = 0, sd = 0.5))`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)
+fitted to the two-test study `d_ref`—both on the correlation and on the
+odds-ratio scale:
+
+``` r
+
+dep_dep <- test_dependence(fit = fit_dep)
+dep_dep
+#> Conditional dependence between tests (correlation): saturated model, transparent parametrization
+#>     class        pair     measure   mean median  lower upper identified
+#>  diseased         A:B correlation  0.092  0.113 -0.212 0.392      FALSE
+#>  diseased reference:A correlation  0.021  0.018 -0.036 0.091      FALSE
+#>  diseased reference:B correlation  0.023  0.022 -0.047 0.098      FALSE
+#>   healthy         A:B correlation  0.008  0.013 -0.069 0.082      FALSE
+#>   healthy reference:A correlation -0.008 -0.008 -0.032 0.025      FALSE
+#>   healthy reference:B correlation -0.006 -0.006 -0.025 0.020      FALSE
+or_dep <- test_dependence(fit = fit_dep, measure = "odds_ratio")
+or_dep
+#> Conditional dependence between tests (odds_ratio): saturated model, transparent parametrization
+#>     class        pair    measure  mean median lower upper identified
+#>  diseased         A:B odds_ratio 2.084  1.837 0.011 6.092      FALSE
+#>  diseased reference:A odds_ratio 1.448  1.295 0.622 3.164      FALSE
+#>  diseased reference:B odds_ratio 1.442  1.303 0.595 3.069      FALSE
+#>   healthy         A:B odds_ratio 1.154  1.193 0.025 2.382      FALSE
+#>   healthy reference:A odds_ratio 0.813  0.753 0.321 1.627      FALSE
+#>   healthy reference:B odds_ratio 0.816  0.765 0.321 1.638      FALSE
+```
+
+All pairs (`A:B`, `reference:A`, `reference:B`) are estimated rather
+than fixed by assumption, with `identified = FALSE` in every row. Both
+correlations and odds ratios carry wide intervals spanning independence
+(`0` for correlations, `1` for odds ratios): among the diseased,
+`reference:A` and `reference:B` have mean correlations 0.021 (-0.036 to
+0.091) and 0.023 (-0.047 to 0.098) and mean odds ratios 1.448 (0.622 to
+3.164) and 1.442 (0.595 to 3.069), while among the healthy they average
+-0.008 and -0.006 (odds ratios 0.813 and 0.816). Plotting `dep_dep`
+shows how the reference standard enters the matrix:
+
+``` r
+
+plot(dep_dep)
+```
+
+![](baysesp_files/figure-html/s10-dependence-reference-plot-1.png)
+
+In both panels, `reference` appears as the last column alongside `B`,
+with faint shading and credible intervals crossing zero for every pair
+(none of the tiles are gray “assumed”, because neither `A:B` nor the
+reference pairs are fixed by assumption).
+
+Even under
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+`measure = "parameters"` returns the reference-dependence parameters on
+their native scale: `reference_dependence[k]` (\gamma\_{d,k}) when
+`dependence = "test"`, as in `fit_dep`, and `reference_heterogeneity`
+(\tau_d) when `dependence = "profile"`, as in `fit_prof` from [Section
+9](#imperfect), each defined by the legend printed underneath the table
+(complementing
+[`reference_accuracy()`](https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html)):
+
+``` r
+
+par_dep <- test_dependence(fit = fit_dep, measure = "parameters")
+par_dep
+#> Dependence parameters: saturated model, transparent parametrization
+#>     class               parameter   mean median  lower upper
+#>  diseased reference_dependence[A]  0.259  0.238 -0.480 1.092
+#>  diseased reference_dependence[B]  0.253  0.241 -0.546 1.073
+#>   healthy reference_dependence[A] -0.291 -0.284 -1.133 0.492
+#>   healthy reference_dependence[B] -0.288 -0.269 -1.140 0.499
+#> 
+#> reference_dependence[k]: log odds ratio between the reference standard and
+#>   test k; exp() gives the odds ratio.
+par_prof <- test_dependence(fit = fit_prof, measure = "parameters")
+par_prof
+#> Dependence parameters: saturated model, transparent parametrization
+#>     class               parameter  mean median lower upper
+#>  diseased reference_heterogeneity 0.379  0.314 0.017 1.087
+#>   healthy reference_heterogeneity 0.388  0.324 0.015 1.100
+#> 
+#> reference_heterogeneity: standard deviation across profiles of the logit of
+#>   the reference sensitivity (diseased) or specificity (healthy).
+```
+
+Comparing these numbers with how `d_ref` was generated shows what
+[`test_dependence()`](https://giovannitinervia9.github.io/baysesp/reference/test_dependence.html)
+can and cannot tell when the reference standard is imperfect. In
+[Section 9](#imperfect-partial), `d_ref` was simulated with constant
+reference accuracy (`reference_sensitivity = 0.95` and
+`reference_specificity = 0.98` in every profile) and conditionally
+independent tests, so the true conditional dependence between the
+reference standard and each test is zero. In
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+neither the log odds ratios \gamma\_{d,k} (`reference_dependence[k]`)
+nor the profile standard deviations \tau_d (`reference_heterogeneity`)
+are identified: the data carry no information about them, so their
+posteriors reflect almost entirely the priors
+(`dependence_prior = prior_normal(mean = 0, sd = 0.5)` in `fit_dep`;
+`heterogeneity_prior = prior_normal(mean = 0, sd = 0.5)` truncated to
+positive values in `fit_prof`, yielding posterior means 0.379, interval
+0.017 to 1.087, among the diseased and 0.388, interval 0.015 to 1.100,
+among the healthy) together with the model’s constraints. In `par_dep`,
+`reference_dependence[A]` and `reference_dependence[B]` average 0.259
+(-0.480 to 1.092) and 0.253 (-0.546 to 1.073) among the diseased, versus
+-0.291 (-1.133 to 0.492) and -0.288 (-1.140 to 0.499) among the
+healthy—a shift mirrored in `dep_dep` and `or_dep`. This difference is
+not a signal in the data—every 95% credible interval includes `0`—but an
+effect of the constraint \gamma\_{1,k} \ge \gamma\_{0,k} that ensures
+\mathrm{Se}\_R + \mathrm{Sp}\_R \> 1 in every profile, pulling diseased
+\gamma\_{1,k} toward positive values and healthy \gamma\_{0,k} toward
+negative values relative to the zero-centered prior. Under
+[`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
+these quantities therefore serve to show what the model assumes and how
+uncertainty about reference dependence propagates through the fit,
+rather than estimating that dependence from the data; structured models
+([`model = loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.html)
+and
+[`model = random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.html))
+can supply some information through their assumed test-dependence
+structure, with the same fragility to misspecification discussed in
+[Structured models with an imperfect reference](#structured-imperfect).
 
 [Section 11](#comparison) shows how to compare fitted models on
 predictive accuracy and how to match models and tools to the study

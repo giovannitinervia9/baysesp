@@ -1,77 +1,25 @@
 # Checks of inst/stan/include/reference.stan and of the saturated model with a
 # reference standard of known accuracy. Need Stan, so they do not run on CRAN.
 
-# Evaluates rho_prior_lpdf() at the points x for one prior.
-rho_prior_stan <- function(x, s0, s1, prior) {
-  code <- prior_code(prior)
-  model_file <- tempfile(fileext = ".stan")
-  writeLines(c(
-    "functions {",
-    "#include priors.stan",
-    "#include reference.stan",
-    "}",
-    "data { int n; vector[n] x; real s0; real s1; int family; vector[3] params; }",
-    "generated quantities {",
-    "  vector[n] lp;",
-    "  for (i in 1:n) lp[i] = rho_prior_lpdf(x[i] | log(s0), log1m(s1), log(s1 - s0), family, params);",
-    "}"
-  ), model_file)
-  model <- cmdstanr::cmdstan_model(
-    model_file,
-    include_paths = system.file("stan", "include", package = "baysesp"),
-    quiet = TRUE
-  )
-  fit <- model$sample(
-    data = list(n = length(x), x = x, s0 = s0, s1 = s1, family = code$family,
-                params = code$params),
-    fixed_param = TRUE, chains = 1, iter_sampling = 1, refresh = 0,
-    show_messages = FALSE
-  )
-  as.numeric(fit$draws("lp", format = "draws_matrix"))
-}
-
-test_that("rho_prior_lpdf is the prior on rho written as a density of logit(phi1)", {
+# The prior is on phi1 with any reference standard (validation, design section
+# 11.5): with fixed values and no data, phi1 follows positive_prior and rho
+# = s0 + (s1 - s0) phi1 lies in (s0, s1).
+test_that("saturated(): positive_prior is the prior of phi1 also with an imperfect reference", {
   skip_on_cran()
-  skip_if_not(baysesp:::cmdstan_available(), "cmdstanr and CmdStan are not available")
-  s0 <- 0.02
-  s1 <- 0.90
-  x <- c(-6, -2, 0, 1.5, 5)
-  phi <- stats::plogis(x)
-  rho <- s0 + (s1 - s0) * phi
-  # change of variables x -> rho: d rho / dx = (s1 - s0) phi (1 - phi)
-  log_jacobian <- log(s1 - s0) + log(phi) + log(1 - phi)
-
-  p <- prior_beta(mean = 0.3, precision = 4)
-  expect_equal(rho_prior_stan(x, s0, s1, p),
-               stats::dbeta(rho, p@shape1, p@shape2, log = TRUE) + log_jacobian,
-               tolerance = 1e-6)
-  # a prior on the real line acts on logit(rho)
-  expect_equal(rho_prior_stan(x, s0, s1, prior_normal(-1, 2)),
-               stats::dnorm(stats::qlogis(rho), -1, 2, log = TRUE) -
-                 log(rho) - log(1 - rho) + log_jacobian,
-               tolerance = 1e-6)
-  # total mass of the Stan density: the prior probability that rho lies in
-  # (s0, s1) (review P31: integrate the Stan function, not an R copy of it)
-  grid <- seq(-30, 30, by = 0.01)
-  mass <- sum(exp(rho_prior_stan(grid, s0, s1, p))) * 0.01
-  expect_equal(mass, stats::pbeta(s1, p@shape1, p@shape2) - stats::pbeta(s0, p@shape1, p@shape2),
-               tolerance = 1e-4)
-  # a Student-t prior acts on logit(rho)
-  st <- prior_student(df = 3, location = -1, scale = 1.5)
-  expect_equal(rho_prior_stan(x, s0, s1, st),
-               stats::dt((stats::qlogis(rho) + 1) / 1.5, 3, log = TRUE) - log(1.5) -
-                 log(rho) - log(1 - rho) + log_jacobian, tolerance = 1e-6)
-  # one edge at a time: s0 = 0 (specificity 1) and s1 = 1 (sensitivity 1)
-  for (edges in list(c(0, 0.9), c(0.05, 1))) {
-    r <- edges[1] + (edges[2] - edges[1]) * phi
-    expect_equal(rho_prior_stan(x, edges[1], edges[2], p),
-                 stats::dbeta(r, p@shape1, p@shape2, log = TRUE) + log(edges[2] - edges[1]) +
-                   log(phi) + log(1 - phi), tolerance = 1e-6)
-  }
-  # finite when s0 = 0 and s1 = 1, where rho = phi1
-  expect_equal(rho_prior_stan(x, 0, 1, p),
-               stats::dbeta(phi, p@shape1, p@shape2, log = TRUE) + log(phi) + log(1 - phi),
-               tolerance = 1e-6)
+  d <- baysesp_data(data.frame(T1 = c(0, 1, 0, 1), R = c(1, 1, 0, 0), n = c(5L, 25L, 25L, 5L)),
+                    "T1", "R", counts = "n") |> suppressMessages()
+  m <- saturated(positive_prior = prior_beta(0.3, 4),
+                 reference = imperfect(sensitivity = 0.9, specificity = 0.95))
+  sdata <- model_data(m, d)
+  sdata$prior_only <- 1L
+  fit <- fit_stan(m, d, sdata, "rstan", chains = 2, iter_warmup = 1000, iter_sampling = 4000,
+                  seed = 3)
+  x <- unclass(posterior::as_draws_matrix(fit@draws))
+  # Beta(1.2, 2.8): mean 0.3, sd 0.205; Monte Carlo error about 0.005
+  expect_equal(mean(x[, "phi1[1]"]), 0.3, tolerance = 0.03)
+  expect_equal(stats::sd(x[, "phi1[1]"]), 0.205, tolerance = 0.03)
+  expect_true(all(x[, "rho[1]"] > 0.05 & x[, "rho[1]"] < 0.9))
+  expect_equal(x[, "rho[1]"], 0.05 + 0.85 * x[, "phi1[1]"], tolerance = 1e-8)
 })
 
 test_that("the saturated model inverts rho with a known reference (Example 9.2)", {
@@ -133,10 +81,11 @@ test_that("complete verification fixes v = 1 and rejects mnar()", {
                          iter_sampling = 200), "Every subject is verified")
 })
 
-test_that("level A, prior only: the prior of Se_R and Sp_R carries (Se_R + Sp_R - 1)^J", {
+test_that("level A, prior only: the prior of Se_R and Sp_R is the one given", {
   skip_on_cran()
-  # specification, Proposition 9.9: with uniform priors on rho, sampling from the
-  # prior gives p(Se) p(Sp) (Se + Sp - 1)^J_v, and phi1 uniform and independent
+  # parametrization (b), specification Proposition 9.9: the prior is on phi1,
+  # so sampling from the prior gives p(Se) p(Sp) restricted to Se + Sp > 1, and
+  # phi1 uniform and independent
   agg <- data.frame(T1 = c(0, 1, 0, 1), T2 = c(0, 0, 1, 1), R = c(0, 1, 0, 1), n = 10)
   d <- baysesp_data(agg, c("T1", "T2"), "R", counts = "n") |> suppressMessages()
   m <- saturated(positive_prior = prior_beta(0.5, 2),
@@ -151,9 +100,8 @@ test_that("level A, prior only: the prior of Se_R and Sp_R carries (Se_R + Sp_R 
 
   g <- seq(0.0025, 0.9975, by = 0.005)
   grid <- expand.grid(se = g, sp = g)
-  w <- stats::dbeta(grid$se, 8, 2) * stats::dbeta(grid$sp, 9, 1) *
-    pmax(grid$se + grid$sp - 1, 0)^4 * (grid$se + grid$sp > 1)
-  # 0.861 and 0.932, against 0.800 and 0.900 without the factor
+  w <- stats::dbeta(grid$se, 8, 2) * stats::dbeta(grid$sp, 9, 1) * (grid$se + grid$sp > 1)
+  # about 0.80 and 0.90 (0.861 and 0.932 with the prior on rho)
   expect_lt(abs(mean(draws[, "reference_sensitivity"]) - sum(w * grid$se) / sum(w)), 0.01)
   expect_lt(abs(mean(draws[, "reference_specificity"]) - sum(w * grid$sp) / sum(w)), 0.01)
   phi1 <- draws[, paste0("phi1[", 1:4, "]")]
@@ -162,7 +110,7 @@ test_that("level A, prior only: the prior of Se_R and Sp_R carries (Se_R + Sp_R 
   expect_true(all(draws[, "reference_sensitivity"] + draws[, "reference_specificity"] > 1))
 })
 
-test_that("level A, large N: the posterior of Se_R and Sp_R is the prior truncated", {
+test_that("level A, large N: the posterior of Se_R and Sp_R follows Proposition 9.8(ii)", {
   skip_on_cran()
   # data of Example 9.2: identified set Se_R >= 0.85, Sp_R >= 0.95
   omega <- c(0.70, 0.12, 0.10, 0.08)
@@ -180,12 +128,16 @@ test_that("level A, large N: the posterior of Se_R and Sp_R is the prior truncat
   draws <- posterior::as_draws_matrix(fit@draws)
   se <- draws[, "reference_sensitivity"]
   sp <- draws[, "reference_specificity"]
-  truncated_mean <- function(a, b, lo) {
-    stats::integrate(function(x) x * stats::dbeta(x, a, b), lo, 1)$value /
-      stats::pbeta(lo, a, b, lower.tail = FALSE)
-  }
-  expect_lt(abs(mean(se) - truncated_mean(17, 3, 0.85)), 0.01)   # 0.905, prior mean 0.85
-  expect_lt(abs(mean(sp) - truncated_mean(97, 3, 0.95)), 0.005)  # 0.975
+  # with rho at its true value: the priors, restricted to the identified set
+  # Se_R >= 0.85, Sp_R >= 0.95, times prod_t p(phi1_t) / (Se_R + Sp_R - 1)^J with
+  # the Jeffreys prior on phi1_t = (rho_t - 1 + Sp_R) / (Se_R + Sp_R - 1)
+  grid <- expand.grid(se = seq(0.85005, 0.99995, by = 1e-4), sp = seq(0.95005, 0.99995, by = 1e-4))
+  a <- grid$se + grid$sp - 1
+  phi <- outer(1 - grid$sp, rho, function(c0, r) r - c0) / a
+  w <- stats::dbeta(grid$se, 17, 3) * stats::dbeta(grid$sp, 97, 3) *
+    apply(stats::dbeta(phi, 0.5, 0.5), 1, prod) / a^4
+  expect_lt(abs(mean(se) - sum(w * grid$se) / sum(w)), 0.01)
+  expect_lt(abs(mean(sp) - sum(w * grid$sp) / sum(w)), 0.005)
   expect_lt(mean(se < 0.84), 0.01)
   # rho is identified: its posterior stays at the data
   expect_lt(max(abs(colMeans(draws[, paste0("rho[", 1:4, "]")]) - rho)), 0.005)
@@ -212,12 +164,13 @@ test_that("level A, large N: the posterior of Se_R and Sp_R is the prior truncat
   expect_true(all(c("imperfect(sensitivity_prior)", "imperfect(specificity_prior)") %in%
                     s$priors$argument))
   expect_null(s$note)
-  # prior_posterior(): the prior rows of the reference are the elicited priors
-  pp <- prior_posterior(fit, chains = 1, iter_warmup = 300, iter_sampling = 300, seed = 1) |>
+  # prior_posterior(): the prior rows of the reference are the priors given
+  # (the prior on phi1 adds no factor to them)
+  pp <- prior_posterior(fit, chains = 2, iter_warmup = 500, iter_sampling = 1000, seed = 1) |>
     suppressWarnings()   # short prior fit: only the prior rows of the reference are checked
   prior_se <- pp[pp$quantity == "Se[reference]" & pp$distribution == "prior", ]
-  expect_equal(prior_se$mean, 0.85)
-  expect_equal(prior_se$lower, stats::qbeta(0.025, 17, 3))
+  expect_equal(prior_se$mean, 0.85, tolerance = 0.02)
+  expect_equal(prior_se$lower, stats::qbeta(0.025, 17, 3), tolerance = 0.05)
 })
 
 test_that("known reference accuracy: Example 9.6 at a vertex of the identified set", {

@@ -58,7 +58,10 @@ NULL
 #'   `parallel_chains`, or `adapt_delta`). With [saturated()] the target
 #'   acceptance rate `adapt_delta` is 0.95 unless given here, instead of the
 #'   Stan default 0.8: see the `positive_prior` argument of
-#'   [saturated()]. Do not repeat `chains`,
+#'   [saturated()]. With `reference = imperfect(dependence = "test")` or
+#'   `imperfect(dependence = "profile")` it is 0.99 for every model, since the
+#'   layer of the reference standard otherwise gives divergent transitions; the
+#'   fit takes about 1.5 to 3 times longer. Do not repeat `chains`,
 #'   `iter_warmup`, `iter_sampling` or `seed`, which `baysesp()` already passes to
 #'   the backend.
 #'
@@ -187,12 +190,17 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
   dots <- list(...)
   # Saturated model: with few verified subjects of one class in a profile, the
   # posterior of logit(phi1) has a long tail against a steep side, which gives
-  # divergent transitions at the default adapt_delta = 0.8
-  if (S7::S7_inherits(model, saturated)) {
+  # divergent transitions at the default adapt_delta = 0.8. Reference standard
+  # with dependence = "test" or "profile" (levels B and C, any model): divergent
+  # transitions in 13% to 90% of the fits at the defaults, in at most 2% at 0.99
+  # (validation, design section 11.5)
+  delta <- if (isTRUE(sdata$reference >= 3L)) 0.99 else
+    if (S7::S7_inherits(model, saturated)) 0.95
+  if (!is.null(delta)) {
     if (backend == "rstan") {
-      dots$control <- utils::modifyList(list(adapt_delta = 0.95), as.list(dots$control))
+      dots$control <- utils::modifyList(list(adapt_delta = delta), as.list(dots$control))
     } else if (is.null(dots$adapt_delta)) {
-      dots$adapt_delta <- 0.95
+      dots$adapt_delta <- delta
     }
   }
   # Structured models with an imperfect reference are latent class models: the

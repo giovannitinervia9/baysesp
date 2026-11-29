@@ -13,14 +13,3 @@
             log_sum_exp(log1m_s1, log_width + log1m_inv_logit(x))]';
   }
 
-  // Prior of parametrization (a), a prior on rho, when x = logit(phi1) is the
-  // sampled parameter (specification, Proposition 13.1). prior_lpdf() is a
-  // density of logit(rho) for every family (priors.stan), so the change of
-  // variables x -> logit(rho) adds
-  //   log(s1 - s0) + log phi1 + log(1 - phi1) - log rho - log(1 - rho).
-  real rho_prior_lpdf(real x, real log_s0, real log1m_s1, real log_width, int family,
-                      vector params) {
-    vector[2] r = log_rho(x, log_s0, log1m_s1, log_width);
-    return prior_lpdf(r[1] - r[2] | family, params)
-           + log_width + log_inv_logit(x) + log1m_inv_logit(x) - r[1] - r[2];
-  }

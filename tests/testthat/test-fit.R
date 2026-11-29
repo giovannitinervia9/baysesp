@@ -56,7 +56,7 @@ test_that("the saturated model reproduces the conjugate posterior (rstan)", {
   expect_output(print(fit), "fixed at 1 \\(MAR\\)")
 })
 
-test_that("saturated() fits use adapt_delta = 0.95 unless it is given", {
+test_that("baysesp() raises adapt_delta for saturated() and level C references", {
   skip_on_cran()
   # with the Jeffreys prior on phi1, profile (0,0) with 1 diseased of 50
   # verified gave divergent transitions at the Stan default 0.8 (validation)
@@ -70,6 +70,18 @@ test_that("saturated() fits use adapt_delta = 0.95 unless it is given", {
   expect_equal(adapt_delta(), 0.95)
   expect_equal(adapt_delta(control = list(adapt_delta = 0.9, max_treedepth = 12)), 0.9)
   expect_null(adapt_delta(loglinear()))   # Stan default, not passed
+  # levels B and C of the reference: 0.99 for every model, unless given
+  by_test <- imperfect(sensitivity_prior = prior_beta(0.9, 40),
+                       specificity_prior = prior_beta(0.95, 40), dependence = "test",
+                       dependence_prior = prior_normal(0, 0.5))
+  expect_equal(adapt_delta(loglinear(reference = by_test)), 0.99)
+  expect_null(adapt_delta(loglinear(reference = imperfect(sensitivity = 0.9, specificity = 0.95))))
+  profile <- imperfect(sensitivity_prior = prior_beta(0.9, 40),
+                       specificity_prior = prior_beta(0.95, 40), dependence = "profile",
+                       heterogeneity_prior = prior_normal(0, 0.5))
+  expect_equal(adapt_delta(saturated(reference = profile)), 0.99)
+  expect_equal(adapt_delta(loglinear(reference = profile)), 0.99)
+  expect_equal(adapt_delta(loglinear(reference = profile), control = list(adapt_delta = 0.9)), 0.9)
 })
 
 test_that("print shows the odds ratio of verification under MNAR", {

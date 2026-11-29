@@ -51,8 +51,9 @@ the new fits, such as \code{chains} and \code{seed}.}
 A data frame with the columns \code{odds_ratio} (\code{NA} when it follows the
 prior of a model with \code{verification = mnar()}) and \code{unverified_prior}, which describe the
 assumptions; with \code{reference}, the columns \code{reference} (a description of the
-reference standard) and \code{discarded} (the proportion of posterior draws left
-out as not compatible with it); then the columns of \code{\link[=test_accuracy]{test_accuracy()}} or
+reference standard), \code{discarded} (the proportion of posterior draws left
+out as not compatible with it) and \code{pareto_k} (of the weights; \code{NA} for a
+perfect reference standard, which needs none); then the columns of \code{\link[=test_accuracy]{test_accuracy()}} or
 \code{\link[=rule_accuracy]{rule_accuracy()}}, without \code{identified}.
 }
 \description{
@@ -106,12 +107,16 @@ The model must be fitted with \code{reference = perfect()}, so that
 with its reference standard, and is not accepted. Each posterior draw of \eqn{\rho} is
 paired with the fixed values of the reference standard, or with values
 drawn from its priors, and the pairs that give some \eqn{\phi^{(1)}_t}
-outside 0 and 1 are left out: they are not compatible with the data. With
-priors, the result is a sample of the posterior that a fit with
-\code{reference = imperfect()} and these priors would give, as long as
-\code{positive_prior} is the same (Gustafson, 2015). When more than 90\% of the draws are left out, the priors contradict
-the data, and a warning suggests fitting the model with this reference
-standard instead. The priors are sampled with the random number generator
+outside 0 and 1 are left out: they are not compatible with the data. The
+fit has \code{positive_prior} on \eqn{\rho_t}, a model with this reference
+standard on \eqn{\phi^{(1)}_t}: the pairs left are weighted by the ratio
+of the two priors, Pareto smoothed (Vehtari et al., 2024), and resampled.
+The result is a sample of the posterior that a fit with
+\code{reference = imperfect()} would give, with the same \code{positive_prior}
+(Gustafson, 2015). When more than 90\% of the draws are left out, the
+priors contradict the data; when the Pareto \eqn{k} of the weights is
+above 0.7, the weights are unreliable. In both cases a warning suggests
+fitting the model with this reference standard instead. The priors are sampled with the random number generator
 of R: set the seed for reproducible results.
 
 The accuracy is defined for a \emph{rule} \eqn{R}, which declares a subject
@@ -173,4 +178,6 @@ Kosinski, A. S. and Barnhart, H. X. (2003b). A global sensitivity analysis of pe
 Torrance-Rynard, V. L. and Walter, S. D. (1997). Effects of dependent errors in the assessment of diagnostic test performance. \emph{Statistics in Medicine}, 16(19), 2157–2175. \doi{10.1002/(SICI)1097-0258(19971015)16:19<2157::AID-SIM653>3.0.CO;2-X}
 
 Vacek, P. M. (1985). The effect of conditional dependence on the evaluation of diagnostic tests. \emph{Biometrics}, 41(4), 959–968. \doi{10.2307/2530967}
+
+Vehtari, A., Simpson, D., Gelman, A., Yao, Y. and Gabry, J. (2024). Pareto smoothed importance sampling. \emph{Journal of Machine Learning Research}, 25(72), 1–58.
 }

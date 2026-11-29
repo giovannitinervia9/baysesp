@@ -90,18 +90,23 @@ NULL
 #'   with its reference standard, and is not accepted. Each posterior draw of \eqn{\rho} is
 #'   paired with the fixed values of the reference standard, or with values
 #'   drawn from its priors, and the pairs that give some \eqn{\phi^{(1)}_t}
-#'   outside 0 and 1 are left out: they are not compatible with the data. With
-#'   priors, the result is a sample of the posterior that a fit with
-#'   `reference = imperfect()` and these priors would give, as long as
-#'   `positive_prior` is the same (Gustafson, 2015). When more than 90% of the draws are left out, the priors contradict
-#'   the data, and a warning suggests fitting the model with this reference
-#'   standard instead. The priors are sampled with the random number generator
+#'   outside 0 and 1 are left out: they are not compatible with the data. The
+#'   fit has `positive_prior` on \eqn{\rho_t}, a model with this reference
+#'   standard on \eqn{\phi^{(1)}_t}: the pairs left are weighted by the ratio
+#'   of the two priors, Pareto smoothed (Vehtari et al., 2024), and resampled.
+#'   The result is a sample of the posterior that a fit with
+#'   `reference = imperfect()` would give, with the same `positive_prior`
+#'   (Gustafson, 2015). When more than 90% of the draws are left out, the
+#'   priors contradict the data; when the Pareto \eqn{k} of the weights is
+#'   above 0.7, the weights are unreliable. In both cases a warning suggests
+#'   fitting the model with this reference standard instead. The priors are sampled with the random number generator
 #'   of R: set the seed for reproducible results.
 #' @return A data frame with the columns `odds_ratio` (`NA` when it follows the
 #'   prior of a model with `verification = mnar()`) and `unverified_prior`, which describe the
 #'   assumptions; with `reference`, the columns `reference` (a description of the
-#'   reference standard) and `discarded` (the proportion of posterior draws left
-#'   out as not compatible with it); then the columns of [test_accuracy()] or
+#'   reference standard), `discarded` (the proportion of posterior draws left
+#'   out as not compatible with it) and `pareto_k` (of the weights; `NA` for a
+#'   perfect reference standard, which needs none); then the columns of [test_accuracy()] or
 #'   [rule_accuracy()], without `identified`.
 #' @references
 #' Buzoianu, M. and Kadane, J. B. (2008). Adjusting for verification bias in diagnostic test evaluation: A Bayesian approach. *Statistics in Medicine*, 27(13), 2453–2473. \doi{10.1002/sim.3099}
@@ -115,6 +120,8 @@ NULL
 #' Torrance-Rynard, V. L. and Walter, S. D. (1997). Effects of dependent errors in the assessment of diagnostic test performance. *Statistics in Medicine*, 16(19), 2157–2175. \doi{10.1002/(SICI)1097-0258(19971015)16:19<2157::AID-SIM653>3.0.CO;2-X}
 #'
 #' Vacek, P. M. (1985). The effect of conditional dependence on the evaluation of diagnostic tests. *Biometrics*, 41(4), 959–968. \doi{10.2307/2530967}
+#'
+#' Vehtari, A., Simpson, D., Gelman, A., Yao, Y. and Gabry, J. (2024). Pareto smoothed importance sampling. *Journal of Machine Learning Research*, 25(72), 1–58.
 #' @examples
 #' \donttest{
 #' set.seed(1)
@@ -186,16 +193,12 @@ sensitivity_analysis <- function(fit, odds_ratios = NULL, unverified_priors = NU
   grid <- expand.grid(q = seq_along(qs), beta = seq_along(betas), ref = seq_along(refs))
   out <- lapply(seq_len(nrow(grid)), function(i) {
     r <- refs[[grid$ref[i]]]
-    keep <- r$keep
-    if (!any(keep)) {
-      stop("No posterior draw is compatible with the reference standard ", r$label,
-           "; see reference_bounds().", call. = FALSE)
-    }
-    s <- lapply(t, function(x) if (is.matrix(x)) x[keep, , drop = FALSE] else x)
+    rows <- r$rows
+    s <- lapply(t, function(x) if (is.matrix(x)) x[rows, , drop = FALSE] else x)
     s$phi1 <- r$phi1
     scenario <- fit
-    scenario@draws <- core_from_transparent(s, betas[[grid$beta[i]]][keep, , drop = FALSE],
-                                            qs[[grid$q[i]]][keep, , drop = FALSE], never)
+    scenario@draws <- core_from_transparent(s, betas[[grid$beta[i]]][rows, , drop = FALSE],
+                                            qs[[grid$q[i]]][rows, , drop = FALSE], never)
     # the accuracy of the reference of the fit, when it has priors, is kept
     reference_vars <- c("reference_sensitivity", "reference_specificity")
     if (is.null(reference) && all(reference_vars %in% posterior::variables(fit@draws))) {
@@ -209,7 +212,9 @@ sensitivity_analysis <- function(fit, odds_ratios = NULL, unverified_priors = NU
     acc$identified <- NULL
     out <- data.frame(odds_ratio = or_labels[grid$beta[i]],
                       unverified_prior = q_labels[grid$q[i]])
-    if (!is.null(reference)) out <- cbind(out, reference = r$label, discarded = mean(!keep))
+    if (!is.null(reference)) {
+      out <- cbind(out, reference = r$label, discarded = r$discarded, pareto_k = r$pareto_k)
+    }
     cbind(out, acc)
   })
   do.call(rbind, out)
@@ -220,10 +225,17 @@ sensitivity_analysis <- function(fit, odds_ratios = NULL, unverified_priors = NU
 # draws of rho (of phi1 for a fit with a perfect reference) are paired with the
 # sensitivity and specificity of each reference standard, fixed or drawn from
 # its priors; incompatible pairs (some phi1 outside [0, 1]) are left out, and
-# phi1 = (rho - 1 + Sp) / (Se + Sp - 1). Without `reference`, the fitted model.
+# phi1 = (rho - 1 + Sp) / (Se + Sp - 1). positive_prior is on rho = phi1 in the
+# fit and on phi1 in the model with this reference standard, so the pairs left
+# are weighted by prod_t p(phi1_t) / [p(rho_t) (Se + Sp - 1)] over the verified
+# profiles (Pareto smoothed importance sampling) and resampled. `rows` are the
+# draws of the fit to use, `phi1` their proportions of diseased. Without
+# `reference`, the fitted model.
 reference_scenarios <- function(fit, t, reference) {
   S <- nrow(t$omega)
-  if (is.null(reference)) return(list(list(keep = rep(TRUE, S), phi1 = t$phi1, label = NA)))
+  if (is.null(reference)) {
+    return(list(list(rows = seq_len(S), phi1 = t$phi1, label = NA)))
+  }
   if (S7::S7_inherits(reference, reference_standard)) reference <- list(reference)
   if (!is.list(reference) || length(reference) == 0L ||
       !all(vapply(reference, S7::S7_inherits, logical(1), reference_standard))) {
@@ -232,6 +244,7 @@ reference_scenarios <- function(fit, t, reference) {
   }
   check_perfect_fit(fit, "sensitivity_analysis(reference = )")
   never <- fit@data@never_verified
+  prior <- fit@model@positive_prior
   rho <- t$phi1
   hi <- apply(rho[, !never, drop = FALSE], 1, max)
   lo <- apply(rho[, !never, drop = FALSE], 1, min)
@@ -263,9 +276,32 @@ reference_scenarios <- function(fit, t, reference) {
                       100 * mean(!keep), label),
               "fit the model with this reference standard instead.", call. = FALSE)
     }
-    phi1 <- (rho[keep, , drop = FALSE] - 1 + sp[keep]) / (se[keep] + sp[keep] - 1)
+    rows <- which(keep)
+    width <- se[keep] + sp[keep] - 1
+    phi1 <- pmin(pmax((rho[keep, , drop = FALSE] - 1 + sp[keep]) / width, 0), 1)
     phi1[, never] <- 0
-    list(keep = keep, phi1 = pmin(pmax(phi1, 0), 1), label = label)
+    k <- NA_real_
+    v <- !never
+    inner <- function(p) pmin(pmax(p, 1e-12), 1 - 1e-12)
+    log_ratio <- rowSums(prior_log_density(prior, inner(phi1[, v, drop = FALSE])) -
+                           prior_log_density(prior, inner(rho[rows, v, drop = FALSE]))) -
+      sum(v) * log(width)
+    # equal weights (a perfect reference, or identical draws): nothing to weight
+    if (length(rows) > 1L && diff(range(log_ratio)) > 1e-12) {
+      ps <- suppressWarnings(loo::psis(log_ratio, r_eff = 1))
+      k <- unname(loo::pareto_k_values(ps))
+      if (k > 0.7) {
+        warning(sprintf("The weights of the draws for the reference standard %s are unreliable ",
+                        label),
+                sprintf("(Pareto k = %.2f): fit the model with this reference standard instead.", k),
+                call. = FALSE)
+      }
+      pick <- sample.int(length(rows), length(rows), replace = TRUE,
+                         prob = as.numeric(stats::weights(ps, log = FALSE)))
+      rows <- rows[pick]
+      phi1 <- phi1[pick, , drop = FALSE]
+    }
+    list(rows = rows, phi1 = phi1, label = label, discarded = mean(!keep), pareto_k = k)
   })
 }
 
@@ -344,6 +380,19 @@ core_from_transparent <- function(t, beta, q, never) {
   colnames(x) <- c("prevalence", paste0("theta_healthy[", seq_len(J), "]"),
                    paste0("theta_diseased[", seq_len(J), "]"))
   posterior::as_draws_matrix(x)
+}
+
+# Log density of a prior on a probability at p (a matrix keeps its shape); priors
+# on the real line act on the logit.
+prior_log_density <- function(prior, p) {
+  logit_scale <- function(log_d) log_d - log(p) - log1p(-p)
+  switch(prior@family,
+    beta = stats::dbeta(p, prior@shape1, prior@shape2, log = TRUE),
+    normal = logit_scale(stats::dnorm(stats::qlogis(p), prior@mean, prior@sd, log = TRUE)),
+    student = logit_scale(stats::dt((stats::qlogis(p) - prior@location) / prior@scale,
+                                    prior@df, log = TRUE) - log(prior@scale)),
+    stop("No density for a ", prior@family, " prior.", call. = FALSE)
+  )
 }
 
 # Draws from a prior on a probability; priors on the real line act on the logit.

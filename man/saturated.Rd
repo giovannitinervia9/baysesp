@@ -30,11 +30,12 @@ real line, such as \code{\link[=prior_normal]{prior_normal()}} or \code{\link[=p
 \eqn{\mathrm{logit}\,v_t}. Default \code{prior_beta(0.5, 2)}, the uniform
 distribution on (0, 1). Never-verified profiles have no such parameter.}
 
-\item{positive_prior}{Prior on \eqn{\rho_t = P(R = 1 \mid T = t, V = 1)},
-the proportion of positive results of the reference standard among the
-verified subjects of each profile with at least one verified subject. With
-\code{reference = perfect()} the result is the disease status, so
-\eqn{\rho_t = \phi^{(1)}_t}, the proportion of diseased among them. The same prior is used, independently, for each such
+\item{positive_prior}{Prior on \eqn{\phi^{(1)}_t = P(D = 1 \mid T = t, V = 1)},
+the proportion of diseased among the verified subjects of each profile
+with at least one verified subject. With \code{reference = perfect()} it is
+also the proportion of positive results of the reference standard,
+\eqn{\rho_t}; with \code{reference = imperfect()},
+\eqn{\rho_t = s_{0,t} + (s_{1,t} - s_{0,t})\,\phi^{(1)}_t}. The same prior is used, independently, for each such
 profile, with the same rules as \code{verified_prior}: a prior on a probability
 acts on the proportion, a prior on the real line on its logit. Default
 \code{prior_beta(0.5, 1)}, the Jeffreys prior Beta(1/2, 1/2). It matters in
@@ -43,7 +44,11 @@ the profile with all tests negative when few negatives are verified: there
 the uniform \code{prior_beta(0.5, 2)} pulls \eqn{\phi^{(1)}_t} towards 0.5 more,
 moving diseased subjects into that profile, so that the sensitivities are
 underestimated. In simulations with 5\% to 10\% of the negatives verified,
-the Jeffreys prior about halved this bias. With this prior the posterior of
+the Jeffreys prior about halved this bias. With an imperfect reference the
+true \eqn{\rho_t} of these profiles lies close to \eqn{s_{0,t}} or
+\eqn{s_{1,t}}, and a prior on \eqn{\rho_t} instead of \eqn{\phi^{(1)}_t}
+underestimated the sensitivities by 0.05 to 0.15 (validation). With this
+prior the posterior of
 \eqn{\mathrm{logit}\,\phi^{(1)}_t} can have a long tail, so \code{baysesp()}
 uses \code{adapt_delta = 0.95} for this model.}
 
@@ -149,8 +154,9 @@ profiles enter \eqn{\pi} through \eqn{q_t}, whose posterior equals its prior.
 verified subject may differ from the disease status: the data estimate, for
 each profile with verified subjects, the proportion of positive reference
 results \eqn{\rho_t = s_{0,t} + (s_{1,t} - s_{0,t})\, \phi^{(1)}_t}, with
-\eqn{s_{d,t} = P(R = 1 \mid D = d, T = t)}, and \code{positive_prior} is the prior
-on \eqn{\rho_t} (Joseph et al., 1995). The accuracy of the reference
+\eqn{s_{d,t} = P(R = 1 \mid D = d, T = t)}; \code{positive_prior} stays the prior
+on \eqn{\phi^{(1)}_t}, and \eqn{\rho_t} lies between \eqn{s_{0,t}} and
+\eqn{s_{1,t}} (Joseph et al., 1995). The accuracy of the reference
 standard is not identified: it has fixed values or priors. When every
 subject is verified, \eqn{v_t = 1} has no parameter, and
 \code{verification = mnar()} is not allowed.

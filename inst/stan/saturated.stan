@@ -89,19 +89,13 @@ model {
   omega ~ dirichlet(frequency_concentration);
   for (a in 1:J1) {
     if (!complete) logit_v[a] ~ prior(verified_family, verified_params);
-    if (reference == 0) {
-      logit_phi1[a] ~ prior(prevalence_family, prevalence_params);
-    } else {
-      // the prior is on rho (parametrization (a)): change of variables to phi1
-      logit_phi1[a] ~ rho_prior(log_s0[verified_idx[a]], log1m_s1[verified_idx[a]],
-                                log_width[verified_idx[a]],
-                                prevalence_family, prevalence_params);
-    }
+    // the prior is on phi1 with any reference standard; rho = s0 + (s1 - s0) phi1
+    // follows, inside (s0, s1)
+    logit_phi1[a] ~ prior(prevalence_family, prevalence_params);
   }
   for (b in 1:J0) logit_q[b] ~ prior(q_family[b], q_params[b]);
   for (i in 1:n_beta) beta[i] ~ prior(beta_family, beta_params);
-  // priors on the reference; with the prior on rho, rho_prior() adds the term
-  // sum_t log(s1_t - s0_t) of parametrization (a) (specification, Proposition 13.1)
+  // priors on the reference
 #include include/reference_prior.stan
 
   // likelihood: multinomial over profiles and independent binomials

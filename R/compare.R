@@ -445,14 +445,15 @@ exact_loo <- function(fit, cells, verified_prior) {
   a <- rep_len(model@frequency_prior@concentration, length(N))
   frequency <- log(a + N - 1) - log(sum(a) + sum(N) - 1)
   verified <- n1 + n0
-  # with fixed values of the reference accuracy, rho lies in [1 - Sp_R, Se_R]
+  # with fixed values of the reference accuracy, rho = c0 + w phi1 with
+  # c0 = 1 - Sp_R and w = Se_R + Sp_R - 1; positive_prior is on phi1
   ref <- model@reference
-  range <- if (S7::S7_inherits(ref, perfect)) c(0, 1) else
-    c(1 - ref@specificity, ref@sensitivity)
+  layer <- if (S7::S7_inherits(ref, perfect)) c(0, 1) else
+    c(1 - ref@specificity, ref@sensitivity + ref@specificity - 1)
   # log predictive of one success (or failure) given the others
-  term <- function(prior, s, f, success, range = c(0, 1)) {
-    log_marginal(prior, s, f, range) -
-      log_marginal(prior, s - success, f - (1 - success), range)
+  term <- function(prior, s, f, success, layer = c(0, 1)) {
+    log_marginal(prior, s, f, layer) -
+      log_marginal(prior, s - success, f - (1 - success), layer)
   }
   # the verification of a verified subject; none with every subject verified
   verify <- function(j) {
@@ -463,53 +464,50 @@ exact_loo <- function(fit, cells, verified_prior) {
     v <- verified_prior
     p <- model@positive_prior
     frequency[j] + switch(cells$cell[i],
-      positive = verify(j) + term(p, n1[j], n0[j], 1, range),
-      negative = verify(j) + term(p, n1[j], n0[j], 0, range),
+      positive = verify(j) + term(p, n1[j], n0[j], 1, layer),
+      negative = verify(j) + term(p, n1[j], n0[j], 0, layer),
       unverified = if (verified[j] > 0L) term(v, verified[j], u[j], 0) else 0)
   }, numeric(1))
 }
 
-# log of the integral of p^s (1 - p)^f over p in `range` under a prior on a
-# probability: closed form for a Beta prior, numerical integration on the logit
-# scale otherwise. The constant of the prior on `range` cancels in the ratios
-# used by exact_loo().
-log_marginal <- function(prior, s, f, range = c(0, 1)) {
-  if (prior@family == "beta") {
-    a <- prior@shape1 + s
-    b <- prior@shape2 + f
-    out <- lbeta(a, b) - lbeta(prior@shape1, prior@shape2)
-    if (all(range == c(0, 1))) return(out)
-    return(out + log_beta_interval(range[1], range[2], a, b))
+# log of the integral of rho^s (1 - rho)^f, with rho = c0 + w p and
+# layer = c(c0, w), under a prior on the probability p: closed form for a Beta
+# prior when rho = p, numerical integration on the logit scale of p otherwise.
+# The constant of the prior cancels in the ratios used by exact_loo().
+log_marginal <- function(prior, s, f, layer = c(0, 1)) {
+  if (prior@family == "beta" && all(layer == c(0, 1))) {
+    return(lbeta(prior@shape1 + s, prior@shape2 + f) - lbeta(prior@shape1, prior@shape2))
   }
-  if (s + f == 0 && all(range == c(0, 1))) return(0)
-  lo <- stats::qlogis(range[1])
-  hi <- stats::qlogis(range[2])
-  p <- logit_posterior(prior, s, f, lo, hi)
+  if (s + f == 0) return(0)
+  p <- logit_posterior(prior, s, f, layer)
   f_int <- function(x) exp(p$log_density(x) - p$top)
   # three pieces, so that a sharp peak is not missed
-  cuts <- sort(c(lo, hi, pmin(pmax(p$mode + c(-10, 10) * p$sd, lo), hi)))
+  cuts <- c(-Inf, p$mode + c(-10, 10) * p$sd, Inf)
   total <- sum(vapply(1:3, function(i) {
-    if (cuts[i] >= cuts[i + 1L]) return(0)
     stats::integrate(f_int, cuts[i], cuts[i + 1L], rel.tol = 1e-10)$value
   }, numeric(1)))
   log(total) + p$top
 }
 
-# Unnormalised log posterior on the logit scale of a probability with a prior
-# on its logit (normal or Student-t), after s successes and f failures, with
-# its mode, its value at the mode and a scale from the curvature there.
-logit_posterior <- function(prior, s, f, lo = -Inf, hi = Inf) {
+# Unnormalised log posterior on the logit scale x of a probability p, after s
+# successes and f failures of rho = c0 + w p (layer = c(c0, w)), with its mode,
+# its value at the mode and a scale from the curvature there.
+logit_posterior <- function(prior, s, f, layer = c(0, 1)) {
   log_prior <- switch(prior@family,
+    beta = function(x) prior@shape1 * stats::plogis(x, log.p = TRUE) +
+      prior@shape2 * stats::plogis(-x, log.p = TRUE) - lbeta(prior@shape1, prior@shape2),
     normal = function(x) stats::dnorm(x, prior@mean, prior@sd, log = TRUE),
     student = function(x) stats::dt((x - prior@location) / prior@scale, prior@df,
                                     log = TRUE) - log(prior@scale))
-  g <- function(x) s * stats::plogis(x, log.p = TRUE) +
-    f * stats::plogis(-x, log.p = TRUE) + log_prior(x)
-  # the mode within [lo, hi]: outside it, exp(g - top) would underflow on the range
-  interval <- c(max(-50, lo), min(50, hi))
-  mode <- stats::optimize(g, interval, maximum = TRUE)$maximum
-  ends <- interval[is.finite(interval)]
-  if (length(ends)) mode <- c(mode, ends)[which.max(g(c(mode, ends)))]
+  c0 <- layer[1]
+  w <- layer[2]
+  # log rho and log(1 - rho); on the log scale of p when rho = p
+  log_rho <- if (c0 == 0 && w == 1) function(x) stats::plogis(x, log.p = TRUE) else
+    function(x) log(c0 + w * stats::plogis(x))
+  log1m_rho <- if (c0 == 0 && w == 1) function(x) stats::plogis(-x, log.p = TRUE) else
+    function(x) log(1 - c0 - w + w * stats::plogis(-x))
+  g <- function(x) s * log_rho(x) + f * log1m_rho(x) + log_prior(x)
+  mode <- stats::optimize(g, c(-50, 50), maximum = TRUE)$maximum
   top <- g(mode)
   h <- 1e-3
   sd <- 1 / sqrt(max(-(g(mode + h) - 2 * top + g(mode - h)) / h^2, 1e-8))
@@ -656,18 +654,4 @@ reference_layer_draws <- function(fit, S, J) {
   }
   list(s1 = unname(m[, paste0("reference_positive[2,", seq_len(J), "]"), drop = FALSE]),
        s0 = unname(m[, paste0("reference_positive[1,", seq_len(J), "]"), drop = FALSE]))
-}
-
-# log P(lo < X < hi) for X ~ Beta(a, b), computed from the tails on the log
-# scale, so that it stays finite when the mass of X is far from the interval.
-log_beta_interval <- function(lo, hi, a, b) {
-  log_diff <- function(x, y) x + log(-expm1(y - x))   # log(e^x - e^y), x > y
-  if (hi <= a / (a + b)) {
-    return(log_diff(stats::pbeta(hi, a, b, log.p = TRUE), stats::pbeta(lo, a, b, log.p = TRUE)))
-  }
-  if (lo >= a / (a + b)) {
-    return(log_diff(stats::pbeta(lo, a, b, lower.tail = FALSE, log.p = TRUE),
-                    stats::pbeta(hi, a, b, lower.tail = FALSE, log.p = TRUE)))
-  }
-  log1p(-(stats::pbeta(lo, a, b) + stats::pbeta(hi, a, b, lower.tail = FALSE)))
 }

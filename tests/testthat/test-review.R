@@ -19,16 +19,18 @@ test_that("P1, P2: initial values have array dimensions and satisfy (R4)", {
   expect_identical(dim(c_level$z), 4L)
 })
 
-test_that("P4, P5: truncated marginal likelihoods stay finite", {
-  # mass of Beta(2, 900) far below the interval [0.05, 0.9]
-  direct <- log(stats::pbeta(0.9, 2, 900) - stats::pbeta(0.05, 2, 900))
-  expect_identical(direct, -Inf)
-  expect_true(is.finite(log_beta_interval(0.05, 0.9, 2, 900)))
-  expect_equal(log_beta_interval(0.2, 0.6, 3, 4),
-               log(stats::pbeta(0.6, 3, 4) - stats::pbeta(0.2, 3, 4)))
-  # logit prior with the unconstrained mode far outside the range
-  expect_true(is.finite(log_marginal(prior_normal(0, 1.5), 0, 3500, c(0.2, 0.85))))
-  expect_true(is.finite(log_marginal(prior_beta(0.5, 1), 1, 800, c(0.05, 0.9))))
+test_that("P4, P5: marginal likelihoods with a reference layer stay finite", {
+  # logit prior with the mode of rho far from the data, and Jeffreys with many failures
+  expect_true(is.finite(log_marginal(prior_normal(0, 1.5), 0, 3500, c(0.2, 0.65))))
+  expect_true(is.finite(log_marginal(prior_beta(0.5, 1), 1, 800, c(0.05, 0.85))))
+  # rho = c0 + w p with the prior on p, against a direct integral on p
+  for (prior in list(prior_beta(0.5, 1), prior_normal(-1, 1.5))) {
+    density <- if (prior@family == "beta") function(p) dbeta(p, 0.5, 0.5) else
+      function(p) dnorm(qlogis(p), -1, 1.5) / (p * (1 - p))
+    direct <- integrate(function(p) (0.03 + 0.87 * p)^4 * (0.10 + 0.87 * (1 - p))^60 * density(p),
+                        0, 1, rel.tol = 1e-10)$value
+    expect_equal(log_marginal(prior, 4, 60, c(0.03, 0.87)), log(direct), tolerance = 1e-6)
+  }
 })
 
 test_that("P8: with complete verification there are no unverified cells and v = 1", {
@@ -144,12 +146,6 @@ test_that("P10: the beta prior on the logit scale stays finite far in the tails"
   p <- stats::plogis(x[2:3])
   expect_equal(lp[2:3], stats::dbeta(p, 0.5, 0.5, log = TRUE) + log(p) + log(1 - p),
                tolerance = 1e-8)
-})
-
-test_that("P18: the prior of the reference accuracy is truncated to Se + Sp > 1", {
-  # uniform priors: the marginal of Se_R under Se_R + Sp_R > 1 is Beta(2, 1)
-  expect_equal(truncated_summary(prior_beta(0.5, 2), prior_beta(0.5, 2), 0.95),
-               c(2 / 3, sqrt(0.5), sqrt(0.025), sqrt(0.975)), tolerance = 1e-6)
 })
 
 # log_prob and its gradient of saturated.stan at given constrained values.

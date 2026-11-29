@@ -22,16 +22,11 @@ prior_only_means <- function(reference) {
        fit = fit)
 }
 
-# Importance sampling: draws of (s1, s0) from the priors as given, weighted by
-# prod_t (s1_t - s0_t), the factor that parametrization (a) adds with a uniform
-# prior on rho (specification, Proposition 9.9, profile by profile).
-weighted_means <- function(s1, s0) {
-  w <- apply(s1 - s0, 1, prod)
-  w[!is.finite(w) | apply(s1 <= s0, 1, any)] <- 0
-  list(s0 = colSums(w * s0) / sum(w), s1 = colSums(w * s1) / sum(w))
-}
+# Means of s1 and s0 by profile from draws of the priors as given: the prior
+# on phi1 adds no factor to the prior of the reference.
+prior_means <- function(s1, s0) list(s0 = colMeans(s0), s1 = colMeans(s1))
 
-test_that("level B, prior only: the prior of parametrization (a) with mu1 > mu0, gamma1 >= gamma0", {
+test_that("level B, prior only: the priors given with mu1 > mu0, gamma1 >= gamma0", {
   skip_on_cran()
   out <- prior_only_means(imperfect(sensitivity_prior = prior_beta(0.9, 20),
                                     specificity_prior = prior_beta(0.95, 40),
@@ -46,7 +41,7 @@ test_that("level B, prior only: the prior of parametrization (a) with mu1 > mu0,
   ok <- mu1 > mu0 & g1[, 1] >= g0[, 1] & g1[, 2] >= g0[, 2]
   s1 <- stats::plogis(mu1 + g1 %*% t(profiles2))[ok, ]
   s0 <- stats::plogis(mu0 + g0 %*% t(profiles2))[ok, ]
-  e <- weighted_means(s1, s0)
+  e <- prior_means(s1, s0)
   expect_lt(max(abs(out$s1 - e$s1)), 0.01)
   expect_lt(max(abs(out$s0 - e$s0)), 0.005)
   expect_identical(rstan::get_num_divergent(out$fit@stan_fit), 0L)
@@ -68,7 +63,7 @@ test_that("level C, prior only: hierarchical prior with the truncation Sp_t > 1 
   # logit Sp ~ N(m0, tau0^2) truncated to (-logit Se, Inf), by inversion
   lo <- stats::pnorm((-logit_se - m0) / tau0)
   logit_sp <- m0 + tau0 * stats::qnorm(lo + (1 - lo) * matrix(stats::runif(4 * n), n))
-  e <- weighted_means(stats::plogis(logit_se), 1 - stats::plogis(logit_sp))
+  e <- prior_means(stats::plogis(logit_se), 1 - stats::plogis(logit_sp))
   expect_lt(max(abs(out$s1 - e$s1)), 0.01)
   expect_lt(max(abs(out$s0 - e$s0)), 0.005)
   expect_true(all(out$s1 > out$s0))

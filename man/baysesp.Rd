@@ -62,7 +62,10 @@ method of \code{cmdstanr} when \code{backend} is \code{"cmdstanr"} (for example
 \code{parallel_chains}, or \code{adapt_delta}). With \code{\link[=saturated]{saturated()}} the target
 acceptance rate \code{adapt_delta} is 0.95 unless given here, instead of the
 Stan default 0.8: see the \code{positive_prior} argument of
-\code{\link[=saturated]{saturated()}}. Do not repeat \code{chains},
+\code{\link[=saturated]{saturated()}}. With \code{reference = imperfect(dependence = "test")} or
+\code{imperfect(dependence = "profile")} it is 0.99 for every model, since the
+layer of the reference standard otherwise gives divergent transitions; the
+fit takes about 1.5 to 3 times longer. Do not repeat \code{chains},
 \code{iter_warmup}, \code{iter_sampling} or \code{seed}, which \code{baysesp()} already passes to
 the backend.}
 }

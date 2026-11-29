@@ -618,10 +618,13 @@ plot.model_comparison <- function(x, ...) {
   label <- function(m) sprintf("%s\n(p = %.2f)", m, p[m])
   d$model <- factor(label(d$model), levels = label(x$table$model))
   d$profile <- factor(d$profile, levels = rev(unique(d$profile)))
+  # observed counts first, as hollow circles, then the replicated intervals on
+  # top: an interval that covers the observed count is seen crossing its circle
   ggplot2::ggplot(d, ggplot2::aes(y = .data$profile)) +
+    ggplot2::geom_point(ggplot2::aes(x = .data$observed, colour = "observed"),
+                        shape = 21, fill = "white", size = 3.5, stroke = 1.2) +
     ggplot2::geom_linerange(ggplot2::aes(xmin = .data$lower, xmax = .data$upper,
-                                         colour = "replicated"), linewidth = 1.5) +
-    ggplot2::geom_point(ggplot2::aes(x = .data$observed, colour = "observed"), size = 2) +
+                                         colour = "replicated"), linewidth = 1) +
     ggplot2::scale_colour_manual(values = c(replicated = colours[["posterior"]],
                                             observed = colours[["prior"]]), name = NULL) +
     ggplot2::scale_x_sqrt(guide = ggplot2::guide_axis(check.overlap = TRUE)) +

@@ -37,6 +37,17 @@ test_that("elicit_beta rejects impossible requests", {
   expect_error(elicit_beta(mean = 0.5, upper = 0.4), "`upper`")
   expect_error(elicit_beta(mean = 1.5, upper = 0.4), "`mean`")
   expect_error(elicit_beta(mean = 0.5, upper = 0.6, prob = 0.3), "`prob`")
+  expect_error(elicit_beta(mean = 0.5), "exactly one")
+  expect_error(elicit_beta(mean = 0.5, upper = 0.6, lower = 0.4), "exactly one")
+  expect_error(elicit_beta(mean = 0.5, lower = 0.6), "`lower`")
+})
+
+test_that("elicit_beta matches the requested lower quantile", {
+  p <- elicit_beta(mean = 0.90, lower = 0.82)
+  expect_equal(p@mean, 0.90)
+  expect_equal(stats::pbeta(0.82, p@shape1, p@shape2, lower.tail = FALSE), 0.95,
+               tolerance = 1e-6)
+  expect_gt(p@shape2, 0.5)
 })
 
 test_that("prior_normal, prior_student and prior_dirichlet validate their parameters", {

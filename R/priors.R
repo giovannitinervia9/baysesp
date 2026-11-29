@@ -92,13 +92,16 @@ prior_beta <- S7::new_class(
   }
 )
 
-#' Beta prior elicited from a mean and a plausible upper value
+#' Beta prior elicited from a mean and a plausible upper or lower value
 #'
 #' Builds a [prior_beta()] from two simple statements about a probability:
-#' its most plausible value (`mean`) and a value that it is unlikely to exceed
-#' (`upper`), in the sense that `P(X <= upper) = prob`. For example, "the
-#' proportion of diseased among never-verified subjects is about 0.5% and
-#' almost certainly below 1.5%" is `elicit_beta(mean = 0.005, upper = 0.015)`.
+#' its most plausible value (`mean`) and either a value that it is unlikely to
+#' exceed (`upper`, in the sense that `P(X <= upper) = prob`) or a value that it
+#' is unlikely to fall below (`lower`, `P(X >= lower) = prob`). For example,
+#' "the proportion of diseased among never-verified subjects is about 0.5% and
+#' almost certainly below 1.5%" is `elicit_beta(mean = 0.005, upper = 0.015)`,
+#' and "the sensitivity of the reference standard is about 0.90 and almost
+#' certainly above 0.82" is `elicit_beta(mean = 0.90, lower = 0.82)`.
 #'
 #' The probability `P(X <= upper)` of a Beta distribution with a given mean is
 #' not monotone in the precision: there are usually two solutions, a U-shaped
@@ -107,18 +110,33 @@ prior_beta <- S7::new_class(
 #'
 #' @param mean Most plausible value: a single number in (0, 1). No default.
 #' @param upper Plausible upper value: a single number greater than `mean` and
-#'   lower than 1. No default.
-#' @param prob Probability that the value is below `upper`: a single number in
-#'   (0.5, 1). Default 0.95.
+#'   lower than 1. Give either `upper` or `lower`, not both.
+#' @param lower Plausible lower value: a single number lower than `mean` and
+#'   greater than 0. Give either `upper` or `lower`, not both.
+#' @param prob Probability that the value is below `upper` (or above `lower`):
+#'   a single number in (0.5, 1). Default 0.95.
 #' @return An object of class `prior_beta`.
 #' @examples
 #' p <- elicit_beta(mean = 0.005, upper = 0.015)
 #' p
 #' stats::pbeta(0.015, p@shape1, p@shape2)
 #' @export
-elicit_beta <- function(mean, upper, prob = 0.95) {
+elicit_beta <- function(mean, upper, lower, prob = 0.95) {
   if (!is_scalar_number(mean) || mean <= 0 || mean >= 1) {
     stop("`mean` must be a single number in (0, 1).", call. = FALSE)
+  }
+  if (missing(upper) == missing(lower)) {
+    stop("Give exactly one of `upper` and `lower`.", call. = FALSE)
+  }
+  if (!missing(lower)) {
+    if (!is_scalar_number(lower) || lower >= mean || lower <= 0) {
+      stop("`lower` must be a single number lower than `mean` and greater than 0.",
+           call. = FALSE)
+    }
+    # X >= lower with probability prob  <=>  1 - X <= 1 - lower, and 1 - X is
+    # Beta with mean 1 - mean and the same precision.
+    flipped <- elicit_beta(mean = 1 - mean, upper = 1 - lower, prob = prob)
+    return(prior_beta(mean = mean, precision = flipped@precision))
   }
   if (!is_scalar_number(upper) || upper <= mean || upper >= 1) {
     stop("`upper` must be a single number greater than `mean` and lower than 1.",

@@ -25,9 +25,9 @@ First release.
   values by profile, and `sensitivity_analysis(reference = )` with
   `reference_grid()` and `accuracy_bounds()` show how the results change with
   it.
-* Priors: `prior_beta()`, `elicit_beta()`, `prior_normal()`, `prior_student()`
-  and `prior_dirichlet()`; profiles that are never verified require an explicit
-  prior.
+* Priors: `prior_beta()`, `elicit_beta()` (from a mean and a plausible upper
+  or lower value), `prior_normal()`, `prior_student()` and `prior_dirichlet()`;
+  profiles that are never verified require an explicit prior.
 * Accuracy of single tests and of combination rules (`any_positive()`,
   `all_positive()`, `min_positive()`) with `test_accuracy()` and
   `rule_accuracy()`; comparisons between tests with `compare_tests()` and

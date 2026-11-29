@@ -2,28 +2,34 @@
 % Please edit documentation in R/priors.R
 \name{elicit_beta}
 \alias{elicit_beta}
-\title{Beta prior elicited from a mean and a plausible upper value}
+\title{Beta prior elicited from a mean and a plausible upper or lower value}
 \usage{
-elicit_beta(mean, upper, prob = 0.95)
+elicit_beta(mean, upper, lower, prob = 0.95)
 }
 \arguments{
 \item{mean}{Most plausible value: a single number in (0, 1). No default.}
 
 \item{upper}{Plausible upper value: a single number greater than \code{mean} and
-lower than 1. No default.}
+lower than 1. Give either \code{upper} or \code{lower}, not both.}
 
-\item{prob}{Probability that the value is below \code{upper}: a single number in
-(0.5, 1). Default 0.95.}
+\item{lower}{Plausible lower value: a single number lower than \code{mean} and
+greater than 0. Give either \code{upper} or \code{lower}, not both.}
+
+\item{prob}{Probability that the value is below \code{upper} (or above \code{lower}):
+a single number in (0.5, 1). Default 0.95.}
 }
 \value{
 An object of class \code{prior_beta}.
 }
 \description{
 Builds a \code{\link[=prior_beta]{prior_beta()}} from two simple statements about a probability:
-its most plausible value (\code{mean}) and a value that it is unlikely to exceed
-(\code{upper}), in the sense that \code{P(X <= upper) = prob}. For example, "the
-proportion of diseased among never-verified subjects is about 0.5\% and
-almost certainly below 1.5\%" is \code{elicit_beta(mean = 0.005, upper = 0.015)}.
+its most plausible value (\code{mean}) and either a value that it is unlikely to
+exceed (\code{upper}, in the sense that \code{P(X <= upper) = prob}) or a value that it
+is unlikely to fall below (\code{lower}, \code{P(X >= lower) = prob}). For example,
+"the proportion of diseased among never-verified subjects is about 0.5\% and
+almost certainly below 1.5\%" is \code{elicit_beta(mean = 0.005, upper = 0.015)},
+and "the sensitivity of the reference standard is about 0.90 and almost
+certainly above 0.82" is \code{elicit_beta(mean = 0.90, lower = 0.82)}.
 }
 \details{
 The probability \code{P(X <= upper)} of a Beta distribution with a given mean is

@@ -278,14 +278,21 @@ reference_scenarios <- function(fit, t, reference) {
     }
     rows <- which(keep)
     width <- se[keep] + sp[keep] - 1
-    phi1 <- pmin(pmax((rho[keep, , drop = FALSE] - 1 + sp[keep]) / width, 0), 1)
-    phi1[, never] <- 0
     k <- NA_real_
     v <- !never
-    inner <- function(p) pmin(pmax(p, 1e-12), 1 - 1e-12)
-    log_ratio <- rowSums(prior_log_density(prior, inner(phi1[, v, drop = FALSE])) -
-                           prior_log_density(prior, inner(rho[rows, v, drop = FALSE]))) -
-      sum(v) * log(width)
+    if (all(se[keep] == 1 & sp[keep] == 1)) {
+      # perfect reference: phi1 = rho exactly and all weights are equal; computing
+      # (rho - 1 + sp) / width would leave rounding noise that PSIS would weight
+      phi1 <- rho[keep, , drop = FALSE]
+      log_ratio <- rep(0, length(rows))
+    } else {
+      phi1 <- pmin(pmax((rho[keep, , drop = FALSE] - 1 + sp[keep]) / width, 0), 1)
+      inner <- function(p) pmin(pmax(p, 1e-12), 1 - 1e-12)
+      log_ratio <- rowSums(prior_log_density(prior, inner(phi1[, v, drop = FALSE])) -
+                             prior_log_density(prior, inner(rho[rows, v, drop = FALSE]))) -
+        sum(v) * log(width)
+    }
+    phi1[, never] <- 0
     # equal weights (a perfect reference, or identical draws): nothing to weight
     if (length(rows) > 1L && diff(range(log_ratio)) > 1e-12) {
       ps <- suppressWarnings(loo::psis(log_ratio, r_eff = 1))

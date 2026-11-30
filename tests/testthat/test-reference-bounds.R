@@ -96,6 +96,18 @@ test_that("incompatible intervals are reported", {
   expect_error(accuracy_bounds(fit, reference_sensitivity = c(0.9, 0.8)), "interval")
 })
 
+test_that("sensitivity_analysis() with a perfect reference does not weight the draws", {
+  # draws that differ: (rho - 1 + 1) / 1 would leave rounding noise in the weights
+  fit <- constant_fit(screen$omega, screen$v, screen$rho, n = 200)
+  set.seed(1)
+  phi <- posterior::as_draws_array(fit@draws)
+  for (j in 2:4) phi[, , paste0("phi1[", j, "]")] <- stats::runif(200, 1e-6, 1e-3)
+  fit@draws <- phi
+  sa <- expect_no_warning(sensitivity_analysis(fit, reference = perfect()))
+  expect_true(all(is.na(sa$pareto_k)))
+  expect_equal(sa$discarded, rep(0, nrow(sa)))
+})
+
 test_that("sensitivity_analysis(reference =) applies the chain without a new fit", {
   fit <- constant_fit(c(0.70, 0.12, 0.10, 0.08), rep(1, 4), c(0.05, 0.40, 0.30, 0.85))
   grid <- reference_grid(sensitivity = c(0.85, 1), specificity = c(0.95, 1))

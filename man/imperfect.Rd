@@ -112,6 +112,26 @@ subjects with profile \eqn{t}. The accuracy of the reference standard is
 therefore not identified: what is concluded about it comes from the fixed
 values or from the priors, which are required and have no default
 (Gustafson, 2015).
+
+How much the data still restrict the model depends on \code{dependence}. A
+reference accuracy is compatible with the data only if
+\eqn{s_{0,t} \le \rho_t \le s_{1,t}} in every verified profile. With
+\code{"profile"} each profile has its own \eqn{s_{1,t}} and \eqn{s_{0,t}}, so
+for any proportion of diseased \eqn{\phi^{(1)}_t} in \eqn{[0, 1]} there is
+a reference accuracy that reproduces \eqn{\rho_t}: the data give no
+information on the accuracy in each profile, and the prevalence,
+sensitivities, specificities and predictive values follow entirely from
+\code{sensitivity_prior}, \code{specificity_prior} and \code{heterogeneity_prior}. With
+\code{"test"} the inequalities above restrict \eqn{\mu_d} and
+\eqn{\gamma_{d,k}}, but only weakly, especially when the tests are close to
+conditionally independent given disease: the log odds of disease given the
+profile are then additive in the test results, so a reference standard
+whose accuracy changes additively with the tests can reproduce the data
+almost as well as the disease does. In that case \code{dependence_prior} and the
+priors on the reference accuracy are decisive. With a single test (\eqn{K = 1})
+the two levels coincide. Comparing prior and posterior with
+\code{\link[=prior_posterior]{prior_posterior()}} and refitting with different priors shows how much the
+results depend on them.
 }
 \examples{
 imperfect(sensitivity = 0.90, specificity = 0.98)

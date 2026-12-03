@@ -3,7 +3,7 @@
 \docType{package}
 \name{baysesp-package}
 \alias{baysesp-package}
-\title{Bayesian Accuracy of Multiple Diagnostic Tests under Partial Verification}
+\title{Bayesian Diagnostic Accuracy under Partial Verification and Imperfect Reference}
 \description{
 \code{{baysesp}} estimates the sensitivity, specificity and predictive values of one
 or more binary diagnostic tests performed on the same subjects, when the

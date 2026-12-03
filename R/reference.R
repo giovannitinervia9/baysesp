@@ -102,6 +102,26 @@ S7::method(print_generic, perfect) <- function(x, ...) {
 #' values or from the priors, which are required and have no default
 #' (Gustafson, 2015).
 #'
+#' How much the data still restrict the model depends on `dependence`. A
+#' reference accuracy is compatible with the data only if
+#' \eqn{s_{0,t} \le \rho_t \le s_{1,t}} in every verified profile. With
+#' `"profile"` each profile has its own \eqn{s_{1,t}} and \eqn{s_{0,t}}, so
+#' for any proportion of diseased \eqn{\phi^{(1)}_t} in \eqn{[0, 1]} there is
+#' a reference accuracy that reproduces \eqn{\rho_t}: the data give no
+#' information on the accuracy in each profile, and the prevalence,
+#' sensitivities, specificities and predictive values follow entirely from
+#' `sensitivity_prior`, `specificity_prior` and `heterogeneity_prior`. With
+#' `"test"` the inequalities above restrict \eqn{\mu_d} and
+#' \eqn{\gamma_{d,k}}, but only weakly, especially when the tests are close to
+#' conditionally independent given disease: the log odds of disease given the
+#' profile are then additive in the test results, so a reference standard
+#' whose accuracy changes additively with the tests can reproduce the data
+#' almost as well as the disease does. In that case `dependence_prior` and the
+#' priors on the reference accuracy are decisive. With a single test (\eqn{K = 1})
+#' the two levels coincide. Comparing prior and posterior with
+#' [prior_posterior()] and refitting with different priors shows how much the
+#' results depend on them.
+#'
 #' @param sensitivity,specificity Known sensitivity and specificity of the
 #'   reference standard: two single numbers in (0, 1] with
 #'   `sensitivity + specificity > 1`. With both equal to 1 the model fitted

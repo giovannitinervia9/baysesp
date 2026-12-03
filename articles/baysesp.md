@@ -422,8 +422,8 @@ Here are the arguments of
 - `backend`: the Stan interface used to run the sampler, either
   `"rstan"` (the default, which uses the Stan programs compiled when
   [baysesp](https://github.com/giovannitinervia9/baysesp) is installed)
-  or `"cmdstanr"` (which needs `{cmdstanr}` and CmdStan, and compiles
-  the programs at first use);
+  or `"cmdstanr"` (which needs [cmdstanr](https://mc-stan.org/cmdstanr/)
+  and CmdStan, and compiles the programs at first use);
 - `chains`: the number of independent Markov chains (default 4);
 - `iter_warmup`: the number of warmup iterations per chain used to tune
   the sampler and discarded (default 1000);
@@ -2566,7 +2566,16 @@ In both tables every row has `identified = FALSE`: in
 [`model = saturated()`](https://giovannitinervia9.github.io/baysesp/reference/saturated.html),
 profile-specific reference accuracies are not identified by the data and
 reflect the priors combined with the observed proportions of positive
-reference results.
+reference results. With `dependence = "profile"` the data give no
+information on the reference accuracy in each profile, so the prevalence
+and the accuracy of every test follow entirely from the priors. With
+`dependence = "test"` the data restrict the reference accuracy only
+weakly, especially when the tests are close to conditionally independent
+given disease, and `dependence_prior` largely decides the results. In
+both cases it is worth comparing prior and posterior with
+[`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.html)
+and refitting with different priors to see how much the conclusions
+change.
 
 Everything introduced here for
 [`reference = imperfect()`](https://giovannitinervia9.github.io/baysesp/reference/imperfect.html)—fixed
@@ -3763,16 +3772,16 @@ comparison
 #>  model           elpd_loo se_loo elpd_diff se_diff p_loo
 #>  random_effects -18138.84 144.17      0.00    0.00 17.92
 #>  order_2        -18140.27 144.21     -1.43    1.20 19.69
-#>  order_2_mnar   -18141.28 144.26     -2.44    1.38 20.25
+#>  order_2_mnar   -18141.29 144.25     -2.45    1.39 20.29
 #>  saturated      -18142.39 144.22     -3.55    1.19 21.97
 #>  independence   -18188.08 144.72    -49.24   10.95 14.04
 #> 
 #> Reliability of the estimates and fit to the data
 #> 
 #>  model          loo_method high_k elpd_waic p_waic ppc_pvalue
-#>  random_effects psis            0 -18138.82  17.90       0.61
+#>  random_effects psis            0 -18138.82  17.90       0.62
 #>  order_2        psis            0 -18140.24  19.66       0.56
-#>  order_2_mnar   psis            0 -18141.26  20.23       0.51
+#>  order_2_mnar   psis            0 -18141.27  20.27       0.52
 #>  saturated      exact           - -18142.40  21.98       0.48
 #>  independence   psis            0 -18188.06  14.03       0.00
 #> 
@@ -3899,7 +3908,7 @@ each model reproduces the observed counts:
 
 In the output, `random_effects`—the model that simulated `d3`—ranks
 first (`elpd_loo` -18138.84). Both `order_2` (`elpd_diff` -1.43,
-`se_diff` 1.20) and `order_2_mnar` (-2.44, `se_diff` 1.38) predict
+`se_diff` 1.20) and `order_2_mnar` (-2.45, `se_diff` 1.39) predict
 essentially as well. `saturated` is 3.55 lower (`se_diff` 1.19), more
 than twice `se_diff`: it reproduces the table just as well but uses more
 parameters (`p_loo` 21.97 versus 17.92), and here the extra parameters
@@ -3910,7 +3919,7 @@ the parsimony of the structured models rather than misfit of
 `independence` is clearly worse, trailing by 49.24 (`se_diff` 10.95).
 Across the models estimated by PSIS, `high_k` is 0 so no refits were
 needed, `elpd_waic` agrees closely with `elpd_loo` for all five models,
-and `ppc_pvalue` lies between 0.48 and 0.61 for four models but drops to
+and `ppc_pvalue` lies between 0.48 and 0.62 for four models but drops to
 0.00 for `independence`: conditional independence fails to reproduce the
 observed table. Allowing verification to depend on the disease
 (`order_2_mnar`) does not improve predictions, though this does not

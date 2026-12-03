@@ -167,6 +167,25 @@ subjects with profile \(t\). The accuracy of the reference standard is
 therefore not identified: what is concluded about it comes from the fixed
 values or from the priors, which are required and have no default
 (Gustafson, 2015).</p>
+<p>How much the data still restrict the model depends on <code>dependence</code>. A
+reference accuracy is compatible with the data only if
+\(s_{0,t} \le \rho_t \le s_{1,t}\) in every verified profile. With
+<code>"profile"</code> each profile has its own \(s_{1,t}\) and \(s_{0,t}\), so
+for any proportion of diseased \(\phi^{(1)}_t\) in \([0, 1]\) there is
+a reference accuracy that reproduces \(\rho_t\): the data give no
+information on the accuracy in each profile, and the prevalence,
+sensitivities, specificities and predictive values follow entirely from
+<code>sensitivity_prior</code>, <code>specificity_prior</code> and <code>heterogeneity_prior</code>. With
+<code>"test"</code> the inequalities above restrict \(\mu_d\) and
+\(\gamma_{d,k}\), but only weakly, especially when the tests are close to
+conditionally independent given disease: the log odds of disease given the
+profile are then additive in the test results, so a reference standard
+whose accuracy changes additively with the tests can reproduce the data
+almost as well as the disease does. In that case <code>dependence_prior</code> and the
+priors on the reference accuracy are decisive. With a single test (\(K = 1\))
+the two levels coincide. Comparing prior and posterior with
+<code><a href="prior_posterior.html">prior_posterior()</a></code> and refitting with different priors shows how much the
+results depend on them.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

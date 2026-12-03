@@ -14,7 +14,7 @@ First release.
 - [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
   fits the models in Stan, with the precompiled
   [rstan](https://mc-stan.org/rstan/) models by default or with
-  `{cmdstanr}`
+  [cmdstanr](https://mc-stan.org/cmdstanr/)
   ([`compile_models()`](https://giovannitinervia9.github.io/baysesp/reference/compile_models.md));
   [`update()`](https://rdrr.io/r/stats/update.html) refits with other
   settings.

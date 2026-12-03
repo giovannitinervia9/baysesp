@@ -136,6 +136,28 @@ therefore not identified: what is concluded about it comes from the
 fixed values or from the priors, which are required and have no default
 (Gustafson, 2015).
 
+How much the data still restrict the model depends on `dependence`. A
+reference accuracy is compatible with the data only if \\s\_{0,t} \le
+\rho_t \le s\_{1,t}\\ in every verified profile. With `"profile"` each
+profile has its own \\s\_{1,t}\\ and \\s\_{0,t}\\, so for any proportion
+of diseased \\\phi^{(1)}\_t\\ in \\\[0, 1\]\\ there is a reference
+accuracy that reproduces \\\rho_t\\: the data give no information on the
+accuracy in each profile, and the prevalence, sensitivities,
+specificities and predictive values follow entirely from
+`sensitivity_prior`, `specificity_prior` and `heterogeneity_prior`. With
+`"test"` the inequalities above restrict \\\mu_d\\ and
+\\\gamma\_{d,k}\\, but only weakly, especially when the tests are close
+to conditionally independent given disease: the log odds of disease
+given the profile are then additive in the test results, so a reference
+standard whose accuracy changes additively with the tests can reproduce
+the data almost as well as the disease does. In that case
+`dependence_prior` and the priors on the reference accuracy are
+decisive. With a single test (\\K = 1\\) the two levels coincide.
+Comparing prior and posterior with
+[`prior_posterior()`](https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.md)
+and refitting with different priors shows how much the results depend on
+them.
+
 ## References
 
 Dendukuri, N. and Joseph, L. (2001). Bayesian approaches to modeling the

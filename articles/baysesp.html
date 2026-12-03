@@ -514,7 +514,7 @@ is the default);</li>
 <code>backend</code>: the Stan interface used to run the sampler,
 either <code>"rstan"</code> (the default, which uses the Stan programs
 compiled when <a href="https://github.com/giovannitinervia9/baysesp" class="external-link">baysesp</a> is installed) or
-<code>"cmdstanr"</code> (which needs <code>{cmdstanr}</code> and
+<code>"cmdstanr"</code> (which needs <a href="https://mc-stan.org/cmdstanr/" class="external-link">cmdstanr</a> and
 CmdStan, and compiles the programs at first use);</li>
 <li>
 <code>chains</code>: the number of independent Markov chains
@@ -2424,7 +2424,16 @@ continues to report the marginal <code>Se[reference]</code> and
 <p>In both tables every row has <code>identified = FALSE</code>: in <a href="https://giovannitinervia9.github.io/baysesp/reference/saturated.html"><code>model = saturated()</code></a>,
 profile-specific reference accuracies are not identified by the data and
 reflect the priors combined with the observed proportions of positive
-reference results.</p>
+reference results. With <code>dependence = "profile"</code> the data
+give no information on the reference accuracy in each profile, so the
+prevalence and the accuracy of every test follow entirely from the
+priors. With <code>dependence = "test"</code> the data restrict the
+reference accuracy only weakly, especially when the tests are close to
+conditionally independent given disease, and
+<code>dependence_prior</code> largely decides the results. In both cases
+it is worth comparing prior and posterior with <a href="https://giovannitinervia9.github.io/baysesp/reference/prior_posterior.html"><code>prior_posterior()</code></a>
+and refitting with different priors to see how much the conclusions
+change.</p>
 <p>Everything introduced here for <a href="https://giovannitinervia9.github.io/baysesp/reference/imperfect.html"><code>reference = imperfect()</code></a>—fixed
 values, priors, all three dependence levels (<code>"none"</code>,
 <code>"test"</code>, and <code>"profile"</code>), and <a href="https://giovannitinervia9.github.io/baysesp/reference/reference_accuracy.html"><code>reference_accuracy()</code></a>—is
@@ -3488,16 +3497,16 @@ after setting <code>set.seed(1)</code>:</p>
 <span><span class="co">#&gt;  model           elpd_loo se_loo elpd_diff se_diff p_loo</span></span>
 <span><span class="co">#&gt;  random_effects -18138.84 144.17      0.00    0.00 17.92</span></span>
 <span><span class="co">#&gt;  order_2        -18140.27 144.21     -1.43    1.20 19.69</span></span>
-<span><span class="co">#&gt;  order_2_mnar   -18141.28 144.26     -2.44    1.38 20.25</span></span>
+<span><span class="co">#&gt;  order_2_mnar   -18141.29 144.25     -2.45    1.39 20.29</span></span>
 <span><span class="co">#&gt;  saturated      -18142.39 144.22     -3.55    1.19 21.97</span></span>
 <span><span class="co">#&gt;  independence   -18188.08 144.72    -49.24   10.95 14.04</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Reliability of the estimates and fit to the data</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  model          loo_method high_k elpd_waic p_waic ppc_pvalue</span></span>
-<span><span class="co">#&gt;  random_effects psis            0 -18138.82  17.90       0.61</span></span>
+<span><span class="co">#&gt;  random_effects psis            0 -18138.82  17.90       0.62</span></span>
 <span><span class="co">#&gt;  order_2        psis            0 -18140.24  19.66       0.56</span></span>
-<span><span class="co">#&gt;  order_2_mnar   psis            0 -18141.26  20.23       0.51</span></span>
+<span><span class="co">#&gt;  order_2_mnar   psis            0 -18141.27  20.27       0.52</span></span>
 <span><span class="co">#&gt;  saturated      exact           - -18142.40  21.98       0.48</span></span>
 <span><span class="co">#&gt;  independence   psis            0 -18188.06  14.03       0.00</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -3624,7 +3633,7 @@ the probability that a model is true.</li>
 <p>In the output, <code>random_effects</code>—the model that simulated
 <code>d3</code>—ranks first (<code>elpd_loo</code> -18138.84). Both
 <code>order_2</code> (<code>elpd_diff</code> -1.43, <code>se_diff</code>
-1.20) and <code>order_2_mnar</code> (-2.44, <code>se_diff</code> 1.38)
+1.20) and <code>order_2_mnar</code> (-2.45, <code>se_diff</code> 1.39)
 predict essentially as well. <code>saturated</code> is 3.55 lower
 (<code>se_diff</code> 1.19), more than twice <code>se_diff</code>: it
 reproduces the table just as well but uses more parameters
@@ -3636,7 +3645,7 @@ reflects the parsimony of the structured models rather than misfit of <a href="h
 (<code>se_diff</code> 10.95). Across the models estimated by PSIS,
 <code>high_k</code> is 0 so no refits were needed,
 <code>elpd_waic</code> agrees closely with <code>elpd_loo</code> for all
-five models, and <code>ppc_pvalue</code> lies between 0.48 and 0.61 for
+five models, and <code>ppc_pvalue</code> lies between 0.48 and 0.62 for
 four models but drops to 0.00 for <code>independence</code>: conditional
 independence fails to reproduce the observed table. Allowing
 verification to depend on the disease (<code>order_2_mnar</code>) does

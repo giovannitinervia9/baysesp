@@ -41,7 +41,8 @@ reference standard, it fits the classical analysis.
 - **Sensitivity analyses** over the parameters that are not identified,
   without fitting the model again, and prior-posterior comparisons.
 - Two Stan backends: [rstan](https://mc-stan.org/rstan/) (default,
-  models precompiled at installation) and `{cmdstanr}` (optional).
+  models precompiled at installation) and
+  [cmdstanr](https://mc-stan.org/cmdstanr/) (optional).
 
 ## Installation
 
@@ -57,8 +58,9 @@ remotes::install_github("giovannitinervia9/baysesp")
 
 Installing the package compiles its Stan models and takes a few minutes.
 
-To use the optional `{cmdstanr}` backend, install [`{cmdstanr}` and
-CmdStan](https://mc-stan.org/cmdstanr/) and compile the models once with
+To use the optional [cmdstanr](https://mc-stan.org/cmdstanr/) backend,
+install [`{cmdstanr}` and CmdStan](https://mc-stan.org/cmdstanr/) and
+compile the models once with
 [`compile_models()`](https://giovannitinervia9.github.io/baysesp/reference/compile_models.md):
 
 ``` r

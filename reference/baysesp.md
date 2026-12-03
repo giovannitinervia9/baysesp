@@ -100,9 +100,17 @@ baysesp(
   With `reference = imperfect(dependence = "test")` or
   `imperfect(dependence = "profile")` it is 0.99 for every model, since
   the layer of the reference standard otherwise gives divergent
-  transitions; the fit takes about 1.5 to 3 times longer. Do not repeat
-  `chains`, `iter_warmup`, `iter_sampling` or `seed`, which `baysesp()`
-  already passes to the backend.
+  transitions; the fit takes about 1.5 to 3 times longer. With
+  [`loglinear()`](https://giovannitinervia9.github.io/baysesp/reference/loglinear.md)
+  and
+  [`random_effects()`](https://giovannitinervia9.github.io/baysesp/reference/random_effects.md),
+  under `verification = mnar()` or with `reference = imperfect()`, the
+  chains start by default from the posterior means of a short fit of the
+  same model with `verification = mar()` and `reference = perfect()`,
+  which keeps them away from a mode with the disease labels exchanged;
+  an `init` given here replaces these values. Do not repeat `chains`,
+  `iter_warmup`, `iter_sampling` or `seed`, which `baysesp()` already
+  passes to the backend.
 
 ## Value
 

@@ -125,3 +125,32 @@ test_that("MNAR in the log-linear model: fit and refits at fixed odds ratios", {
   mar_acc <- test_accuracy(baysesp(d, loglinear(), seed = 19))
   expect_equal(sens$mean[sens$odds_ratio == 1], mar_acc$mean, tolerance = 0.02)
 })
+
+test_that("MNAR in the structured models: chains start from the MAR fit", {
+  skip_on_cran()
+  set.seed(20)
+  s <- simulate_study(n = 2000, prevalence = 0.15, sensitivity = c(0.8, 0.7),
+                      specificity = c(0.9, 0.95), verification_prob = c(0.2, 0.7, 0.7, 1),
+                      odds_ratio = exp(1))
+  d <- baysesp_data(s, c("T1", "T2"), "reference", "verified")
+  m <- loglinear(verification = mnar())
+  sdata <- model_data(m, d)
+  init <- structured_init(m, d, sdata, "loglinear", seed = 21)
+  first <- init(chain_id = 1)
+  expect_setequal(names(first), c("logit_prevalence", "eta0", "eta1", "alpha", "beta"))
+  # intercepts from the observed verification proportions (with 0.5 added), beta = 0,
+  # both moved by 0.1 * (chain_id - 2.5)
+  v <- sdata$n1 + sdata$n0
+  expect_equal(as.vector(first$alpha), qlogis((v + 0.5) / (v + sdata$u + 1)) - 0.15)
+  expect_equal(as.vector(first$beta), -0.15)
+  expect_true(all(is.finite(first$alpha)))           # profile (1,1) fully verified
+  # the prevalence from the MAR fit, with the right labels
+  expect_lt(abs(plogis(first$logit_prevalence + 0.15) - 0.15), 0.05)
+  # baysesp() uses it when no `init` is given, and keeps a user's `init`
+  fit <- baysesp(d, m, chains = 1, iter_warmup = 20, iter_sampling = 5, seed = 21) |>
+    suppressWarnings()
+  expect_equal(as.vector(rstan::get_inits(fit@stan_fit)[[1]]$beta), -0.15)
+  fit <- baysesp(d, m, chains = 1, iter_warmup = 20, iter_sampling = 5, seed = 21,
+                 init = list(list(beta = as.array(0.5)))) |> suppressWarnings()
+  expect_equal(as.vector(rstan::get_inits(fit@stan_fit)[[1]]$beta), 0.5)
+})

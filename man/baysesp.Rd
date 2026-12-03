@@ -65,7 +65,12 @@ Stan default 0.8: see the \code{positive_prior} argument of
 \code{\link[=saturated]{saturated()}}. With \code{reference = imperfect(dependence = "test")} or
 \code{imperfect(dependence = "profile")} it is 0.99 for every model, since the
 layer of the reference standard otherwise gives divergent transitions; the
-fit takes about 1.5 to 3 times longer. Do not repeat \code{chains},
+fit takes about 1.5 to 3 times longer. With \code{\link[=loglinear]{loglinear()}} and
+\code{\link[=random_effects]{random_effects()}}, under \code{verification = mnar()} or with
+\code{reference = imperfect()}, the chains start by default from the posterior
+means of a short fit of the same model with \code{verification = mar()} and
+\code{reference = perfect()}, which keeps them away from a mode with the disease
+labels exchanged; an \code{init} given here replaces these values. Do not repeat \code{chains},
 \code{iter_warmup}, \code{iter_sampling} or \code{seed}, which \code{baysesp()} already passes to
 the backend.}
 }

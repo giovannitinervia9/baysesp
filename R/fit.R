@@ -61,7 +61,12 @@ NULL
 #'   [saturated()]. With `reference = imperfect(dependence = "test")` or
 #'   `imperfect(dependence = "profile")` it is 0.99 for every model, since the
 #'   layer of the reference standard otherwise gives divergent transitions; the
-#'   fit takes about 1.5 to 3 times longer. Do not repeat `chains`,
+#'   fit takes about 1.5 to 3 times longer. With [loglinear()] and
+#'   [random_effects()], under `verification = mnar()` or with
+#'   `reference = imperfect()`, the chains start by default from the posterior
+#'   means of a short fit of the same model with `verification = mar()` and
+#'   `reference = perfect()`, which keeps them away from a mode with the disease
+#'   labels exchanged; an `init` given here replaces these values. Do not repeat `chains`,
 #'   `iter_warmup`, `iter_sampling` or `seed`, which `baysesp()` already passes to
 #'   the backend.
 #'
@@ -210,10 +215,15 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
   # Structured models with an imperfect reference are latent class models: the
   # posterior also has a mode with the disease labels exchanged, which (R4)
   # excludes, and a chain started near it stays at the boundary Se_R + Sp_R = 1.
-  # The chains start from the mode of the same model with a perfect reference,
-  # which has the right labels, and the reference from its priors. An `init`
-  # given by the user is kept.
-  if (!S7::S7_inherits(model, saturated) && isTRUE(sdata$reference >= 1L) &&
+  # Under MNAR, also with a perfect reference, the unverified subjects can be
+  # explained with the labels exchanged and a large negative beta: a mode with
+  # negligible mass where chains get stuck (Baker, 1995, log-linear model of
+  # order 1). The chains start from the mode of the same model with MAR
+  # verification and a perfect reference, which has the right labels, with the
+  # verification intercepts from the observed proportions, beta = 0 and the
+  # reference from its priors. An `init` given by the user is kept.
+  if (!S7::S7_inherits(model, saturated) &&
+      (isTRUE(sdata$reference >= 1L) || isTRUE(sdata$mnar == 1L)) &&
       is.null(dots$init) && !isTRUE(sdata$prior_only == 1L)) {
     dots$init <- structured_init(model, data, sdata, program, seed)
   }
@@ -511,20 +521,23 @@ core_draws <- function(fit) {
   )
 }
 
-# Initial values for a structured model with an imperfect reference, as a
-# function of the chain: the posterior means of a short fit of the same model
-# with a perfect reference, which has the right labels (rstan, also with
-# cmdstanr, since rstan is always installed), with the unconstrained
-# parameters moved by a small amount that differs between chains, and the
-# parameters of the reference from reference_init(). rstan::optimizing() would
-# be faster but fails on these programs (rstan 2.36).
+# Initial values for a structured model with an imperfect reference or MNAR
+# verification, as a function of the chain: the posterior means of a short fit
+# of the same model with MAR verification and a perfect reference, which has
+# the right labels (rstan, also with cmdstanr, since rstan is always
+# installed), with the unconstrained parameters moved by a small amount that
+# differs between chains. Under MNAR the intercepts alpha are the logits of the
+# observed verification proportions of the verified profiles (with 0.5 added to
+# the counts, so that they stay finite) and beta is 0; the parameters of the
+# reference come from reference_init(). rstan::optimizing() would be faster but
+# fails on these programs (rstan 2.36).
 structured_init <- function(model, data, sdata, program, seed) {
-  perfect_data <- utils::modifyList(sdata, list(reference = 0L))
+  pilot_data <- utils::modifyList(sdata, list(reference = 0L, mnar = 0L, n_beta = 0L))
   parameters <- switch(program,
-    loglinear = c("logit_prevalence", "eta0", "eta1", "alpha", "beta"),
-    random_effects = c("logit_prevalence", "m", "b_head", "b_tail", "alpha", "beta"))
+    loglinear = c("logit_prevalence", "eta0", "eta1"),
+    random_effects = c("logit_prevalence", "m", "b_head", "b_tail"))
   pilot <- suppressWarnings(rstan::sampling(
-    stanmodels[[program]], data = perfect_data, pars = parameters, chains = 1,
+    stanmodels[[program]], data = pilot_data, pars = parameters, chains = 1,
     iter = 300, warmup = 250, seed = seed, refresh = 0))
   draws <- rstan::extract(pilot, pars = parameters)
   # posterior means with the dimensions of each variable: a vector of length 1
@@ -535,9 +548,17 @@ structured_init <- function(model, data, sdata, program, seed) {
     apply(x, seq_along(dim(x))[-1], mean)
   })
   start <- start[lengths(start) > 0L]
+  if (isTRUE(sdata$mnar == 1L)) {
+    verified <- sdata$n1 + sdata$n0
+    keep <- verified > 0L
+    start$alpha <- as.array(stats::qlogis((verified[keep] + 0.5) /
+                                            (verified[keep] + sdata$u[keep] + 1)))
+    if (sdata$n_beta > 0L) start$beta <- as.array(rep(0, sdata$n_beta))
+  }
   unconstrained <- intersect(names(start), c("logit_prevalence", "eta0", "eta1", "m",
                                              "alpha", "beta"))
-  reference <- reference_init(model@reference, sdata$K, nrow(data@profiles))
+  reference <- if (isTRUE(sdata$reference >= 1L))
+    reference_init(model@reference, sdata$K, nrow(data@profiles))
   function(chain_id = 1) {
     for (p in unconstrained) start[[p]] <- start[[p]] + 0.1 * (chain_id - 2.5)
     c(start, reference)

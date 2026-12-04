@@ -63,6 +63,7 @@ they share \(Z\). The model needs at least two tests.</p>
 <span>  specificity_prior <span class="op">=</span> <span class="fu"><a href="prior_beta.html">prior_beta</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">2</span><span class="op">)</span>,</span>
 <span>  loadings_prior <span class="op">=</span> <span class="fu"><a href="prior_normal.html">prior_normal</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,</span>
 <span>  positive_loadings <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  quad_nodes <span class="op">=</span> <span class="fl">32L</span>,</span>
 <span>  verification <span class="op">=</span> <span class="fu"><a href="mar.html">mar</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  reference <span class="op">=</span> <span class="fu"><a href="perfect.html">perfect</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -107,6 +108,17 @@ can make the sampler unreliable. See Details for why a constraint is
 needed and how the two options behave.</p></dd>
 
 
+<dt id="arg-quad-nodes">quad_nodes<a class="anchor" aria-label="anchor" href="#arg-quad-nodes"></a></dt>
+<dd><p>Number \(Q\) of Gauss-Hermite nodes used to integrate
+out \(Z\) in the profile probabilities \(\theta_{d,t}\): a single
+whole number, at least 2. Default <code>32</code>. More nodes make the integral more
+accurate when the loadings are large (see Details), for example
+<code>random_effects(quad_nodes = 64)</code>, at a cost: the time to evaluate the
+likelihood, and hence the time of the fit, grows in proportion to
+<code>quad_nodes</code>. Increase it when <code><a href="baysesp.html">baysesp()</a></code> warns that the quadrature may
+be inaccurate.</p></dd>
+
+
 <dt id="arg-verification">verification<a class="anchor" aria-label="anchor" href="#arg-verification"></a></dt>
 <dd><p>Verification mechanism: an object of class <code>mar</code>
 (default, <code><a href="mar.html">mar()</a></code>) or <code><a href="mnar.html">mnar()</a></code>. The priors of the verification mechanism
@@ -141,7 +153,33 @@ latent variable) model for conditional dependence between tests
 $$\theta_{d,t} = \int \prod_{k=1}^{K} \Phi(a_{dk} + b_{dk} z)^{t_k}\,
 [1 - \Phi(a_{dk} + b_{dk} z)]^{1 - t_k}\,\phi(z)\,dz,$$
 where \(\phi\) is the standard normal density. The integral is computed
-with 32-node Gauss-Hermite quadrature.</p>
+by Gauss-Hermite quadrature with \(Q\) nodes \(z_q\) and weights
+\(w_q\), \(q = 1, \dots, Q\), chosen for the standard normal
+distribution:
+$$\theta_{d,t} \approx \sum_{q=1}^{Q} w_q \prod_{k=1}^{K}
+\Phi(a_{dk} + b_{dk} z_q)^{t_k}\, [1 - \Phi(a_{dk} + b_{dk} z_q)]^{1 - t_k},$$
+with \(Q\) set by <code>quad_nodes</code> (default 32). The rule is exact for
+polynomials in \(z\) of degree up to \(2Q - 1\). The integrand is
+smooth, but it changes faster in \(z\) as the loadings grow, so the error
+grows with them. With 32 nodes and \(a_{dk}/\sqrt{1 + b_{dk}^2} = 0.7\),
+that is \(P(T_k = 1 \mid D = d) = \Phi(0.7) \approx 0.76\), the absolute
+error on this probability is about \(10^{-7}\) for \(b_{dk} = 2\),
+\(8 \times 10^{-5}\) for \(b_{dk} = 3\) and
+\(5 \times 10^{-3}\) for \(b_{dk} = 5\); with 64 nodes it is about
+\(10^{-7}\) for \(b_{dk} = 3\) and \(3 \times 10^{-4}\) for
+\(b_{dk} = 5\).</p>
+<p><strong>Check of the quadrature after the fit.</strong> After sampling, <code><a href="baysesp.html">baysesp()</a></code>
+takes 200 posterior draws, evenly spaced over the iterations of all the
+chains, and for each of them recomputes \(\theta_{d,t}\) for both classes
+\(d\) and every profile \(t\) from the intercepts \(a_{dk}\) and the
+loadings \(b_{dk}\) of the draw, once with \(Q\) nodes and once with
+\(2Q\) nodes. Since the rule with \(2Q\) nodes is much more accurate,
+the difference between the two estimates the error of the rule with
+\(Q\) nodes. If the largest absolute difference exceeds \(10^{-4}\),
+<code><a href="baysesp.html">baysesp()</a></code> gives a warning that reports it and suggests refitting with
+twice the nodes, for example with <code>model = random_effects(quad_nodes = 64)</code>
+after a fit with the default. The check takes well under a second and is not
+made on draws from the prior alone.</p>
 <p>Integrating out \(Z\) also gives the marginal probits
 $$P(T_k = 1 \mid D = d) = \Phi(m_{dk}), \qquad
 m_{dk} = \frac{a_{dk}}{\sqrt{1 + b_{dk}^2}},$$
@@ -251,7 +289,7 @@ not allowed.</p>
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="fu">random_effects</span><span class="op">(</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;random_effects&gt; random effects model, Gauss-Hermite quadrature</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;random_effects&gt; random effects model, Gauss-Hermite quadrature with 32 nodes</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   prevalence_prior:  Beta(mean = 0.5, precision = 2)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity_prior: Beta(mean = 0.5, precision = 2)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity_prior: Beta(mean = 0.5, precision = 2)</span>
@@ -259,11 +297,19 @@ not allowed.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   verification:      mar</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   reference:         perfect</span>
 <span class="r-in"><span><span class="fu">random_effects</span><span class="op">(</span>positive_loadings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;random_effects&gt; random effects model, Gauss-Hermite quadrature</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;random_effects&gt; random effects model, Gauss-Hermite quadrature with 32 nodes</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   prevalence_prior:  Beta(mean = 0.5, precision = 2)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity_prior: Beta(mean = 0.5, precision = 2)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity_prior: Beta(mean = 0.5, precision = 2)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   loadings_prior:    Normal(mean = 0, sd = 1), first loading positive</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   verification:      mar</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   reference:         perfect</span>
+<span class="r-in"><span><span class="fu">random_effects</span><span class="op">(</span>quad_nodes <span class="op">=</span> <span class="fl">64</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;random_effects&gt; random effects model, Gauss-Hermite quadrature with 64 nodes</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   prevalence_prior:  Beta(mean = 0.5, precision = 2)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity_prior: Beta(mean = 0.5, precision = 2)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   specificity_prior: Beta(mean = 0.5, precision = 2)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   loadings_prior:    Normal(mean = 0, sd = 1), all loadings positive</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   verification:      mar</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   reference:         perfect</span>
 </code></pre></div>

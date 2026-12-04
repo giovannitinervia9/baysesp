@@ -212,6 +212,16 @@ iterations, which are kept as draws. The draws therefore form
 `chains * iter_sampling` joint samples of the parameters of the model,
 and every quantity reported by the package is computed from them.
 
+With `model = random_effects()`, the probabilities of the response
+profiles are integrals over a latent normal variable, computed by
+Gauss-Hermite quadrature with `quad_nodes` nodes, and the error of the
+quadrature grows with the loadings. After sampling, `baysesp()` takes
+200 draws evenly spaced over all the chains and recomputes these
+probabilities with `quad_nodes` and with twice as many nodes. If they
+differ by more than \\10^{-4}\\ in some draw, it gives a warning that
+reports the largest difference and suggests refitting with twice the
+nodes, such as `model = random_effects(quad_nodes = 64)`.
+
 ## References
 
 Baker, S. G. (1995). Evaluating multiple diagnostic tests with partial

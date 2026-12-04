@@ -15,6 +15,7 @@ random_effects(
   specificity_prior = prior_beta(0.5, 2),
   loadings_prior = prior_normal(0, 1),
   positive_loadings = TRUE,
+  quad_nodes = 32L,
   verification = mar(),
   reference = perfect()
 )
@@ -63,6 +64,18 @@ random_effects(
   which can make the sampler unreliable. See Details for why a
   constraint is needed and how the two options behave.
 
+- quad_nodes:
+
+  Number \\Q\\ of Gauss-Hermite nodes used to integrate out \\Z\\ in the
+  profile probabilities \\\theta\_{d,t}\\: a single whole number, at
+  least 2. Default `32`. More nodes make the integral more accurate when
+  the loadings are large (see Details), for example
+  `random_effects(quad_nodes = 64)`, at a cost: the time to evaluate the
+  likelihood, and hence the time of the fit, grows in proportion to
+  `quad_nodes`. Increase it when
+  [`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
+  warns that the quadrature may be inaccurate.
+
 - verification:
 
   Verification mechanism: an object of class `mar` (default,
@@ -102,8 +115,36 @@ Integrating out \\Z\\ gives the probability of each profile in class
 \\d\\, \\\theta\_{d,t} = P(T = t \mid D = d)\\: \$\$\theta\_{d,t} = \int
 \prod\_{k=1}^{K} \Phi(a\_{dk} + b\_{dk} z)^{t_k}\\ \[1 - \Phi(a\_{dk} +
 b\_{dk} z)\]^{1 - t_k}\\\phi(z)\\dz,\$\$ where \\\phi\\ is the standard
-normal density. The integral is computed with 32-node Gauss-Hermite
-quadrature.
+normal density. The integral is computed by Gauss-Hermite quadrature
+with \\Q\\ nodes \\z_q\\ and weights \\w_q\\, \\q = 1, \dots, Q\\,
+chosen for the standard normal distribution: \$\$\theta\_{d,t} \approx
+\sum\_{q=1}^{Q} w_q \prod\_{k=1}^{K} \Phi(a\_{dk} + b\_{dk} z_q)^{t_k}\\
+\[1 - \Phi(a\_{dk} + b\_{dk} z_q)\]^{1 - t_k},\$\$ with \\Q\\ set by
+`quad_nodes` (default 32). The rule is exact for polynomials in \\z\\ of
+degree up to \\2Q - 1\\. The integrand is smooth, but it changes faster
+in \\z\\ as the loadings grow, so the error grows with them. With 32
+nodes and \\a\_{dk}/\sqrt{1 + b\_{dk}^2} = 0.7\\, that is \\P(T_k = 1
+\mid D = d) = \Phi(0.7) \approx 0.76\\, the absolute error on this
+probability is about \\10^{-7}\\ for \\b\_{dk} = 2\\, \\8 \times
+10^{-5}\\ for \\b\_{dk} = 3\\ and \\5 \times 10^{-3}\\ for \\b\_{dk} =
+5\\; with 64 nodes it is about \\10^{-7}\\ for \\b\_{dk} = 3\\ and \\3
+\times 10^{-4}\\ for \\b\_{dk} = 5\\.
+
+**Check of the quadrature after the fit.** After sampling,
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
+takes 200 posterior draws, evenly spaced over the iterations of all the
+chains, and for each of them recomputes \\\theta\_{d,t}\\ for both
+classes \\d\\ and every profile \\t\\ from the intercepts \\a\_{dk}\\
+and the loadings \\b\_{dk}\\ of the draw, once with \\Q\\ nodes and once
+with \\2Q\\ nodes. Since the rule with \\2Q\\ nodes is much more
+accurate, the difference between the two estimates the error of the rule
+with \\Q\\ nodes. If the largest absolute difference exceeds
+\\10^{-4}\\,
+[`baysesp()`](https://giovannitinervia9.github.io/baysesp/reference/baysesp.md)
+gives a warning that reports it and suggests refitting with twice the
+nodes, for example with `model = random_effects(quad_nodes = 64)` after
+a fit with the default. The check takes well under a second and is not
+made on draws from the prior alone.
 
 Integrating out \\Z\\ also gives the marginal probits \$\$P(T_k = 1 \mid
 D = d) = \Phi(m\_{dk}), \qquad m\_{dk} = \frac{a\_{dk}}{\sqrt{1 +
@@ -256,7 +297,7 @@ Rubin, D. B. (1976). Inference and missing data. *Biometrika*, 63(3),
 
 ``` r
 random_effects()
-#> <random_effects> random effects model, Gauss-Hermite quadrature
+#> <random_effects> random effects model, Gauss-Hermite quadrature with 32 nodes
 #>   prevalence_prior:  Beta(mean = 0.5, precision = 2)
 #>   sensitivity_prior: Beta(mean = 0.5, precision = 2)
 #>   specificity_prior: Beta(mean = 0.5, precision = 2)
@@ -264,11 +305,19 @@ random_effects()
 #>   verification:      mar
 #>   reference:         perfect
 random_effects(positive_loadings = FALSE)
-#> <random_effects> random effects model, Gauss-Hermite quadrature
+#> <random_effects> random effects model, Gauss-Hermite quadrature with 32 nodes
 #>   prevalence_prior:  Beta(mean = 0.5, precision = 2)
 #>   sensitivity_prior: Beta(mean = 0.5, precision = 2)
 #>   specificity_prior: Beta(mean = 0.5, precision = 2)
 #>   loadings_prior:    Normal(mean = 0, sd = 1), first loading positive
+#>   verification:      mar
+#>   reference:         perfect
+random_effects(quad_nodes = 64)
+#> <random_effects> random effects model, Gauss-Hermite quadrature with 64 nodes
+#>   prevalence_prior:  Beta(mean = 0.5, precision = 2)
+#>   sensitivity_prior: Beta(mean = 0.5, precision = 2)
+#>   specificity_prior: Beta(mean = 0.5, precision = 2)
+#>   loadings_prior:    Normal(mean = 0, sd = 1), all loadings positive
 #>   verification:      mar
 #>   reference:         perfect
 ```

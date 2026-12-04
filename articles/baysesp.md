@@ -2981,6 +2981,10 @@ fit3n_re <- update(fit3n_ci, model = random_effects())
 #> Warning: Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.
 #> Running the chains for more iterations may help. See
 #> https://mc-stan.org/misc/warnings.html#tail-ess
+#> Warning: The Gauss-Hermite quadrature with 32 nodes may be inaccurate for the
+#> loadings of this fit: on 200 posterior draws, the profile probabilities differ
+#> by up to 0.015 from those computed with 64 nodes. Refit with
+#> `random_effects(quad_nodes = 64)`.
 fit3n_sat <- update(
   fit3n_ci,
   model = saturated(unverified_prevalence_prior = elicit_beta(mean = 0.02, upper = 0.05))
@@ -3333,7 +3337,7 @@ dep_ll2
 #>   healthy  A:C correlation -0.003 -0.004 -0.025 0.019       TRUE
 #>   healthy  B:C correlation -0.002 -0.003 -0.023 0.021       TRUE
 dep_re
-#> Conditional dependence between tests (correlation): random effects model, Gauss-Hermite quadrature
+#> Conditional dependence between tests (correlation): random effects model, Gauss-Hermite quadrature with 32 nodes
 #>     class pair     measure  mean median lower upper identified
 #>  diseased  A:B correlation 0.233  0.232 0.155 0.311       TRUE
 #>  diseased  A:C correlation 0.094  0.092 0.041 0.159       TRUE
@@ -3401,7 +3405,7 @@ par_ll2
 #>   negative on the other tests (with order 2, whatever the other tests);
 #>   exp() gives the odds ratio.
 par_re
-#> Dependence parameters: random effects model, Gauss-Hermite quadrature
+#> Dependence parameters: random effects model, Gauss-Hermite quadrature with 32 nodes
 #>     class               parameter  mean median lower upper
 #>  diseased              loading[A] 0.965  0.907 0.525 1.768
 #>  diseased              loading[B] 1.055  0.978 0.603 1.992

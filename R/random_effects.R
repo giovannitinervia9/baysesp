@@ -26,7 +26,34 @@ NULL
 #' \deqn{\theta_{d,t} = \int \prod_{k=1}^{K} \Phi(a_{dk} + b_{dk} z)^{t_k}\,
 #' [1 - \Phi(a_{dk} + b_{dk} z)]^{1 - t_k}\,\phi(z)\,dz,}
 #' where \eqn{\phi} is the standard normal density. The integral is computed
-#' with 32-node Gauss-Hermite quadrature.
+#' by Gauss-Hermite quadrature with \eqn{Q} nodes \eqn{z_q} and weights
+#' \eqn{w_q}, \eqn{q = 1, \dots, Q}, chosen for the standard normal
+#' distribution:
+#' \deqn{\theta_{d,t} \approx \sum_{q=1}^{Q} w_q \prod_{k=1}^{K}
+#' \Phi(a_{dk} + b_{dk} z_q)^{t_k}\, [1 - \Phi(a_{dk} + b_{dk} z_q)]^{1 - t_k},}
+#' with \eqn{Q} set by `quad_nodes` (default 32). The rule is exact for
+#' polynomials in \eqn{z} of degree up to \eqn{2Q - 1}. The integrand is
+#' smooth, but it changes faster in \eqn{z} as the loadings grow, so the error
+#' grows with them. With 32 nodes and \eqn{a_{dk}/\sqrt{1 + b_{dk}^2} = 0.7},
+#' that is \eqn{P(T_k = 1 \mid D = d) = \Phi(0.7) \approx 0.76}, the absolute
+#' error on this probability is about \eqn{10^{-7}} for \eqn{b_{dk} = 2},
+#' \eqn{8 \times 10^{-5}} for \eqn{b_{dk} = 3} and
+#' \eqn{5 \times 10^{-3}} for \eqn{b_{dk} = 5}; with 64 nodes it is about
+#' \eqn{10^{-7}} for \eqn{b_{dk} = 3} and \eqn{3 \times 10^{-4}} for
+#' \eqn{b_{dk} = 5}.
+#'
+#' **Check of the quadrature after the fit.** After sampling, [baysesp()]
+#' takes 200 posterior draws, evenly spaced over the iterations of all the
+#' chains, and for each of them recomputes \eqn{\theta_{d,t}} for both classes
+#' \eqn{d} and every profile \eqn{t} from the intercepts \eqn{a_{dk}} and the
+#' loadings \eqn{b_{dk}} of the draw, once with \eqn{Q} nodes and once with
+#' \eqn{2Q} nodes. Since the rule with \eqn{2Q} nodes is much more accurate,
+#' the difference between the two estimates the error of the rule with
+#' \eqn{Q} nodes. If the largest absolute difference exceeds \eqn{10^{-4}},
+#' [baysesp()] gives a warning that reports it and suggests refitting with
+#' twice the nodes, for example with `model = random_effects(quad_nodes = 64)`
+#' after a fit with the default. The check takes well under a second and is not
+#' made on draws from the prior alone.
 #'
 #' Integrating out \eqn{Z} also gives the marginal probits
 #' \deqn{P(T_k = 1 \mid D = d) = \Phi(m_{dk}), \qquad
@@ -155,6 +182,14 @@ NULL
 #'   loading of each class is positive and the others can take any sign, which
 #'   can make the sampler unreliable. See Details for why a constraint is
 #'   needed and how the two options behave.
+#' @param quad_nodes Number \eqn{Q} of Gauss-Hermite nodes used to integrate
+#'   out \eqn{Z} in the profile probabilities \eqn{\theta_{d,t}}: a single
+#'   whole number, at least 2. Default `32`. More nodes make the integral more
+#'   accurate when the loadings are large (see Details), for example
+#'   `random_effects(quad_nodes = 64)`, at a cost: the time to evaluate the
+#'   likelihood, and hence the time of the fit, grows in proportion to
+#'   `quad_nodes`. Increase it when [baysesp()] warns that the quadrature may
+#'   be inaccurate.
 #' @param verification Verification mechanism: an object of class `mar`
 #'   (default, `mar()`) or `mnar()`. The priors of the verification mechanism
 #'   (for example `verification = mnar(odds_ratio_prior = prior_normal(0, 1), by_profile = TRUE)`) are set in
@@ -180,6 +215,7 @@ NULL
 #' @examples
 #' random_effects()
 #' random_effects(positive_loadings = FALSE)
+#' random_effects(quad_nodes = 64)
 #' @export
 random_effects <- S7::new_class(
   "random_effects",
@@ -189,13 +225,15 @@ random_effects <- S7::new_class(
     sensitivity_prior = accuracy_prior,
     specificity_prior = accuracy_prior,
     loadings_prior = prior_distribution,
-    positive_loadings = S7::class_logical
+    positive_loadings = S7::class_logical,
+    quad_nodes = S7::class_numeric
   ),
   constructor = function(prevalence_prior = prior_beta(0.5, 2),
                          sensitivity_prior = prior_beta(0.5, 2),
                          specificity_prior = prior_beta(0.5, 2),
                          loadings_prior = prior_normal(0, 1),
                          positive_loadings = TRUE,
+                         quad_nodes = 32L,
                          verification = mar(),
                          reference = perfect()) {
     S7::new_object(
@@ -206,7 +244,8 @@ random_effects <- S7::new_class(
       sensitivity_prior = sensitivity_prior,
       specificity_prior = specificity_prior,
       loadings_prior = loadings_prior,
-      positive_loadings = positive_loadings
+      positive_loadings = positive_loadings,
+      quad_nodes = if (is_count(quad_nodes)) as.integer(quad_nodes) else quad_nodes
     )
   },
   validator = function(self) {
@@ -222,13 +261,17 @@ random_effects <- S7::new_class(
       if (is.character(problem)) return(problem)
     }
     if (length(self@positive_loadings) != 1L || is.na(self@positive_loadings)) {
-      "@positive_loadings must be TRUE or FALSE"
+      return("@positive_loadings must be TRUE or FALSE")
+    }
+    if (!is_count(self@quad_nodes) || self@quad_nodes < 2) {
+      "@quad_nodes must be a single whole number, at least 2"
     }
   }
 )
 
 S7::method(print_generic, random_effects) <- function(x, ...) {
-  cat("<random_effects> random effects model, Gauss-Hermite quadrature\n",
+  cat("<random_effects> random effects model, Gauss-Hermite quadrature with ",
+      x@quad_nodes, " nodes\n",
       "  prevalence_prior:  ", prior_label(x@prevalence_prior), "\n",
       "  sensitivity_prior: ", priors_label(x@sensitivity_prior), "\n",
       "  specificity_prior: ", priors_label(x@specificity_prior), "\n",
@@ -239,4 +282,10 @@ S7::method(print_generic, random_effects) <- function(x, ...) {
       "\n",
       "  reference:         ", reference_label(x@reference), "\n", sep = "")
   invisible(x)
+}
+
+# TRUE for a single finite whole number that fits in an integer.
+is_count <- function(x) {
+  is.numeric(x) && length(x) == 1L && is.finite(x) && x == round(x) &&
+    abs(x) <= .Machine$integer.max
 }

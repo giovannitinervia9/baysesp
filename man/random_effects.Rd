@@ -10,6 +10,7 @@ random_effects(
   specificity_prior = prior_beta(0.5, 2),
   loadings_prior = prior_normal(0, 1),
   positive_loadings = TRUE,
+  quad_nodes = 32L,
   verification = mar(),
   reference = perfect()
 )
@@ -41,6 +42,15 @@ only be positively dependent within each class. If \code{FALSE}, only the first
 loading of each class is positive and the others can take any sign, which
 can make the sampler unreliable. See Details for why a constraint is
 needed and how the two options behave.}
+
+\item{quad_nodes}{Number \eqn{Q} of Gauss-Hermite nodes used to integrate
+out \eqn{Z} in the profile probabilities \eqn{\theta_{d,t}}: a single
+whole number, at least 2. Default \code{32}. More nodes make the integral more
+accurate when the loadings are large (see Details), for example
+\code{random_effects(quad_nodes = 64)}, at a cost: the time to evaluate the
+likelihood, and hence the time of the fit, grows in proportion to
+\code{quad_nodes}. Increase it when \code{\link[=baysesp]{baysesp()}} warns that the quadrature may
+be inaccurate.}
 
 \item{verification}{Verification mechanism: an object of class \code{mar}
 (default, \code{mar()}) or \code{mnar()}. The priors of the verification mechanism
@@ -78,7 +88,34 @@ Integrating out \eqn{Z} gives the probability of each profile in class
 \deqn{\theta_{d,t} = \int \prod_{k=1}^{K} \Phi(a_{dk} + b_{dk} z)^{t_k}\,
 [1 - \Phi(a_{dk} + b_{dk} z)]^{1 - t_k}\,\phi(z)\,dz,}
 where \eqn{\phi} is the standard normal density. The integral is computed
-with 32-node Gauss-Hermite quadrature.
+by Gauss-Hermite quadrature with \eqn{Q} nodes \eqn{z_q} and weights
+\eqn{w_q}, \eqn{q = 1, \dots, Q}, chosen for the standard normal
+distribution:
+\deqn{\theta_{d,t} \approx \sum_{q=1}^{Q} w_q \prod_{k=1}^{K}
+\Phi(a_{dk} + b_{dk} z_q)^{t_k}\, [1 - \Phi(a_{dk} + b_{dk} z_q)]^{1 - t_k},}
+with \eqn{Q} set by \code{quad_nodes} (default 32). The rule is exact for
+polynomials in \eqn{z} of degree up to \eqn{2Q - 1}. The integrand is
+smooth, but it changes faster in \eqn{z} as the loadings grow, so the error
+grows with them. With 32 nodes and \eqn{a_{dk}/\sqrt{1 + b_{dk}^2} = 0.7},
+that is \eqn{P(T_k = 1 \mid D = d) = \Phi(0.7) \approx 0.76}, the absolute
+error on this probability is about \eqn{10^{-7}} for \eqn{b_{dk} = 2},
+\eqn{8 \times 10^{-5}} for \eqn{b_{dk} = 3} and
+\eqn{5 \times 10^{-3}} for \eqn{b_{dk} = 5}; with 64 nodes it is about
+\eqn{10^{-7}} for \eqn{b_{dk} = 3} and \eqn{3 \times 10^{-4}} for
+\eqn{b_{dk} = 5}.
+
+\strong{Check of the quadrature after the fit.} After sampling, \code{\link[=baysesp]{baysesp()}}
+takes 200 posterior draws, evenly spaced over the iterations of all the
+chains, and for each of them recomputes \eqn{\theta_{d,t}} for both classes
+\eqn{d} and every profile \eqn{t} from the intercepts \eqn{a_{dk}} and the
+loadings \eqn{b_{dk}} of the draw, once with \eqn{Q} nodes and once with
+\eqn{2Q} nodes. Since the rule with \eqn{2Q} nodes is much more accurate,
+the difference between the two estimates the error of the rule with
+\eqn{Q} nodes. If the largest absolute difference exceeds \eqn{10^{-4}},
+\code{\link[=baysesp]{baysesp()}} gives a warning that reports it and suggests refitting with
+twice the nodes, for example with \code{model = random_effects(quad_nodes = 64)}
+after a fit with the default. The check takes well under a second and is not
+made on draws from the prior alone.
 
 Integrating out \eqn{Z} also gives the marginal probits
 \deqn{P(T_k = 1 \mid D = d) = \Phi(m_{dk}), \qquad
@@ -188,6 +225,7 @@ not allowed.
 \examples{
 random_effects()
 random_effects(positive_loadings = FALSE)
+random_effects(quad_nodes = 64)
 }
 \references{
 Albert, P. S. and Dodd, L. E. (2004). A cautionary note on the robustness of latent class models for estimating diagnostic error without a gold standard. \emph{Biometrics}, 60(2), 427–435. \doi{10.1111/j.0006-341X.2004.00187.x}

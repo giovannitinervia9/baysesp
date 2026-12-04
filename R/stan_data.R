@@ -259,7 +259,7 @@ random_effects_data <- function(model, data) {
   if (K < 2L) {
     stop("The random effects model needs at least two tests.", call. = FALSE)
   }
-  gh <- gauss_hermite(32L)
+  gh <- gauss_hermite(model@quad_nodes)
   prevalence <- prior_code(model@prevalence_prior)
   loadings <- prior_code(model@loadings_prior)
   c(list(
@@ -283,4 +283,59 @@ gauss_hermite <- function(n) {
   jacobi[cbind(2:n, 1:(n - 1L))] <- off
   e <- eigen(jacobi, symmetric = TRUE)
   list(nodes = rev(e$values), weights = rev(e$vectors[1, ]^2))
+}
+
+# Profile probabilities theta_d of one class of the random effects model, as
+# log_profiles() in random_effects.stan: for each profile t,
+# sum over q of w_q prod over k of Phi(x_qk)^t_k Phi(-x_qk)^(1 - t_k), with
+# x_qk = a_k + b_k z_q. `gh` is the result of gauss_hermite().
+re_profiles <- function(profiles, a, b, gh) {
+  x <- outer(gh$nodes, b) + rep(a, each = length(gh$nodes))      # Q x K
+  log_terms <- profiles %*% t(stats::pnorm(x, log.p = TRUE)) +
+    (1 - profiles) %*% t(stats::pnorm(-x, log.p = TRUE))         # J x Q
+  drop(exp(log_terms) %*% gh$weights)
+}
+
+# Largest absolute difference between the profile probabilities computed with
+# quad_nodes and with 2 * quad_nodes Gauss-Hermite nodes. `a` and `b` are
+# arrays draws x 2 x K of intercepts and loadings (class 1 healthy, 2 diseased,
+# as in random_effects.stan); `profiles` is the J x K matrix of 0/1 profiles.
+quadrature_error <- function(a, b, profiles, quad_nodes) {
+  gh <- gauss_hermite(quad_nodes)
+  gh2 <- gauss_hermite(2L * quad_nodes)
+  error <- 0
+  for (s in seq_len(dim(a)[1])) {
+    for (d in 1:2) {
+      error <- max(error, abs(re_profiles(profiles, a[s, d, ], b[s, d, ], gh) -
+                                re_profiles(profiles, a[s, d, ], b[s, d, ], gh2)))
+    }
+  }
+  error
+}
+
+# Post-fit check of the quadrature of a random effects fit: on n_draws draws
+# evenly spaced over all chains, compares quad_nodes and 2 * quad_nodes nodes
+# and warns if the profile probabilities differ by more than `tolerance`.
+# `draws` must contain the variables a[d,k] and b[d,k]. Returns the largest
+# difference, invisibly.
+quadrature_check <- function(draws, profiles, quad_nodes, n_draws = 200L,
+                             tolerance = 1e-4) {
+  m <- unclass(posterior::as_draws_matrix(posterior::subset_draws(draws, c("a", "b"))))
+  K <- ncol(profiles)
+  rows <- unique(round(seq(1, nrow(m), length.out = min(n_draws, nrow(m)))))
+  coefficients <- function(name) {
+    columns <- paste0(name, "[", rep(1:2, K), ",", rep(seq_len(K), each = 2L), "]")
+    array(m[rows, columns, drop = FALSE], c(length(rows), 2L, K))
+  }
+  error <- quadrature_error(coefficients("a"), coefficients("b"), profiles, quad_nodes)
+  if (error > tolerance) {
+    warning(sprintf(paste0(
+      "The Gauss-Hermite quadrature with %d nodes may be inaccurate for the ",
+      "loadings of this fit: on %d posterior draws, the profile probabilities ",
+      "differ by up to %s from those computed with %d nodes. Refit with ",
+      "`random_effects(quad_nodes = %d)`."),
+      quad_nodes, length(rows), format(signif(error, 2)), 2L * quad_nodes,
+      2L * quad_nodes), call. = FALSE)
+  }
+  invisible(error)
 }

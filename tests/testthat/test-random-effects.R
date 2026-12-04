@@ -22,10 +22,25 @@ test_that("random_effects() has the documented defaults and checks its priors", 
   expect_error(random_effects(positive_loadings = NA), "positive_loadings")
 })
 
+test_that("random_effects() checks quad_nodes", {
+  expect_identical(random_effects()@quad_nodes, 32L)
+  expect_identical(random_effects(quad_nodes = 64)@quad_nodes, 64L)
+  expect_identical(random_effects(quad_nodes = 2L)@quad_nodes, 2L)
+  expect_output(print(random_effects(quad_nodes = 64)), "quadrature with 64 nodes")
+  for (bad in list(1, 0, -32, 32.5, NA_real_, Inf, c(32, 64), numeric(0), 1e10)) {
+    expect_error(random_effects(quad_nodes = bad), "quad_nodes", label = format(bad))
+  }
+  expect_error(random_effects(quad_nodes = "32"), "quad_nodes")
+})
+
 test_that("stan_data() translates the random effects model", {
   d <- example_fit(verified = c(FALSE, rep(TRUE, 7)))@data
   s <- stan_data(random_effects(), mar(), d)
   expect_identical(c(s$J, s$K, s$Q), c(8L, 3L, 32L))
+  s10 <- stan_data(random_effects(quad_nodes = 10), mar(), d)
+  expect_identical(s10$Q, 10L)
+  expect_equal(s10$nodes, gauss_hermite(10L)$nodes)
+  expect_equal(s10$log_weights, log(gauss_hermite(10L)$weights))
   expect_identical(s$profiles[6, ], c(1, 0, 1))
   expect_equal(sum(exp(s$log_weights)), 1)
   expect_identical(c(s$mnar, s$n_beta), c(0L, 0L))
@@ -57,6 +72,9 @@ test_that("the random effects model fits conditionally independent data", {
   b <- test_accuracy(baysesp(d, loglinear(), seed = 23))
   expect_equal(a$mean, b$mean, tolerance = 0.02)
   expect_output(print(fit), "random_effects model, MAR verification")
+  # the intercepts are read for the check of the quadrature, not kept
+  expect_false(any(startsWith(posterior::variables(fit@draws), "a[")))
+  expect_true("b[2,3]" %in% posterior::variables(fit@draws))
 
   # MNAR runs and keeps the verification parameter
   fit_mnar <- baysesp(d, random_effects(verification = mnar()), seed = 24)
@@ -112,4 +130,53 @@ test_that("with only the first loading positive the model still runs", {
   d <- baysesp_data(s, c("T1", "T2", "T3"), "reference", "verified")
   fit <- suppressWarnings(baysesp(d, random_effects(positive_loadings = FALSE), seed = 25))
   expect_identical(posterior::ndraws(fit@draws), 4000L)
+})
+
+test_that("re_profiles() integrates the random effects model", {
+  profiles <- as.matrix(expand.grid(0:1, 0:1, 0:1))
+  a <- c(0.5, -0.3, 1)
+  b <- c(1, 0.5, 2)
+  theta <- re_profiles(profiles, a, b, gauss_hermite(32L))
+  expect_equal(sum(theta), 1)
+  # P(T_k = 1) = Phi(a_k / sqrt(1 + b_k^2))
+  expect_equal(unname(colSums(theta * profiles)), stats::pnorm(a / sqrt(1 + b^2)),
+               tolerance = 1e-6)
+})
+
+# draws x 2 x K arrays of intercepts a = m sqrt(1 + b^2) and loadings b
+re_coefficients <- function(m, b, n = 3L) {
+  K <- length(m)
+  b <- aperm(array(b, c(K, 2L, n)), c(3, 2, 1))
+  list(a = aperm(array(m, c(K, 2L, n)), c(3, 2, 1)) * sqrt(1 + b^2), b = b)
+}
+
+test_that("quadrature_error() compares Q and 2Q nodes", {
+  profiles <- as.matrix(expand.grid(0:1, 0:1))
+  small <- re_coefficients(c(0.7, -0.5), c(0.5, 1))
+  expect_lt(quadrature_error(small$a, small$b, profiles, 32L), 1e-10)
+  large <- re_coefficients(c(0.7, -0.5), c(5, 5))
+  expect_gt(quadrature_error(large$a, large$b, profiles, 32L), 1e-4)
+  # more nodes, smaller error
+  expect_lt(quadrature_error(large$a, large$b, profiles, 64L),
+            quadrature_error(large$a, large$b, profiles, 32L))
+})
+
+test_that("quadrature_check() warns when the loadings are large", {
+  profiles <- as.matrix(expand.grid(0:1, 0:1))
+  # draws_array with 4 chains x 100 iterations and variables a[d,k], b[d,k]
+  re_draws <- function(b) {
+    x <- re_coefficients(c(0.7, -0.5), b, n = 400L)
+    vars <- list()
+    for (k in 1:2) for (d in 1:2) {
+      vars[[sprintf("a[%d,%d]", d, k)]] <- x$a[, d, k]
+      vars[[sprintf("b[%d,%d]", d, k)]] <- x$b[, d, k]
+    }
+    posterior::as_draws_array(do.call(posterior::draws_matrix, c(vars, list(.nchains = 4))))
+  }
+  expect_silent(e <- quadrature_check(re_draws(c(0.5, 1)), profiles, 32L))
+  expect_lt(e, 1e-10)
+  expect_warning(e <- quadrature_check(re_draws(c(5, 5)), profiles, 32L),
+                 "quad_nodes = 64")
+  expect_gt(e, 1e-4)
+  expect_warning(quadrature_check(re_draws(c(5, 5)), profiles, 32L), "200 posterior draws")
 })

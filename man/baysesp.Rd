@@ -157,6 +157,16 @@ model class and to the verification mechanism. Each chain runs
 \code{iter_sampling} sampling iterations, which are kept as draws. The draws
 therefore form \code{chains * iter_sampling} joint samples of the parameters of
 the model, and every quantity reported by the package is computed from them.
+
+With \code{model = random_effects()}, the probabilities of the response profiles
+are integrals over a latent normal variable, computed by Gauss-Hermite
+quadrature with \code{quad_nodes} nodes, and the error of the quadrature grows
+with the loadings. After sampling, \code{baysesp()} takes 200 draws evenly spaced
+over all the chains and recomputes these probabilities with \code{quad_nodes} and
+with twice as many nodes. If they differ by more than \eqn{10^{-4}} in some
+draw, it gives a warning that reports the largest difference and suggests
+refitting with twice the nodes, such as
+\code{model = random_effects(quad_nodes = 64)}.
 }
 \examples{
 \donttest{

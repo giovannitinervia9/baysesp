@@ -20,6 +20,16 @@ NULL
 #' therefore form `chains * iter_sampling` joint samples of the parameters of
 #' the model, and every quantity reported by the package is computed from them.
 #'
+#' With `model = random_effects()`, the probabilities of the response profiles
+#' are integrals over a latent normal variable, computed by Gauss-Hermite
+#' quadrature with `quad_nodes` nodes, and the error of the quadrature grows
+#' with the loadings. After sampling, `baysesp()` takes 200 draws evenly spaced
+#' over all the chains and recomputes these probabilities with `quad_nodes` and
+#' with twice as many nodes. If they differ by more than \eqn{10^{-4}} in some
+#' draw, it gives a warning that reports the largest difference and suggests
+#' refitting with twice the nodes, such as
+#' `model = random_effects(quad_nodes = 64)`.
+#'
 #' @param data A `baysesp_data` object, created by [baysesp_data()], with the
 #'   results of the tests and the verification and result of the reference
 #'   standard of each subject. Any other object gives an error.
@@ -228,19 +238,28 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
     dots$init <- structured_init(model, data, sdata, program, seed)
   }
 
+  # random effects: the intercepts a[d,k] are read for the check of the
+  # quadrature and not kept in the draws
+  extracted <- c(variables, if (S7::S7_inherits(model, random_effects)) "a")
   if (backend == "rstan") {
     stan_fit <- do.call(rstan::sampling, c(list(
-      stanmodels[[program]], data = sdata, pars = variables,
+      stanmodels[[program]], data = sdata, pars = extracted,
       chains = chains, iter = iter_warmup + iter_sampling, warmup = iter_warmup,
       seed = seed, refresh = 0), dots))
-    draws <- posterior::as_draws_array(rstan::extract(stan_fit, pars = variables,
+    draws <- posterior::as_draws_array(rstan::extract(stan_fit, pars = extracted,
                                                       permuted = FALSE))
   } else {
     stan_fit <- do.call(cmdstan_program(program)$sample, c(list(
       data = sdata, chains = chains, iter_warmup = iter_warmup,
       iter_sampling = iter_sampling, seed = seed, refresh = 0,
       show_messages = FALSE), dots))
-    draws <- stan_fit$draws(variables)
+    draws <- stan_fit$draws(extracted)
+  }
+  if (S7::S7_inherits(model, random_effects)) {
+    if (!isTRUE(sdata$prior_only == 1L)) {
+      quadrature_check(draws, sdata$profiles, sdata$Q)
+    }
+    draws <- posterior::subset_draws(draws, variables)
   }
 
   baysesp_fit(model = model, data = data, draws = draws, backend = backend,

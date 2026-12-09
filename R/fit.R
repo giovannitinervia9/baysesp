@@ -57,28 +57,53 @@ NULL
 #' @param iter_sampling Positive integer, the number of sampling iterations of
 #'   each chain, kept as draws. Default `1000`, which gives `chains * 1000`
 #'   draws in total.
+#' @param cores Positive whole number, the number of chains run in parallel.
+#'   Default `getOption("mc.cores", 1L)`, so `options(mc.cores = 4)` set
+#'   once runs four chains at the same time. Passed as `cores` to
+#'   [rstan::sampling()] and as `parallel_chains` to `cmdstanr`.
+#' @param adapt_delta `NULL` (default) or a single number in (0, 1), the target
+#'   acceptance rate of the sampler: larger values give smaller steps, fewer
+#'   divergent transitions and slower sampling. With `NULL` it is 0.95 for
+#'   [saturated()] (see the `positive_prior` argument of [saturated()]), 0.99
+#'   with `reference = imperfect(dependence = "test")` or
+#'   `imperfect(dependence = "profile")` for every model, since the layer of the
+#'   reference standard otherwise gives divergent transitions (the fit takes
+#'   about 1.5 to 3 times longer), and the Stan default 0.8 otherwise.
+#' @param max_treedepth Positive whole number, the largest depth of the trees of
+#'   the No-U-Turn sampler. Default `10`, the Stan default; raise it when the
+#'   sampler warns that the maximum tree depth was reached.
+#' @param init Initial values of the chains:
+#'   * `NULL` (default): Stan's random initial values, except that with
+#'     [loglinear()] and [random_effects()], under `verification = mnar()` or
+#'     with `reference = imperfect()`, the chains start from the posterior means
+#'     of a short fit of the same model with `verification = mar()` and
+#'     `reference = perfect()`, which keeps them away from a mode with the
+#'     disease labels exchanged;
+#'   * a model fitted with [baysesp()] to the same data, of any kind: each chain
+#'     starts from a different posterior draw of the prevalence and of the
+#'     probabilities of the profiles among the diseased and among the healthy
+#'     (and of the accuracy of an imperfect reference standard), translated into
+#'     the parameters of `model`; parameters with no counterpart start as with
+#'     `NULL` (odds ratio of verification 1, reference standard at its prior
+#'     means, small loadings). Useful to fit a difficult model, or to refit
+#'     with other priors, starting from a model already fitted;
+#'   * a list or a function, passed to the backend as its `init` argument.
+#' @param progress `TRUE` or `FALSE` (default): whether to print the progress of
+#'   the chains, about every 10% of the iterations. With `backend = "rstan"`
+#'   and `cores` larger than 1 the chains run in separate processes, whose
+#'   output does not reach the R console (in RStudio it is shown in the Viewer
+#'   pane): use `cores = 1` or `backend = "cmdstanr"` to follow it in the
+#'   console.
 #' @param seed `NULL` (default) or a single whole number between `0` and
 #'   `2147483647`. If `NULL`, a seed is drawn from the random number generator
 #'   of R, so that calling `set.seed()` before `baysesp()` makes the run
 #'   reproducible. A number is used directly as the seed of the sampler.
 #' @param ... Further arguments passed to [rstan::sampling()] when `backend` is
-#'   `"rstan"` (for example `cores`, to run the chains in parallel, or
-#'   `control`, for example `list(adapt_delta = 0.95)`), or to the `$sample()`
-#'   method of `cmdstanr` when `backend` is `"cmdstanr"` (for example
-#'   `parallel_chains`, or `adapt_delta`). With [saturated()] the target
-#'   acceptance rate `adapt_delta` is 0.95 unless given here, instead of the
-#'   Stan default 0.8: see the `positive_prior` argument of
-#'   [saturated()]. With `reference = imperfect(dependence = "test")` or
-#'   `imperfect(dependence = "profile")` it is 0.99 for every model, since the
-#'   layer of the reference standard otherwise gives divergent transitions; the
-#'   fit takes about 1.5 to 3 times longer. With [loglinear()] and
-#'   [random_effects()], under `verification = mnar()` or with
-#'   `reference = imperfect()`, the chains start by default from the posterior
-#'   means of a short fit of the same model with `verification = mar()` and
-#'   `reference = perfect()`, which keeps them away from a mode with the disease
-#'   labels exchanged; an `init` given here replaces these values. Do not repeat `chains`,
-#'   `iter_warmup`, `iter_sampling` or `seed`, which `baysesp()` already passes to
-#'   the backend.
+#'   `"rstan"` (for example `thin` or `control`; an `adapt_delta` or
+#'   `max_treedepth` given in `control` takes precedence), or to the `$sample()`
+#'   method of `cmdstanr` when `backend` is `"cmdstanr"` (for example `thin`).
+#'   Do not repeat the arguments of `baysesp()`, which it already passes to the
+#'   backend.
 #'
 #' @return An object of class `baysesp_fit` with the following properties:
 #'
@@ -90,9 +115,11 @@ NULL
 #'   * `backend`: the backend used, `"rstan"` or `"cmdstanr"`.
 #'   * `stan_fit`: the object returned by the backend: a `stanfit` object for
 #'     `"rstan"`, a `CmdStanMCMC` object for `"cmdstanr"`.
-#'   * `settings`: a list with `chains`, `iter_warmup`, `iter_sampling`, the
-#'     seed actually used and the arguments given in `...`. `update()` reuses
-#'     them to fit a different model to the same data.
+#'   * `settings`: a list with `chains`, `iter_warmup`, `iter_sampling`,
+#'     `cores`, `adapt_delta` (if given), `max_treedepth`, `init` (if given,
+#'     unless it is another fit), `progress`, the seed actually used and the
+#'     arguments given in `...`. `update()` reuses them to fit a different
+#'     model to the same data.
 #'
 #' The profiles are the \eqn{J = 2^K} response profiles of the \eqn{K} tests,
 #' indexed in binary order: profile \eqn{j} is the pattern of results with index
@@ -167,6 +194,8 @@ NULL
 #' @export
 baysesp <- function(data, model = saturated(), backend = c("rstan", "cmdstanr"),
                     chains = 4, iter_warmup = 1000, iter_sampling = 1000,
+                    cores = getOption("mc.cores", 1L), adapt_delta = NULL,
+                    max_treedepth = 10, init = NULL, progress = FALSE,
                     seed = NULL, ...) {
   if (!S7::S7_inherits(data, baysesp_data)) {
     stop("`data` must be created with baysesp_data().", call. = FALSE)
@@ -174,17 +203,38 @@ baysesp <- function(data, model = saturated(), backend = c("rstan", "cmdstanr"),
   if (!S7::S7_inherits(model, accuracy_model)) {
     stop("`model` must be a model, such as saturated().", call. = FALSE)
   }
+  check_sampler(chains, cores, adapt_delta, max_treedepth, progress)
   backend <- resolve_backend(backend)
   sdata <- model_data(model, data)
   if (data@complete_verification) {
     message("Every subject is verified: the verification probabilities are 1.")
   }
-  fit_stan(model, data, sdata, backend, chains, iter_warmup, iter_sampling, seed, ...)
+  fit_stan(model, data, sdata, backend, chains, iter_warmup, iter_sampling, seed,
+           cores = cores, adapt_delta = adapt_delta, max_treedepth = max_treedepth,
+           init = init, progress = progress, ...)
+}
+
+# Checks the sampler settings of baysesp().
+check_sampler <- function(chains, cores, adapt_delta, max_treedepth, progress) {
+  whole <- function(x) is.numeric(x) && length(x) == 1L && !is.na(x) && x >= 1 && x == round(x)
+  if (!whole(chains)) stop("`chains` must be a positive whole number.", call. = FALSE)
+  if (!whole(cores)) stop("`cores` must be a positive whole number.", call. = FALSE)
+  if (!is.null(adapt_delta) && !(is.numeric(adapt_delta) && length(adapt_delta) == 1L &&
+                                   adapt_delta > 0 && adapt_delta < 1)) {
+    stop("`adapt_delta` must be NULL or a single number in (0, 1).", call. = FALSE)
+  }
+  if (!whole(max_treedepth)) {
+    stop("`max_treedepth` must be a positive whole number.", call. = FALSE)
+  }
+  if (!(is.logical(progress) && length(progress) == 1L && !is.na(progress))) {
+    stop("`progress` must be TRUE or FALSE.", call. = FALSE)
+  }
 }
 
 # Runs the Stan program of the model on a data list and returns a baysesp_fit.
 fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_sampling,
-                     seed, ...) {
+                     seed, cores = 1L, adapt_delta = NULL, max_treedepth = 10,
+                     init = NULL, progress = FALSE, ...) {
   program <- stan_program(model)
   variables <- c("prevalence", "theta_healthy", "theta_diseased",
                  if (S7::S7_inherits(model, saturated)) c("omega", "v", "phi1"),
@@ -204,8 +254,14 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
                  # intercepts of verification, needed by compare_models()
                  if (isTRUE(sdata$mnar == 1L) && any(sdata$n1 + sdata$n0 > 0L)) "alpha")
   if (is.null(seed)) seed <- sample.int(.Machine$integer.max, 1L)
+  # settings reused by update() and compare_models(); an init taken from
+  # another fit is not kept (the new fit would start again from it)
   settings <- c(list(chains = chains, iter_warmup = iter_warmup,
-                     iter_sampling = iter_sampling, seed = seed), list(...))
+                     iter_sampling = iter_sampling, cores = cores,
+                     adapt_delta = adapt_delta, max_treedepth = max_treedepth,
+                     init = if (!S7::S7_inherits(init, baysesp_fit)) init,
+                     progress = progress, seed = seed), list(...))
+  settings <- settings[!vapply(settings, is.null, logical(1))]
   dots <- list(...)
   # Saturated model: with few verified subjects of one class in a profile, the
   # posterior of logit(phi1) has a long tail against a steep side, which gives
@@ -213,14 +269,14 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
   # with dependence = "test" or "profile" (levels B and C, any model): divergent
   # transitions in 13% to 90% of the fits at the defaults, in at most 2% at 0.99
   # (validation, design section 11.5)
-  delta <- if (isTRUE(sdata$reference >= 3L)) 0.99 else
-    if (S7::S7_inherits(model, saturated)) 0.95
-  if (!is.null(delta)) {
-    if (backend == "rstan") {
-      dots$control <- utils::modifyList(list(adapt_delta = delta), as.list(dots$control))
-    } else if (is.null(dots$adapt_delta)) {
-      dots$adapt_delta <- delta
-    }
+  if (is.null(adapt_delta)) {
+    adapt_delta <- if (isTRUE(sdata$reference >= 3L)) 0.99 else
+      if (S7::S7_inherits(model, saturated)) 0.95 else 0.8
+  }
+  # progress: one line about every 10% of the iterations
+  refresh <- if (progress) max(1L, (iter_warmup + iter_sampling) %/% 10L) else 0L
+  if (S7::S7_inherits(init, baysesp_fit)) {
+    init <- init_from_fit(init, model, data, sdata, stan_program(model), chains, seed)
   }
   # Structured models with an imperfect reference are latent class models: the
   # posterior also has a mode with the disease labels exchanged, which (R4)
@@ -234,25 +290,32 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
   # reference from its priors. An `init` given by the user is kept.
   if (!S7::S7_inherits(model, saturated) &&
       (isTRUE(sdata$reference >= 1L) || isTRUE(sdata$mnar == 1L)) &&
-      is.null(dots$init) && !isTRUE(sdata$prior_only == 1L)) {
-    dots$init <- structured_init(model, data, sdata, program, seed)
+      is.null(init) && !isTRUE(sdata$prior_only == 1L)) {
+    init <- structured_init(model, data, sdata, program, seed)
   }
+  if (!is.null(init)) dots$init <- init
 
   # random effects: the intercepts a[d,k] are read for the check of the
   # quadrature and not kept in the draws
   extracted <- c(variables, if (S7::S7_inherits(model, random_effects)) "a")
   if (backend == "rstan") {
+    # an adapt_delta or max_treedepth in `control` takes precedence
+    dots$control <- utils::modifyList(list(adapt_delta = adapt_delta,
+                                           max_treedepth = max_treedepth),
+                                      as.list(dots$control))
     stan_fit <- do.call(rstan::sampling, c(list(
       stanmodels[[program]], data = sdata, pars = extracted,
       chains = chains, iter = iter_warmup + iter_sampling, warmup = iter_warmup,
-      seed = seed, refresh = 0), dots))
+      seed = seed, cores = cores, refresh = refresh), dots))
     draws <- posterior::as_draws_array(rstan::extract(stan_fit, pars = extracted,
                                                       permuted = FALSE))
   } else {
+    if (is.null(dots$parallel_chains)) dots$parallel_chains <- cores
     stan_fit <- do.call(cmdstan_program(program)$sample, c(list(
       data = sdata, chains = chains, iter_warmup = iter_warmup,
-      iter_sampling = iter_sampling, seed = seed, refresh = 0,
-      show_messages = FALSE), dots))
+      iter_sampling = iter_sampling, seed = seed, refresh = refresh,
+      show_messages = progress, adapt_delta = adapt_delta,
+      max_treedepth = max_treedepth), dots))
     draws <- stan_fit$draws(extracted)
   }
   if (S7::S7_inherits(model, random_effects)) {
@@ -342,7 +405,10 @@ convergence <- function(fit) {
 #'   `object@model`, the model of `object`, which fits the same model again.
 #' @param ... Sampling settings that replace those of `object`, with the names
 #'   of the arguments of [baysesp()]: `backend`, `chains`, `iter_warmup`,
-#'   `iter_sampling`, `seed`, or arguments for the backend such as `cores`.
+#'   `iter_sampling`, `cores`, `adapt_delta`, `max_treedepth`, `init`,
+#'   `progress`, `seed`, or further arguments for the backend. For example
+#'   `update(fit, model = loglinear(2), init = fit)` starts the new chains from
+#'   the draws of `fit`.
 #'   Settings that are not given are those used for `object`; the seed, if
 #'   `object` was fitted with `seed = NULL`, is the one drawn at that time.
 #' @return A new `baysesp_fit` object, as returned by [baysesp()].
@@ -589,10 +655,11 @@ structured_init <- function(model, data, sdata, program, seed) {
 # Se + Sp >= 1.1 (inside (R4): Sp > 1 - Se at level A, mu1 > mu0 at level B,
 # m1 + m0 > 0 at level C), no dependence (level B) and little heterogeneity
 # (level C); none with fixed values.
-reference_init <- function(reference, K, J) {
+reference_init <- function(reference, K, J, se = NULL, sp = NULL) {
   if (!is.null(reference@sensitivity)) return(list())
-  se <- min(max(reference@sensitivity_prior@mean, 0.6), 0.99)
-  sp <- min(max(reference@specificity_prior@mean, 1.1 - se), 0.99)
+  # `se` and `sp`, if given, replace the prior means (init = fit)
+  se <- min(max(if (is.null(se)) reference@sensitivity_prior@mean else se, 0.6), 0.99)
+  sp <- min(max(if (is.null(sp)) reference@specificity_prior@mean else sp, 1.1 - se), 0.99)
   switch(reference@dependence,
     none = list(se_ref = as.array(se), sp_ref = as.array(sp)),
     test = list(mu1 = as.array(stats::qlogis(se)), mu0 = as.array(stats::qlogis(1 - sp)),

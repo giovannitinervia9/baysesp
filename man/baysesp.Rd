@@ -12,6 +12,11 @@ baysesp(
   chains = 4,
   iter_warmup = 1000,
   iter_sampling = 1000,
+  cores = getOption("mc.cores", 1L),
+  adapt_delta = NULL,
+  max_treedepth = 10,
+  init = NULL,
+  progress = FALSE,
   seed = NULL,
   ...
 )
@@ -50,29 +55,61 @@ Default \code{1000}.}
 each chain, kept as draws. Default \code{1000}, which gives \code{chains * 1000}
 draws in total.}
 
+\item{cores}{Positive whole number, the number of chains run in parallel.
+Default \code{getOption("mc.cores", 1L)}, so \code{options(mc.cores = 4)} set
+once runs four chains at the same time. Passed as \code{cores} to
+\code{\link[rstan:stanmodel-method-sampling]{rstan::sampling()}} and as \code{parallel_chains} to \code{cmdstanr}.}
+
+\item{adapt_delta}{\code{NULL} (default) or a single number in (0, 1), the target
+acceptance rate of the sampler: larger values give smaller steps, fewer
+divergent transitions and slower sampling. With \code{NULL} it is 0.95 for
+\code{\link[=saturated]{saturated()}} (see the \code{positive_prior} argument of \code{\link[=saturated]{saturated()}}), 0.99
+with \code{reference = imperfect(dependence = "test")} or
+\code{imperfect(dependence = "profile")} for every model, since the layer of the
+reference standard otherwise gives divergent transitions (the fit takes
+about 1.5 to 3 times longer), and the Stan default 0.8 otherwise.}
+
+\item{max_treedepth}{Positive whole number, the largest depth of the trees of
+the No-U-Turn sampler. Default \code{10}, the Stan default; raise it when the
+sampler warns that the maximum tree depth was reached.}
+
+\item{init}{Initial values of the chains:
+\itemize{
+\item \code{NULL} (default): Stan's random initial values, except that with
+\code{\link[=loglinear]{loglinear()}} and \code{\link[=random_effects]{random_effects()}}, under \code{verification = mnar()} or
+with \code{reference = imperfect()}, the chains start from the posterior means
+of a short fit of the same model with \code{verification = mar()} and
+\code{reference = perfect()}, which keeps them away from a mode with the
+disease labels exchanged;
+\item a model fitted with \code{\link[=baysesp]{baysesp()}} to the same data, of any kind: each chain
+starts from a different posterior draw of the prevalence and of the
+probabilities of the profiles among the diseased and among the healthy
+(and of the accuracy of an imperfect reference standard), translated into
+the parameters of \code{model}; parameters with no counterpart start as with
+\code{NULL} (odds ratio of verification 1, reference standard at its prior
+means, small loadings). Useful to fit a difficult model, or to refit
+with other priors, starting from a model already fitted;
+\item a list or a function, passed to the backend as its \code{init} argument.
+}}
+
+\item{progress}{\code{TRUE} or \code{FALSE} (default): whether to print the progress of
+the chains, about every 10\% of the iterations. With \code{backend = "rstan"}
+and \code{cores} larger than 1 the chains run in separate processes, whose
+output does not reach the R console (in RStudio it is shown in the Viewer
+pane): use \code{cores = 1} or \code{backend = "cmdstanr"} to follow it in the
+console.}
+
 \item{seed}{\code{NULL} (default) or a single whole number between \code{0} and
 \code{2147483647}. If \code{NULL}, a seed is drawn from the random number generator
 of R, so that calling \code{set.seed()} before \code{baysesp()} makes the run
 reproducible. A number is used directly as the seed of the sampler.}
 
 \item{...}{Further arguments passed to \code{\link[rstan:stanmodel-method-sampling]{rstan::sampling()}} when \code{backend} is
-\code{"rstan"} (for example \code{cores}, to run the chains in parallel, or
-\code{control}, for example \code{list(adapt_delta = 0.95)}), or to the \verb{$sample()}
-method of \code{cmdstanr} when \code{backend} is \code{"cmdstanr"} (for example
-\code{parallel_chains}, or \code{adapt_delta}). With \code{\link[=saturated]{saturated()}} the target
-acceptance rate \code{adapt_delta} is 0.95 unless given here, instead of the
-Stan default 0.8: see the \code{positive_prior} argument of
-\code{\link[=saturated]{saturated()}}. With \code{reference = imperfect(dependence = "test")} or
-\code{imperfect(dependence = "profile")} it is 0.99 for every model, since the
-layer of the reference standard otherwise gives divergent transitions; the
-fit takes about 1.5 to 3 times longer. With \code{\link[=loglinear]{loglinear()}} and
-\code{\link[=random_effects]{random_effects()}}, under \code{verification = mnar()} or with
-\code{reference = imperfect()}, the chains start by default from the posterior
-means of a short fit of the same model with \code{verification = mar()} and
-\code{reference = perfect()}, which keeps them away from a mode with the disease
-labels exchanged; an \code{init} given here replaces these values. Do not repeat \code{chains},
-\code{iter_warmup}, \code{iter_sampling} or \code{seed}, which \code{baysesp()} already passes to
-the backend.}
+\code{"rstan"} (for example \code{thin} or \code{control}; an \code{adapt_delta} or
+\code{max_treedepth} given in \code{control} takes precedence), or to the \verb{$sample()}
+method of \code{cmdstanr} when \code{backend} is \code{"cmdstanr"} (for example \code{thin}).
+Do not repeat the arguments of \code{baysesp()}, which it already passes to the
+backend.}
 }
 \value{
 An object of class \code{baysesp_fit} with the following properties:
@@ -85,9 +122,11 @@ listed below.
 \item \code{backend}: the backend used, \code{"rstan"} or \code{"cmdstanr"}.
 \item \code{stan_fit}: the object returned by the backend: a \code{stanfit} object for
 \code{"rstan"}, a \code{CmdStanMCMC} object for \code{"cmdstanr"}.
-\item \code{settings}: a list with \code{chains}, \code{iter_warmup}, \code{iter_sampling}, the
-seed actually used and the arguments given in \code{...}. \code{update()} reuses
-them to fit a different model to the same data.
+\item \code{settings}: a list with \code{chains}, \code{iter_warmup}, \code{iter_sampling},
+\code{cores}, \code{adapt_delta} (if given), \code{max_treedepth}, \code{init} (if given,
+unless it is another fit), \code{progress}, the seed actually used and the
+arguments given in \code{...}. \code{update()} reuses them to fit a different
+model to the same data.
 }
 
 The profiles are the \eqn{J = 2^K} response profiles of the \eqn{K} tests,

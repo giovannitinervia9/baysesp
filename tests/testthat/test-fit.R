@@ -69,13 +69,14 @@ test_that("baysesp() raises adapt_delta for saturated() and level C references",
   }
   expect_equal(adapt_delta(), 0.95)
   expect_equal(adapt_delta(control = list(adapt_delta = 0.9, max_treedepth = 12)), 0.9)
-  expect_null(adapt_delta(loglinear()))   # Stan default, not passed
+  expect_equal(adapt_delta(loglinear()), 0.8)   # the Stan default
   # levels B and C of the reference: 0.99 for every model, unless given
   by_test <- imperfect(sensitivity_prior = prior_beta(0.9, 40),
                        specificity_prior = prior_beta(0.95, 40), dependence = "test",
                        dependence_prior = prior_normal(0, 0.5))
   expect_equal(adapt_delta(loglinear(reference = by_test)), 0.99)
-  expect_null(adapt_delta(loglinear(reference = imperfect(sensitivity = 0.9, specificity = 0.95))))
+  expect_equal(adapt_delta(loglinear(reference = imperfect(sensitivity = 0.9, specificity = 0.95))), 0.8)
+  expect_equal(adapt_delta(loglinear(), adapt_delta = 0.85), 0.85)   # the explicit argument
   profile <- imperfect(sensitivity_prior = prior_beta(0.9, 40),
                        specificity_prior = prior_beta(0.95, 40), dependence = "profile",
                        heterogeneity_prior = prior_normal(0, 0.5))

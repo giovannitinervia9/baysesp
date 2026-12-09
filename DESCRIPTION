@@ -78,6 +78,7 @@ Collate:
     'plots.R'
     'compare.R'
     'dependence.R'
+    'init.R'
     'simulate.R'
     'stanmodels.R'
     'zzz.R'

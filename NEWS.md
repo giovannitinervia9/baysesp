@@ -9,7 +9,10 @@ First release.
   the reference standard.
 * `baysesp()` fits the models in Stan, with the precompiled `{rstan}` models by
   default or with `{cmdstanr}` (`compile_models()`); `update()` refits with
-  other settings.
+  other settings. The sampler is tuned with the same arguments for both
+  backends: `cores`, `adapt_delta`, `max_treedepth`, `init` (which also accepts
+  another fit of the same data, whose posterior draws become the initial
+  values of the new model) and `progress`.
 * Three models: `saturated()` makes no assumption on the dependence between
   tests and separates identified and non-identified parameters;
   `loglinear()` and `random_effects()` assume a structure for the conditional

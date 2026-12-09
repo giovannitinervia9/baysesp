@@ -124,7 +124,9 @@ test_that("update() fits a new model with the same settings", {
   d <- compare_data()
   fit <- baysesp(d, chains = 2, iter_warmup = 300, iter_sampling = 300, seed = 3)
   expect_identical(fit@settings,
-                   list(chains = 2, iter_warmup = 300, iter_sampling = 300, seed = 3))
+                   list(chains = 2, iter_warmup = 300, iter_sampling = 300,
+                        cores = getOption("mc.cores", 1L), max_treedepth = 10,
+                        progress = FALSE, seed = 3))
   same <- update(fit)
   expect_identical(same@draws, fit@draws)
   # a short run: only the settings are checked, not the convergence

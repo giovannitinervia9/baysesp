@@ -17,7 +17,10 @@ reference standard (\code{reference = perfect()} or \code{reference = imperfect(
 
 \item{...}{Sampling settings that replace those of \code{object}, with the names
 of the arguments of \code{\link[=baysesp]{baysesp()}}: \code{backend}, \code{chains}, \code{iter_warmup},
-\code{iter_sampling}, \code{seed}, or arguments for the backend such as \code{cores}.
+\code{iter_sampling}, \code{cores}, \code{adapt_delta}, \code{max_treedepth}, \code{init},
+\code{progress}, \code{seed}, or further arguments for the backend. For example
+\code{update(fit, model = loglinear(2), init = fit)} starts the new chains from
+the draws of \code{fit}.
 Settings that are not given are those used for \code{object}; the seed, if
 \code{object} was fitted with \code{seed = NULL}, is the one drawn at that time.}
 }

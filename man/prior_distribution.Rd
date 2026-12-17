@@ -12,14 +12,14 @@ prior_distribution(family = character(0), support = character(0))
 \item{support}{Scale the prior acts on (read-only property): \code{"probability"}
 for priors on a probability, \code{"real"} for priors on an unconstrained
 parameter, \code{"simplex"} for priors on a vector of probabilities that sum to
-one.}
+one, \code{"correlation"} for priors on a correlation.}
 }
 \description{
 \code{prior_distribution} is the abstract parent class of all prior distributions.
-Its concrete subclasses are the Beta, normal, Student t and Dirichlet priors,
+Its concrete subclasses are the Beta, normal, Student t, correlation and Dirichlet priors,
 each with its own constructor.
 }
 \seealso{
 \code{\link[=prior_beta]{prior_beta()}}, \code{\link[=elicit_beta]{elicit_beta()}}, \code{\link[=prior_normal]{prior_normal()}}, \code{\link[=prior_student]{prior_student()}},
-\code{\link[=prior_dirichlet]{prior_dirichlet()}}
+\code{\link[=prior_correlation]{prior_correlation()}}, \code{\link[=prior_dirichlet]{prior_dirichlet()}}
 }

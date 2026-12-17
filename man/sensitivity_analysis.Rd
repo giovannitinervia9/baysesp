@@ -31,9 +31,10 @@ some profile is never verified. \code{NULL} (the default) keeps the prior of
 the fitted model.}
 
 \item{reference}{Alternative reference standards: one reference standard,
-such as \code{perfect()}, \code{imperfect(sensitivity = 0.9, specificity = 0.98)} or
-\code{imperfect(sensitivity_prior = , specificity_prior = )} with
-\code{dependence = "none"}, or a list of them, such as the result of
+such as \code{perfect()},
+\code{imperfect(sensitivity_prior = 0.9, specificity_prior = 0.98)} (fixed
+values) or \code{imperfect(sensitivity_prior = , specificity_prior = )} with
+priors and \code{dependence = "none"}, or a list of them, such as the result of
 \code{\link[=reference_grid]{reference_grid()}}. \code{NULL} (the default) keeps the reference standard of
 the fitted model. Available for the saturated model fitted with
 \code{reference = perfect()} only.}

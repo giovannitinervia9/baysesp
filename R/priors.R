@@ -9,21 +9,22 @@ NULL
 # - `support`: the scale the prior acts on. "probability" priors act on a
 #   probability; "real" priors act on an unconstrained parameter and, when they
 #   are given to a probability, on its logit; "simplex" priors act on a vector
-#   of probabilities that sum to one.
+#   of probabilities that sum to one; "correlation" priors act on a
+#   correlation in (-1, 1).
 
 #' Prior distributions
 #'
 #' `prior_distribution` is the abstract parent class of all prior distributions.
-#' Its concrete subclasses are the Beta, normal, Student t and Dirichlet priors,
+#' Its concrete subclasses are the Beta, normal, Student t, correlation and Dirichlet priors,
 #' each with its own constructor.
 #'
 #' @param family Name of the distribution family (read-only property).
 #' @param support Scale the prior acts on (read-only property): `"probability"`
 #'   for priors on a probability, `"real"` for priors on an unconstrained
 #'   parameter, `"simplex"` for priors on a vector of probabilities that sum to
-#'   one.
+#'   one, `"correlation"` for priors on a correlation.
 #' @seealso [prior_beta()], [elicit_beta()], [prior_normal()], [prior_student()],
-#'   [prior_dirichlet()]
+#'   [prior_correlation()], [prior_dirichlet()]
 #' @export
 prior_distribution <- S7::new_class(
   "prior_distribution",
@@ -236,6 +237,70 @@ prior_student <- S7::new_class(
   }
 )
 
+# correlation ------------------------------------------------------------------
+
+#' Prior on a correlation
+#'
+#' A prior for a correlation \eqn{r} in (-1, 1): the shifted correlation
+#' \eqn{(r + 1)/2}, which lies in (0, 1), has a Beta distribution, written in
+#' terms of the mean of \eqn{r} and of a precision (the sum of the two shape
+#' parameters of the Beta). The shape parameters are
+#' `shape1 = (1 + mean) / 2 * precision` and
+#' `shape2 = (1 - mean) / 2 * precision`; they are available as the read-only
+#' properties `@shape1` and `@shape2`.
+#'
+#' @details
+#' With `shape1 = shape2 = eta`, that is `mean = 0` and `precision = 2 * eta`,
+#' the density of \eqn{r} is proportional to \eqn{(1 - r^2)^{\eta - 1}}, the
+#' density of the correlation of a 2 x 2 correlation matrix under the LKJ
+#' distribution with parameter \eqn{\eta}. `precision = 2` (\eqn{\eta = 1})
+#' is the uniform distribution on (-1, 1); a larger precision concentrates
+#' \eqn{r} around `mean`.
+#'
+#' @param mean Mean of the correlation: a single number in (-1, 1). Default 0.
+#' @param precision Precision: a single positive number, the sum of the shape
+#'   parameters of the Beta distribution of \eqn{(r + 1)/2}. The larger it is,
+#'   the more concentrated the distribution around its mean. The default 2,
+#'   with `mean = 0`, gives the uniform distribution on (-1, 1).
+#' @return An object of class `prior_correlation`.
+#' @seealso [imperfect()], where it is given to `correlation_prior`.
+#' @examples
+#' prior_correlation()                     # uniform on (-1, 1)
+#' p <- prior_correlation(mean = -0.3, precision = 10)
+#' p@shape1
+#' p@shape2
+#' @export
+prior_correlation <- S7::new_class(
+  "prior_correlation",
+  parent = prior_distribution,
+  properties = list(
+    mean = S7::class_double,
+    precision = S7::class_double,
+    shape1 = S7::new_property(
+      S7::class_double,
+      getter = function(self) (1 + self@mean) / 2 * self@precision
+    ),
+    shape2 = S7::new_property(
+      S7::class_double,
+      getter = function(self) (1 - self@mean) / 2 * self@precision
+    )
+  ),
+  constructor = function(mean = 0, precision = 2) {
+    S7::new_object(
+      S7::S7_object(),
+      family = "beta", support = "correlation",
+      mean = as.double(mean), precision = as.double(precision)
+    )
+  },
+  validator = function(self) {
+    if (!is_scalar_number(self@mean) || self@mean <= -1 || self@mean >= 1) {
+      "@mean must be a single number in (-1, 1)"
+    } else if (!is_scalar_number(self@precision) || self@precision <= 0) {
+      "@precision must be a single positive number"
+    }
+  }
+)
+
 # Dirichlet --------------------------------------------------------------------
 
 #' Dirichlet prior
@@ -312,6 +377,10 @@ S7::method(prior_label, prior_student) <- function(prior) {
   sprintf("Student-t(df = %s, location = %s, scale = %s)", format_number(prior@df),
           format_number(prior@location), format_number(prior@scale))
 }
+S7::method(prior_label, prior_correlation) <- function(prior) {
+  sprintf("Beta on (r + 1)/2 (mean of r = %s, precision = %s)",
+          format_number(prior@mean), format_number(prior@precision))
+}
 S7::method(prior_label, prior_dirichlet) <- function(prior) {
   sprintf("Dirichlet(concentration = %s)",
           paste(format_number(prior@concentration), collapse = ", "))
@@ -321,7 +390,8 @@ S7::method(print_generic, prior_distribution) <- function(x, ...) {
   scale <- switch(x@support,
                   probability = "on a probability",
                   real = "on an unconstrained parameter (on the logit of a probability)",
-                  simplex = "on a vector of probabilities")
+                  simplex = "on a vector of probabilities",
+                  correlation = "on a correlation")
   cat("<", sub("^baysesp::", "", class(x)[1]), "> ", prior_label(x), "\n", "  acts ", scale, "\n", sep = "")
   invisible(x)
 }
@@ -346,6 +416,10 @@ S7::method(prior_code, prior_student) <- function(prior) {
 S7::method(prior_code, prior_beta) <- function(prior) {
   list(family = stan_prior_families[["beta"]], params = c(prior@shape1, prior@shape2, 0))
 }
+# (r + 1)/2 = expit(x), with x the parameter in Stan: family 3
+S7::method(prior_code, prior_correlation) <- function(prior) {
+  list(family = stan_prior_families[["beta"]], params = c(prior@shape1, prior@shape2, 0))
+}
 S7::method(prior_code, prior_dirichlet) <- function(prior) {
   stop("A Dirichlet prior is passed to Stan as its concentration vector, ",
        "not through prior_code().", call. = FALSE)
@@ -365,7 +439,8 @@ check_prior <- function(prior, target, argument) {
   allowed <- switch(target,
                     probability = c("probability", "real"),
                     real = "real",
-                    simplex = "simplex")
+                    simplex = "simplex",
+                    correlation = "correlation")
   if (!prior@support %in% allowed) {
     stop("`", argument, "` is a ", prior@family, " prior, which cannot be given ",
          "to a parameter on the ", target, " scale.", call. = FALSE)

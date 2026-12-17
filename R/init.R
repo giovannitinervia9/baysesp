@@ -114,9 +114,9 @@ reference_start <- function(m, i, source, model, sdata) {
   if (all(c("reference_sensitivity", "reference_specificity") %in% colnames(m))) {
     se <- m[i, "reference_sensitivity"]
     sp <- m[i, "reference_specificity"]
-  } else if (S7::S7_inherits(r, imperfect) && !is.null(r@sensitivity)) {
-    se <- r@sensitivity
-    sp <- r@specificity
+  } else if (known_accuracy(r)) {
+    se <- r@sensitivity_prior
+    sp <- r@specificity_prior
   }
   reference_init(model@reference, sdata$K, sdata$J, se, sp)
 }

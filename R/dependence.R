@@ -51,8 +51,12 @@ NULL
 #'   * `reference = imperfect(dependence = "test")`: the log odds ratios
 #'     \eqn{\gamma_{d,k}} between the reference standard and each test;
 #'   * `reference = imperfect(dependence = "profile")`: the standard deviations
-#'     \eqn{\tau_d} of the reference accuracy across profiles (the values for
-#'     each profile are given by [reference_accuracy()]).
+#'     \eqn{\tau_d} of the reference accuracy across profiles and the
+#'     correlation \eqn{r} between the logit sensitivity and the logit
+#'     specificity (the values for each profile are given by
+#'     [reference_accuracy()]).
+#'
+#'   Parameters given as fixed numbers in `imperfect()` are not returned.
 #'
 #'   [saturated()] and `loglinear(interaction_order = 1)` have no dependence
 #'   parameters, so with a perfect reference standard they give an error.
@@ -64,7 +68,8 @@ NULL
 #'   has the columns `class` (`"diseased"` or `"healthy"`), `pair`, `measure`,
 #'   `mean`, `median`, `lower`, `upper` and `identified` (as in
 #'   [test_accuracy()]); for `"parameters"` the columns `class`, `parameter`,
-#'   `mean`, `median`, `lower` and `upper`. `plot()` draws it.
+#'   `mean`, `median`, `lower` and `upper`, where `class` is `"both"` for
+#'   `reference_correlation`, which links the two classes. `plot()` draws it.
 #' @references
 #' Vacek, P. M. (1985). The effect of conditional dependence on the evaluation of diagnostic tests. *Biometrics*, 41(4), 959–968. \doi{10.2307/2530967}
 #'
@@ -169,11 +174,11 @@ reference_draws <- function(fit) {
   J <- nrow(fit@data@profiles)
   m <- unclass(posterior::as_draws_matrix(fit@draws))
   n <- nrow(m)
-  if (!is.null(r@sensitivity)) {
-    return(list(s1 = matrix(r@sensitivity, n, J), s0 = matrix(1 - r@specificity, n, J),
-                free = FALSE))
+  if (known_accuracy(r)) {
+    return(list(s1 = matrix(r@sensitivity_prior, n, J),
+                s0 = matrix(1 - r@specificity_prior, n, J), free = FALSE))
   }
-  if (r@dependence == "none") {
+  if (reference_level(r) == "none") {
     return(list(s1 = matrix(m[, "reference_sensitivity"], n, J),
                 s0 = matrix(1 - m[, "reference_specificity"], n, J), free = FALSE))
   }
@@ -223,8 +228,9 @@ dependence_parameters <- function(fit, level) {
     }
   }
   reference <- model@reference
-  if (S7::S7_inherits(reference, imperfect) && is.null(reference@sensitivity)) {
-    if (reference@dependence == "test") {
+  # only the parameters with a prior: the fixed ones have no draws to show
+  if (S7::S7_inherits(reference, imperfect)) {
+    if (reference@dependence == "test" && !is_fixed(reference@dependence_prior)) {
       for (cls in c("diseased", "healthy")) {
         x <- m[, paste0("reference_dependence[", if (cls == "diseased") 2 else 1, ",",
                         seq_len(K), "]"), drop = FALSE]
@@ -232,9 +238,16 @@ dependence_parameters <- function(fit, level) {
         draws <- c(draws, list(x))
       }
     }
-    if (reference@dependence == "profile") {
+    if (reference_level(reference) == "profile" && !is_fixed(reference@heterogeneity_prior)) {
       x <- m[, c("reference_heterogeneity[2]", "reference_heterogeneity[1]"), drop = FALSE]
       colnames(x) <- c("diseased reference_heterogeneity", "healthy reference_heterogeneity")
+      draws <- c(draws, list(x))
+    }
+    if (reference_level(reference) == "profile" && !is_fixed(reference@correlation_prior)) {
+      if (!"reference_correlation[1]" %in% colnames(m)) missing_draws()
+      x <- m[, "reference_correlation[1]", drop = FALSE]
+      # it links the two classes
+      colnames(x) <- "both reference_correlation"
       draws <- c(draws, list(x))
     }
   }
@@ -294,7 +307,10 @@ parameter_legend <- c(
     "  test k; exp() gives the odds ratio."),
   "reference_heterogeneity" = paste0(
     "reference_heterogeneity: standard deviation across profiles of the logit of\n",
-    "  the reference sensitivity (diseased) or specificity (healthy)."))
+    "  the reference sensitivity (diseased) or specificity (healthy)."),
+  "reference_correlation" = paste0(
+    "reference_correlation: correlation across profiles between the logit of the\n",
+    "  reference sensitivity and the logit of the reference specificity."))
 
 #' Plot the conditional dependence between tests
 #'

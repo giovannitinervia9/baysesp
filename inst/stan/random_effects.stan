@@ -15,6 +15,7 @@
 
 functions {
 #include include/priors.stan
+#include include/reference.stan
 #include include/likelihood.stan
 
   // log theta_d for all profiles, on the log scale for numerical stability
@@ -83,7 +84,6 @@ transformed data {
   array[J] int verified_pos = verified_positions(n1, n0);
   int J1 = max(verified_pos);
   if (n_beta > 1 && n_beta != J1) reject("n_beta must be 0, 1 or the number of verified profiles");
-  if (reference == 1 && sens_value + spec_value <= 1) reject("Se_R + Sp_R must be greater than 1");
 #include include/reference_sizes.stan
 }
 

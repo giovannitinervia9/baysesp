@@ -5,55 +5,64 @@
 \title{Imperfect reference standard}
 \usage{
 imperfect(
-  sensitivity = NULL,
-  specificity = NULL,
   sensitivity_prior = NULL,
   specificity_prior = NULL,
   dependence = c("none", "test", "profile"),
   dependence_prior = NULL,
-  heterogeneity_prior = NULL
+  heterogeneity_prior = NULL,
+  correlation_prior = NULL
 )
 }
 \arguments{
-\item{sensitivity, specificity}{Known sensitivity and specificity of the
-reference standard: two single numbers in (0, 1] with
-\code{sensitivity + specificity > 1}. With both equal to 1 the model fitted
-is the same as with \code{reference = perfect()}, but the results are still
-those of a reference standard with assumed accuracy (for example, no
-quantity is marked as identified): use \code{reference = perfect()} for a
-reference standard without errors. Default \code{NULL}, meaning that they are not
-given. Give both of them, or \code{sensitivity_prior} and \code{specificity_prior},
-but not both pairs. Fixed values are allowed only with
-\code{dependence = "none"}.}
-
-\item{sensitivity_prior, specificity_prior}{Priors on the sensitivity and on
-the specificity of the reference standard. Each is a prior on a
-probability, such as \code{\link[=prior_beta]{prior_beta()}} or \code{\link[=elicit_beta]{elicit_beta()}}; priors on the real
-line are not accepted. Their meaning depends on \code{dependence} (see
-Details). Default \code{NULL}, meaning that they are not given.}
+\item{sensitivity_prior, specificity_prior}{The sensitivity and the
+specificity of the reference standard, whose meaning depends on
+\code{dependence} (see Details). Each is either a single number, the fixed
+value, or a prior on a probability, such as \code{\link[=prior_beta]{prior_beta()}} or
+\code{\link[=elicit_beta]{elicit_beta()}}; priors on the real line are not accepted. A fixed value
+is in (0, 1] with \code{dependence = "none"} and in (0, 1) otherwise. With
+\code{dependence = "none"} or \code{"test"} and both values fixed,
+\code{sensitivity_prior + specificity_prior} must be greater than 1. With both
+equal to 1 the model fitted is the same as with \code{reference = perfect()},
+but the results are still those of a reference standard with assumed
+accuracy (for example, no quantity is marked as identified): use
+\code{reference = perfect()} for a reference standard without errors. No
+default: both are required.}
 
 \item{dependence}{A single string: \code{"none"} (default), \code{"test"} or
 \code{"profile"}, the dependence between the reference standard and the tests
 given the disease (see Details).}
 
-\item{dependence_prior}{Prior on the log odds ratios \eqn{\gamma_{d,k}}
-between the reference standard and each test. It must act on the real
-line, such as \code{\link[=prior_normal]{prior_normal()}} or \code{\link[=prior_student]{prior_student()}}. It has no default: it
-is required with \code{dependence = "test"} and not allowed otherwise.
-\code{prior_normal(0, 0.5)} is a possible starting point: with a sensitivity of
-0.90 in the subjects with all tests negative, and the constraint
-\eqn{\gamma_{1,k} \ge \gamma_{0,k}}, it puts 95\% of the sensitivity with
-one positive test between about 0.84 and 0.97.}
-
-\item{heterogeneity_prior}{Prior on \eqn{\tau_1} and \eqn{\tau_0}, the
-standard deviations across profiles of the logit sensitivity and of the
-logit specificity of the reference standard. It must act on the real line,
-such as \code{\link[=prior_normal]{prior_normal()}} or \code{\link[=prior_student]{prior_student()}}, and is truncated to
-positive values, so \code{prior_normal(0, s)} is a half-normal. It has no
-default: it is required with \code{dependence = "profile"} and not allowed
+\item{dependence_prior}{The log odds ratios \eqn{\gamma_{d,k}} between the
+reference standard and each test: a single finite number, the value of
+every \eqn{\gamma_{d,k}} (0 for conditional independence, which gives the
+same model as \code{dependence = "none"}), or a prior on the real line, such as
+\code{\link[=prior_normal]{prior_normal()}} or \code{\link[=prior_student]{prior_student()}}, given to each of them. It has no
+default: it is required with \code{dependence = "test"} and not allowed
 otherwise. \code{prior_normal(0, 0.5)} is a possible starting point: with a
-typical sensitivity of 0.90, \eqn{\tau_1 = 0.5} puts the sensitivity of
-95\% of the profiles between about 0.77 and 0.96.}
+sensitivity of 0.90 in the subjects with all tests negative, and the
+constraint \eqn{\gamma_{1,k} \ge \gamma_{0,k}}, it puts 95\% of the
+sensitivity with one positive test between about 0.84 and 0.97.}
+
+\item{heterogeneity_prior}{\eqn{\tau_1} and \eqn{\tau_0}, the standard
+deviations across profiles of the logit sensitivity and of the logit
+specificity of the reference standard: a single number greater than or
+equal to 0, the value of both (0 gives the same model as
+\code{dependence = "none"}), or a prior on the real line, such as
+\code{\link[=prior_normal]{prior_normal()}} or \code{\link[=prior_student]{prior_student()}}, given to each of them and
+truncated to positive values, so \code{prior_normal(0, s)} is a half-normal. It
+has no default: it is required with \code{dependence = "profile"} and not
+allowed otherwise. \code{prior_normal(0, 0.5)} is a possible starting point:
+with a typical sensitivity of 0.90, \eqn{\tau_1 = 0.5} puts the
+sensitivity of 95\% of the profiles between about 0.77 and 0.96.}
+
+\item{correlation_prior}{\eqn{r}, the correlation across profiles between
+the logit sensitivity and the logit specificity of the reference
+standard, before the truncation: a single number in (-1, 1), the fixed
+value, or a prior on a correlation, such as \code{\link[=prior_correlation]{prior_correlation()}}. Used
+only with \code{dependence = "profile"}, where the default \code{NULL} means 0;
+not allowed otherwise. A conditional dependence due to a characteristic
+shared by the reference standard and the tests suggests a negative value
+(see Details).}
 }
 \value{
 An object of class \code{imperfect}.
@@ -61,8 +70,8 @@ An object of class \code{imperfect}.
 \description{
 \code{imperfect()} is the assumption that the reference standard can
 misclassify: its result \eqn{R} on a verified subject may differ from the
-disease status \eqn{D}. Its accuracy is either known, given as two fixed
-values, or uncertain, given as priors.
+disease status \eqn{D}. Each parameter of its accuracy is either known,
+given as a fixed number, or uncertain, given as a prior.
 }
 \details{
 Let \eqn{T} be the response profile of the tests, \eqn{D} the disease status
@@ -93,16 +102,40 @@ subjects, and \code{dependence_prior} the prior on each \eqn{\gamma_{d,k}}. The
 constraint \eqn{s_{1,t} > s_{0,t}} is imposed through \eqn{\mu_1 > \mu_0}
 and \eqn{\gamma_{1,k} \ge \gamma_{0,k}}.
 \item \code{"profile"}: each profile has its own sensitivity \eqn{Se_{R,t}} and
-specificity \eqn{Sp_{R,t}}, drawn from a common distribution:
-\deqn{\mathrm{logit}\,Se_{R,t} \sim N(m_1, \tau_1^2), \qquad \mathrm{logit}\,Sp_{R,t} \sim N(m_0, \tau_0^2),}
-the second truncated to \eqn{Sp_{R,t} > 1 - Se_{R,t}}. \code{sensitivity_prior}
-is the prior on \eqn{\mathrm{expit}(m_1)}, the typical sensitivity,
-\code{specificity_prior} the prior on \eqn{\mathrm{expit}(m_0)}, the typical
-specificity, and \code{heterogeneity_prior} the prior on \eqn{\tau_1} and
-\eqn{\tau_0}, truncated to positive values. The deviations of the
-profiles from the typical values are exchangeable: a dependence with a
-direction is expressed by \code{dependence = "test"}.
+specificity \eqn{Sp_{R,t}}, drawn from a common distribution built on a
+bivariate normal on the logit scale, with means \eqn{m_1} and \eqn{m_0},
+standard deviations \eqn{\tau_1} and \eqn{\tau_0} and correlation
+\eqn{r}. The logit sensitivity has the normal marginal of the bivariate
+normal, and, given it, the logit specificity has the normal conditional
+distribution, truncated to \eqn{Sp_{R,t} > 1 - Se_{R,t}}:
+\deqn{\mathrm{logit}\,Se_{R,t} \sim N(m_1, \tau_1^2),}
+\deqn{\mathrm{logit}\,Sp_{R,t} \mid Se_{R,t} \sim N\!\left(m_0 + r\,\frac{\tau_0}{\tau_1}\left(\mathrm{logit}\,Se_{R,t} - m_1\right),\ \tau_0^2 (1 - r^2)\right) \textrm{ truncated to } Sp_{R,t} > 1 - Se_{R,t}.}
+\code{sensitivity_prior} is the prior on \eqn{\mathrm{expit}(m_1)}, the typical
+sensitivity, \code{specificity_prior} the prior on \eqn{\mathrm{expit}(m_0)},
+the typical specificity, \code{heterogeneity_prior} the prior on \eqn{\tau_1}
+and \eqn{\tau_0}, truncated to positive values, and \code{correlation_prior}
+the prior on \eqn{r}. The deviations of the profiles from the typical
+values are exchangeable: a dependence with a direction is expressed by
+\code{dependence = "test"}. With \eqn{\tau_1 = \tau_0 = 0} every profile has
+the same accuracy, as with \code{dependence = "none"}.
 }
+
+The correlation \eqn{r} describes how the sensitivity and the specificity
+of the reference standard move together across profiles. When the
+reference standard and the tests depend on each other given the disease
+because they respond to a common characteristic of the subject, such as
+the severity of the disease, the profiles with more positive tests are
+those where the reference standard is more often positive, in the diseased
+and in the healthy: its sensitivity is higher and its specificity lower in
+those profiles, which corresponds to \eqn{r < 0}. With \eqn{r = 0} (the
+default) the two vary independently before the truncation.
+
+Each of \code{sensitivity_prior}, \code{specificity_prior}, \code{dependence_prior},
+\code{heterogeneity_prior} and \code{correlation_prior} is either a single number,
+which fixes the parameter at that value (a prior with all its mass on it),
+or a prior. Numbers and priors can be mixed: for example a fixed
+specificity and a prior on the sensitivity. When every parameter is fixed,
+the accuracy of the reference standard is known.
 
 The data identify, for each profile with verified subjects, only the
 proportion of positive reference results among them,
@@ -111,7 +144,8 @@ proportion of positive reference results among them,
 subjects with profile \eqn{t}. The accuracy of the reference standard is
 therefore not identified: what is concluded about it comes from the fixed
 values or from the priors, which are required and have no default
-(Gustafson, 2015).
+(Gustafson, 2015). In particular, the posterior distributions of
+\eqn{\tau_1}, \eqn{\tau_0} and \eqn{r} are close to their priors.
 
 How much the data still restrict the model depends on \code{dependence}. A
 reference accuracy is compatible with the data only if
@@ -121,7 +155,8 @@ for any proportion of diseased \eqn{\phi^{(1)}_t} in \eqn{[0, 1]} there is
 a reference accuracy that reproduces \eqn{\rho_t}: the data give no
 information on the accuracy in each profile, and the prevalence,
 sensitivities, specificities and predictive values follow entirely from
-\code{sensitivity_prior}, \code{specificity_prior} and \code{heterogeneity_prior}. With
+\code{sensitivity_prior}, \code{specificity_prior}, \code{heterogeneity_prior} and
+\code{correlation_prior}. With
 \code{"test"} the inequalities above restrict \eqn{\mu_d} and
 \eqn{\gamma_{d,k}}, but only weakly, especially when the tests are close to
 conditionally independent given disease: the log odds of disease given the
@@ -134,12 +169,17 @@ the two levels coincide. Comparing prior and posterior with
 results depend on them.
 }
 \examples{
-imperfect(sensitivity = 0.90, specificity = 0.98)
+imperfect(sensitivity_prior = 0.90, specificity_prior = 0.98)
 imperfect(sensitivity_prior = prior_beta(0.90, 100),
           specificity_prior = prior_beta(0.98, 200))
+imperfect(sensitivity_prior = prior_beta(0.90, 100), specificity_prior = 0.98)
 imperfect(sensitivity_prior = prior_beta(0.90, 100),
           specificity_prior = prior_beta(0.98, 200),
           dependence = "test", dependence_prior = prior_normal(0, 0.5))
+imperfect(sensitivity_prior = prior_beta(0.90, 100),
+          specificity_prior = prior_beta(0.98, 200),
+          dependence = "profile", heterogeneity_prior = prior_normal(0, 0.5),
+          correlation_prior = prior_correlation(mean = -0.3, precision = 10))
 }
 \references{
 Dendukuri, N. and Joseph, L. (2001). Bayesian approaches to modeling the conditional dependence between multiple diagnostic tests. \emph{Biometrics}, 57(1), 158–167. \doi{10.1111/j.0006-341X.2001.00158.x}
@@ -149,5 +189,5 @@ Gustafson, P. (2015). \emph{Bayesian Inference for Partially Identified Models: 
 Joseph, L., Gyorkos, T. W. and Coupal, L. (1995). Bayesian estimation of disease prevalence and the parameters of diagnostic tests in the absence of a gold standard. \emph{American Journal of Epidemiology}, 141(3), 263–272. \doi{10.1093/oxfordjournals.aje.a117428}
 }
 \seealso{
-\code{\link[=perfect]{perfect()}}, \link{reference_standard}
+\code{\link[=perfect]{perfect()}}, \link{reference_standard}, \code{\link[=prior_correlation]{prior_correlation()}}
 }

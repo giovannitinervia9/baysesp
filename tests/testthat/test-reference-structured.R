@@ -88,7 +88,7 @@ test_that("loglinear(): the reference at level A is a third test of a latent cla
   expect_lt(rstan::get_num_divergent(fit@stan_fit), 10L)
 
   # the same with the accuracy of the reference fixed at the true values
-  fixed <- baysesp(d, loglinear(reference = imperfect(sensitivity = 0.9, specificity = 0.95)),
+  fixed <- baysesp(d, loglinear(reference = imperfect(sensitivity_prior = 0.9, specificity_prior = 0.95)),
                    seed = 2, chains = 2, iter_warmup = 500, iter_sampling = 500) |>
     suppressMessages()
   acc_fixed <- test_accuracy(fixed)
@@ -155,7 +155,7 @@ test_that("compare_models() with an imperfect reference: exact LOO matches PSIS"
     suppressMessages()
   args <- list(data = d, seed = 6, chains = 4, iter_warmup = 500, iter_sampling = 1000)
   fixed <- do.call(baysesp, c(args, list(model = saturated(
-    reference = imperfect(sensitivity = 0.9, specificity = 0.95)))))
+    reference = imperfect(sensitivity_prior = 0.9, specificity_prior = 0.95)))))
   cells <- model_cells(d)
   observed <- cells$count > 0L
   exact <- exact_loo(fixed, cells[observed, ], prior_beta(0.5, 2))
@@ -187,7 +187,7 @@ test_that("exact LOO with a logit prior and a fixed reference with Se_R = 1 (rev
   d <- baysesp_data(three_tests(3000, c(0.3, 0.9, 0.9, 1)), c("T1", "T2"), "reference") |>
     suppressMessages()
   fit <- baysesp(d, saturated(positive_prior = prior_normal(0, 1.5),
-                              reference = imperfect(sensitivity = 1, specificity = 0.95)),
+                              reference = imperfect(sensitivity_prior = 1, specificity_prior = 0.95)),
                  seed = 7, chains = 4, iter_warmup = 500, iter_sampling = 1000) |>
     suppressMessages()
   cells <- model_cells(d)

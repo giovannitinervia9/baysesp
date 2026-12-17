@@ -163,21 +163,27 @@ is the probability of a positive result of the reference standard \eqn{R}:
 \item \code{rho[j]}, only for the saturated model: the proportion of positive
 reference results among the verified subjects with profile \eqn{j}, 0 for
 profiles with no verified subjects.
-\item \code{reference_sensitivity} and \code{reference_specificity}, with priors on the
-accuracy of the reference standard: its sensitivity
+\item \code{reference_sensitivity} and \code{reference_specificity}, unless the accuracy
+of the reference standard is known (both values fixed, the same in every
+profile): its sensitivity
 \eqn{\sum_j \theta_{1,j} s_{1,j}} and specificity
 \eqn{1 - \sum_j \theta_{0,j} s_{0,j}} over all subjects.
-\item \code{reference_positive[d, j]}, with \code{dependence = "test"} or \code{"profile"}:
+\item \code{reference_positive[d, j]}, with \code{dependence = "test"} or \code{"profile"}
+(and \code{heterogeneity_prior} other than 0):
 \eqn{s_{0,j}} (row 1) and \eqn{s_{1,j}} (row 2) for each profile.
 \item \code{reference_intercepts[d]} and \code{reference_dependence[d, k]}, with
 \code{dependence = "test"}: the intercepts \eqn{\mu_0}, \eqn{\mu_1} and the log
 odds ratios \eqn{\gamma_{d,k}} between the reference standard and test
 \eqn{k}, row 1 for the healthy and row 2 for the diseased.
-\item \code{reference_location[d]} and \code{reference_heterogeneity[d]}, with
-\code{dependence = "profile"}: \eqn{m_0}, \eqn{m_1} (the logit of the typical
-specificity and sensitivity) and \eqn{\tau_0}, \eqn{\tau_1} (their standard
-deviations across profiles).
+\item \code{reference_location[d]}, \code{reference_heterogeneity[d]} and
+\code{reference_correlation}, with \code{dependence = "profile"}: \eqn{m_0},
+\eqn{m_1} (the logit of the typical specificity and sensitivity),
+\eqn{\tau_0}, \eqn{\tau_1} (their standard deviations across profiles) and
+\eqn{r} (their correlation).
 }
+
+The parameters of the reference standard given as fixed numbers in
+\code{imperfect()} are saved at their fixed value.
 }
 \description{
 Fits a Bayesian model for the sensitivity and specificity of one or more

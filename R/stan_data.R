@@ -37,41 +37,50 @@ S7::method(reference_data, list(accuracy_model, perfect)) <- function(model, ref
   reference_fields(0L, data)
 }
 
-# Fixed values (reference == 1); priors with dependence "none" (level A, 2),
-# "test" (level B, 3) or "profile" (level C, 4).
+# Known accuracy (reference == 1); otherwise the level fitted, "none" (level A,
+# 2), "test" (level B, 3) or "profile" (level C, 4). Each parameter is fixed
+# (a number) or has a prior; a fixed dependence, heterogeneity or correlation
+# has family 0 and its value in params[1].
 S7::method(reference_data, list(accuracy_model, imperfect)) <- function(model, reference, data) {
-  if (!is.null(reference@sensitivity)) {
-    return(reference_fields(1L, data, sens_value = reference@sensitivity,
-                            spec_value = reference@specificity))
+  se <- reference@sensitivity_prior
+  sp <- reference@specificity_prior
+  code <- if (known_accuracy(reference)) 1L else
+    c(none = 2L, test = 3L, profile = 4L)[[reference_level(reference)]]
+  coded <- function(x) {
+    if (is.null(x)) NULL else if (is_fixed(x)) list(family = 0L, params = c(x, 0, 0)) else
+      prior_code(x)
   }
-  code <- c(none = 2L, test = 3L, profile = 4L)[[reference@dependence]]
-  dependence <- if (!is.null(reference@dependence_prior)) prior_code(reference@dependence_prior)
-  heterogeneity <- if (!is.null(reference@heterogeneity_prior))
-    prior_code(reference@heterogeneity_prior)
-  reference_fields(code, data,
-                   sens_params = prior_code(reference@sensitivity_prior)$params,
-                   spec_params = prior_code(reference@specificity_prior)$params,
-                   dependence = dependence, heterogeneity = heterogeneity)
+  reference_fields(code, data, sens_fixed = is_fixed(se), spec_fixed = is_fixed(sp),
+                   sens_value = if (is_fixed(se)) se else 1,
+                   spec_value = if (is_fixed(sp)) sp else 1,
+                   sens_params = if (is_fixed(se)) c(1, 1, 0) else prior_code(se)$params,
+                   spec_params = if (is_fixed(sp)) c(1, 1, 0) else prior_code(sp)$params,
+                   dependence = coded(reference@dependence_prior),
+                   heterogeneity = coded(reference@heterogeneity_prior),
+                   correlation = coded(reference@correlation_prior))
 }
 
 # Every field of the reference in the Stan data, with placeholders for those
 # the case does not use.
-reference_fields <- function(code, data, sens_value = 1, spec_value = 1,
+reference_fields <- function(code, data, sens_fixed = TRUE, spec_fixed = TRUE,
+                             sens_value = 1, spec_value = 1,
                              sens_params = c(1, 1, 0), spec_params = c(1, 1, 0),
-                             dependence = NULL, heterogeneity = NULL) {
+                             dependence = NULL, heterogeneity = NULL, correlation = NULL) {
   placeholder <- list(family = 1L, params = c(0, 1, 0))
   if (is.null(dependence)) dependence <- placeholder
   if (is.null(heterogeneity)) heterogeneity <- placeholder
+  if (is.null(correlation)) correlation <- placeholder
   profiles <- data@profiles
   storage.mode(profiles) <- "double"
-  list(reference = code, sens_value = sens_value, spec_value = spec_value,
-       sens_params = sens_params, spec_params = spec_params,
+  list(reference = code, sens_fixed = as.integer(sens_fixed),
+       spec_fixed = as.integer(spec_fixed), sens_value = sens_value,
+       spec_value = spec_value, sens_params = sens_params, spec_params = spec_params,
        K = ncol(profiles), profiles = unname(profiles),
        dependence_family = dependence$family, dependence_params = dependence$params,
        heterogeneity_family = heterogeneity$family,
-       heterogeneity_params = heterogeneity$params)
+       heterogeneity_params = heterogeneity$params,
+       correlation_family = correlation$family, correlation_params = correlation$params)
 }
-
 
 S7::method(stan_program, saturated) <- function(model) "saturated"
 

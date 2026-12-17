@@ -449,7 +449,7 @@ exact_loo <- function(fit, cells, verified_prior) {
   # c0 = 1 - Sp_R and w = Se_R + Sp_R - 1; positive_prior is on phi1
   ref <- model@reference
   layer <- if (S7::S7_inherits(ref, perfect)) c(0, 1) else
-    c(1 - ref@specificity, ref@sensitivity + ref@specificity - 1)
+    c(1 - ref@specificity_prior, ref@sensitivity_prior + ref@specificity_prior - 1)
   # log predictive of one success (or failure) given the others
   term <- function(prior, s, f, success, layer = c(0, 1)) {
     log_marginal(prior, s, f, layer) -
@@ -639,7 +639,7 @@ plot.model_comparison <- function(x, ...) {
 # TRUE for a perfect reference or fixed values: the exact leave-one-out of the
 # saturated model applies.
 is_known_reference <- function(reference) {
-  S7::S7_inherits(reference, perfect) || !is.null(reference@sensitivity)
+  S7::S7_inherits(reference, perfect) || known_accuracy(reference)
 }
 
 # Draws x profiles of s1 = P(R = 1 | D = 1, T = t) and s0 = P(R = 1 | D = 0, T = t)
@@ -647,11 +647,12 @@ is_known_reference <- function(reference) {
 reference_layer_draws <- function(fit, S, J) {
   ref <- fit@model@reference
   if (S7::S7_inherits(ref, perfect)) return(list(s1 = matrix(1, S, J), s0 = matrix(0, S, J)))
-  if (!is.null(ref@sensitivity)) {
-    return(list(s1 = matrix(ref@sensitivity, S, J), s0 = matrix(1 - ref@specificity, S, J)))
+  if (known_accuracy(ref)) {
+    return(list(s1 = matrix(ref@sensitivity_prior, S, J),
+                s0 = matrix(1 - ref@specificity_prior, S, J)))
   }
   m <- unclass(posterior::as_draws_matrix(fit@draws))
-  if (ref@dependence == "none") {
+  if (reference_level(ref) == "none") {
     return(list(s1 = matrix(m[, "reference_sensitivity"], S, J),
                 s0 = matrix(1 - m[, "reference_specificity"], S, J)))
   }

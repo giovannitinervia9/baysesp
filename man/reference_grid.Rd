@@ -13,7 +13,9 @@ must have \code{sensitivity + specificity > 1}.}
 }
 \value{
 A list of reference standards, one for each pair, with the
-sensitivity varying fastest: \code{imperfect(sensitivity = , specificity = )},
+sensitivity varying fastest:
+\code{imperfect(sensitivity_prior = , specificity_prior = )} with the two
+values,
 or \code{perfect()} for the pair (1, 1).
 }
 \description{

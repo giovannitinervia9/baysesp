@@ -153,20 +153,26 @@ NULL
 #' * `rho[j]`, only for the saturated model: the proportion of positive
 #'   reference results among the verified subjects with profile \eqn{j}, 0 for
 #'   profiles with no verified subjects.
-#' * `reference_sensitivity` and `reference_specificity`, with priors on the
-#'   accuracy of the reference standard: its sensitivity
+#' * `reference_sensitivity` and `reference_specificity`, unless the accuracy
+#'   of the reference standard is known (both values fixed, the same in every
+#'   profile): its sensitivity
 #'   \eqn{\sum_j \theta_{1,j} s_{1,j}} and specificity
 #'   \eqn{1 - \sum_j \theta_{0,j} s_{0,j}} over all subjects.
-#' * `reference_positive[d, j]`, with `dependence = "test"` or `"profile"`:
+#' * `reference_positive[d, j]`, with `dependence = "test"` or `"profile"`
+#'   (and `heterogeneity_prior` other than 0):
 #'   \eqn{s_{0,j}} (row 1) and \eqn{s_{1,j}} (row 2) for each profile.
 #' * `reference_intercepts[d]` and `reference_dependence[d, k]`, with
 #'   `dependence = "test"`: the intercepts \eqn{\mu_0}, \eqn{\mu_1} and the log
 #'   odds ratios \eqn{\gamma_{d,k}} between the reference standard and test
 #'   \eqn{k}, row 1 for the healthy and row 2 for the diseased.
-#' * `reference_location[d]` and `reference_heterogeneity[d]`, with
-#'   `dependence = "profile"`: \eqn{m_0}, \eqn{m_1} (the logit of the typical
-#'   specificity and sensitivity) and \eqn{\tau_0}, \eqn{\tau_1} (their standard
-#'   deviations across profiles).
+#' * `reference_location[d]`, `reference_heterogeneity[d]` and
+#'   `reference_correlation`, with `dependence = "profile"`: \eqn{m_0},
+#'   \eqn{m_1} (the logit of the typical specificity and sensitivity),
+#'   \eqn{\tau_0}, \eqn{\tau_1} (their standard deviations across profiles) and
+#'   \eqn{r} (their correlation).
+#'
+#' The parameters of the reference standard given as fixed numbers in
+#' `imperfect()` are saved at their fixed value.
 #' @references
 #' Baker, S. G. (1995). Evaluating multiple diagnostic tests with partial verification. *Biometrics*, 51(1), 330–337. \doi{10.2307/2533339}
 #'
@@ -249,7 +255,7 @@ fit_stan <- function(model, data, sdata, backend, chains, iter_warmup, iter_samp
                  if (isTRUE(sdata$reference == 3L))
                    c("reference_intercepts", "reference_dependence"),
                  if (isTRUE(sdata$reference == 4L))
-                   c("reference_location", "reference_heterogeneity"),
+                   c("reference_location", "reference_heterogeneity", "reference_correlation"),
                  if (isTRUE(sdata$J0 > 0L)) "q", if (sdata$n_beta > 0L) "beta",
                  # intercepts of verification, needed by compare_models()
                  if (isTRUE(sdata$mnar == 1L) && any(sdata$n1 + sdata$n0 > 0L)) "alpha")
@@ -361,10 +367,10 @@ S7::method(print_generic, baysesp_fit) <- function(x, ...) {
 # Note on a reference standard of known accuracy: the results depend on the
 # values assumed for it.
 reference_note <- function(reference) {
-  if (!S7::S7_inherits(reference, imperfect) || is.null(reference@sensitivity)) return("")
+  if (!known_accuracy(reference)) return("")
   sprintf(paste0("Reference standard with sensitivity fixed at %s and specificity ",
                  "fixed at %s: the results depend on these values.\n"),
-          format_number(reference@sensitivity), format_number(reference@specificity))
+          format_number(reference@sensitivity_prior), format_number(reference@specificity_prior))
 }
 
 # One line with the worst R-hat and ESS over all saved variables and the number
@@ -528,7 +534,7 @@ summary.baysesp_fit <- function(object, level = 0.95, ...) {
   reference <- model@reference
   if (S7::S7_inherits(reference, imperfect)) {
     rp <- S7::props(reference)
-    rp <- rp[endsWith(names(rp), "_prior") & !vapply(rp, is.null, logical(1))]
+    rp <- rp[vapply(rp, S7::S7_inherits, logical(1), prior_distribution)]
     if (length(rp)) priors <- c(priors, stats::setNames(rp, paste0("imperfect(", names(rp), ")")))
   }
   structure(list(
@@ -653,19 +659,40 @@ structured_init <- function(model, data, sdata, program, seed) {
 # Initial values of the parameters of an imperfect reference with priors: the
 # prior means of the sensitivity and specificity, moved if needed so that
 # Se + Sp >= 1.1 (inside (R4): Sp > 1 - Se at level A, mu1 > mu0 at level B,
-# m1 + m0 > 0 at level C), no dependence (level B) and little heterogeneity
-# (level C); none with fixed values.
+# m1 + m0 > 0 at level C), no dependence (level B), little heterogeneity and no
+# correlation (level C). A fixed value is kept, and the other is moved inside
+# (1 - fixed, 1); the parameters with a fixed value have no initial value.
 reference_init <- function(reference, K, J, se = NULL, sp = NULL) {
-  if (!is.null(reference@sensitivity)) return(list())
+  if (known_accuracy(reference)) return(list())
+  fixed_se <- is_fixed(reference@sensitivity_prior)
+  fixed_sp <- is_fixed(reference@specificity_prior)
   # `se` and `sp`, if given, replace the prior means (init = fit)
-  se <- min(max(if (is.null(se)) reference@sensitivity_prior@mean else se, 0.6), 0.99)
-  sp <- min(max(if (is.null(sp)) reference@specificity_prior@mean else sp, 1.1 - se), 0.99)
-  switch(reference@dependence,
-    none = list(se_ref = as.array(se), sp_ref = as.array(sp)),
-    test = list(mu1 = as.array(stats::qlogis(se)), mu0 = as.array(stats::qlogis(1 - sp)),
-                gamma0 = as.array(rep(-0.1, K)), gamma1 = as.array(rep(0.1, K))),
-    profile = list(m1 = as.array(stats::qlogis(se)), m0 = as.array(stats::qlogis(sp)),
-                   tau1 = as.array(0.1), tau0 = as.array(0.1), z = as.array(rep(0, J)),
-                   u_sp = as.array(rep(0.5, J)))
+  if (fixed_se) se <- reference@sensitivity_prior else
+    if (is.null(se)) se <- reference@sensitivity_prior@mean
+  if (fixed_sp) sp <- reference@specificity_prior else
+    if (is.null(sp)) sp <- reference@specificity_prior@mean
+  inside <- function(x, lower) if (x > lower && x < 1) x else (1 + lower) / 2
+  if (!fixed_se && !fixed_sp) {
+    se <- min(max(se, 0.6), 0.99)
+    sp <- min(max(sp, 1.1 - se), 0.99)
+  } else if (fixed_se && !fixed_sp) {
+    sp <- inside(sp, 1 - se)
+  } else if (!fixed_se && fixed_sp) {
+    se <- inside(se, 1 - sp)
+  }
+  # a fixed parameter has size 0 in Stan
+  estimated <- function(x, keep) as.array(if (keep) x else numeric(0))
+  heterogeneity <- !is_fixed(reference@heterogeneity_prior)
+  switch(reference_level(reference),
+    none = list(se_ref = estimated(se, !fixed_se), sp_ref = estimated(sp, !fixed_sp)),
+    test = list(mu1 = estimated(stats::qlogis(se), !fixed_se),
+                mu0 = estimated(stats::qlogis(1 - sp), !fixed_sp),
+                gamma0 = estimated(rep(-0.1, K), !is_fixed(reference@dependence_prior)),
+                gamma1 = estimated(rep(0.1, K), !is_fixed(reference@dependence_prior))),
+    profile = list(m1 = estimated(stats::qlogis(se), !fixed_se),
+                   m0 = estimated(stats::qlogis(sp), !fixed_sp),
+                   tau1 = estimated(0.1, heterogeneity), tau0 = estimated(0.1, heterogeneity),
+                   z = as.array(rep(0, J)), u_sp = as.array(rep(0.5, J)),
+                   logit_r = estimated(0, !is_fixed(reference@correlation_prior)))
   )
 }

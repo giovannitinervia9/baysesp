@@ -12,6 +12,8 @@
   // the transformation, log p + log(1 - p), is added. Family 4 is a density of
   // p = Phi(x), for a probability represented by its probit x (the marginal
   // probits of random_effects.stan), with log Jacobian log phi(x).
+  // A correlation r in (-1, 1) is represented by x = logit((r + 1) / 2): its
+  // prior, a beta on (r + 1) / 2 (prior_correlation() in R), is family 3.
 
   real prior_lpdf(real x, int family, vector params) {
     if (family == 1) {

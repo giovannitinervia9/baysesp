@@ -11,6 +11,7 @@
 
 functions {
 #include include/priors.stan
+#include include/reference.stan
 #include include/likelihood.stan
 }
 
@@ -51,7 +52,6 @@ transformed data {
   int J1 = max(verified_pos);                    // profiles with verified subjects
   for (k in 1:K) if (order[k] != 1) reject("the first K columns of X must be the main effects");
   if (n_beta > 1 && n_beta != J1) reject("n_beta must be 0, 1 or the number of verified profiles");
-  if (reference == 1 && sens_value + spec_value <= 1) reject("Se_R + Sp_R must be greater than 1");
 #include include/reference_sizes.stan
 }
 

@@ -69,7 +69,6 @@ transformed data {
   }
   if (n_beta > 1 && n_beta != J1) reject("n_beta must be 0, 1 or the number of verified profiles");
   if (complete && (sum(u) > 0 || n_beta > 0)) reject("complete = 1 needs u = 0 and MAR");
-  if (reference == 1 && sens_value + spec_value <= 1) reject("Se_R + Sp_R must be greater than 1");
 }
 
 parameters {

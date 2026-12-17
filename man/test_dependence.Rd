@@ -23,7 +23,8 @@ A data frame of class \code{test_dependence}. For the three measures it
 has the columns \code{class} (\code{"diseased"} or \code{"healthy"}), \code{pair}, \code{measure},
 \code{mean}, \code{median}, \code{lower}, \code{upper} and \code{identified} (as in
 \code{\link[=test_accuracy]{test_accuracy()}}); for \code{"parameters"} the columns \code{class}, \code{parameter},
-\code{mean}, \code{median}, \code{lower} and \code{upper}. \code{plot()} draws it.
+\code{mean}, \code{median}, \code{lower} and \code{upper}, where \code{class} is \code{"both"} for
+\code{reference_correlation}, which links the two classes. \code{plot()} draws it.
 }
 \description{
 Posterior summaries of the dependence between the tests given the disease
@@ -78,9 +79,13 @@ order 3, the higher-order terms);
 \item \code{reference = imperfect(dependence = "test")}: the log odds ratios
 \eqn{\gamma_{d,k}} between the reference standard and each test;
 \item \code{reference = imperfect(dependence = "profile")}: the standard deviations
-\eqn{\tau_d} of the reference accuracy across profiles (the values for
-each profile are given by \code{\link[=reference_accuracy]{reference_accuracy()}}).
+\eqn{\tau_d} of the reference accuracy across profiles and the
+correlation \eqn{r} between the logit sensitivity and the logit
+specificity (the values for each profile are given by
+\code{\link[=reference_accuracy]{reference_accuracy()}}).
 }
+
+Parameters given as fixed numbers in \code{imperfect()} are not returned.
 
 \code{\link[=saturated]{saturated()}} and \code{loglinear(interaction_order = 1)} have no dependence
 parameters, so with a perfect reference standard they give an error.

@@ -66,9 +66,10 @@ NULL
 #'   some profile is never verified. `NULL` (the default) keeps the prior of
 #'   the fitted model.
 #' @param reference Alternative reference standards: one reference standard,
-#'   such as `perfect()`, `imperfect(sensitivity = 0.9, specificity = 0.98)` or
-#'   `imperfect(sensitivity_prior = , specificity_prior = )` with
-#'   `dependence = "none"`, or a list of them, such as the result of
+#'   such as `perfect()`,
+#'   `imperfect(sensitivity_prior = 0.9, specificity_prior = 0.98)` (fixed
+#'   values) or `imperfect(sensitivity_prior = , specificity_prior = )` with
+#'   priors and `dependence = "none"`, or a list of them, such as the result of
 #'   [reference_grid()]. `NULL` (the default) keeps the reference standard of
 #'   the fitted model. Available for the saturated model fitted with
 #'   `reference = perfect()` only.
@@ -252,16 +253,17 @@ reference_scenarios <- function(fit, t, reference) {
     if (S7::S7_inherits(r, perfect)) {
       se <- sp <- rep(1, S)
       label <- "perfect"
-    } else if (!is.null(r@sensitivity)) {
-      se <- rep(r@sensitivity, S)
-      sp <- rep(r@specificity, S)
-      label <- sprintf("Se = %s, Sp = %s", format_number(r@sensitivity),
-                       format_number(r@specificity))
-    } else if (r@dependence == "none") {
-      se <- prior_sample(r@sensitivity_prior, S)
-      sp <- prior_sample(r@specificity_prior, S)
-      label <- sprintf("Se: %s; Sp: %s", prior_label(r@sensitivity_prior),
-                       prior_label(r@specificity_prior))
+    } else if (known_accuracy(r)) {
+      se <- rep(r@sensitivity_prior, S)
+      sp <- rep(r@specificity_prior, S)
+      label <- sprintf("Se = %s, Sp = %s", format_number(r@sensitivity_prior),
+                       format_number(r@specificity_prior))
+    } else if (reference_level(r) == "none") {
+      draw <- function(x) if (is_fixed(x)) rep(x, S) else prior_sample(x, S)
+      text <- function(x) if (is_fixed(x)) format_number(x) else prior_label(x)
+      se <- draw(r@sensitivity_prior)
+      sp <- draw(r@specificity_prior)
+      label <- sprintf("Se: %s; Sp: %s", text(r@sensitivity_prior), text(r@specificity_prior))
     } else {
       stop("`imperfect(dependence = \"", r@dependence, "\")` needs a new fit, which ",
            "is not available yet.", call. = FALSE)

@@ -47,8 +47,8 @@ test_that("pairs that are zero by assumption are kept, with a note", {
   expect_identical(test_dependence(with_model(loglinear(interaction_order = 1)),
                                    measure = "odds_ratio")$mean, rep(1, 6))
 
-  known <- test_dependence(with_model(saturated(reference = imperfect(sensitivity = 0.9,
-                                                                       specificity = 0.95))))
+  known <- test_dependence(with_model(saturated(reference = imperfect(sensitivity_prior = 0.9,
+                                                                       specificity_prior = 0.95))))
   ref <- known[grepl("^reference:", known$pair), ]
   expect_identical(ref$pair[1:3], c("reference:A", "reference:B", "reference:C"))
   expect_true(all(ref$mean == 0))

@@ -9,7 +9,7 @@ test_that("saturated(): positive_prior is the prior of phi1 also with an imperfe
   d <- baysesp_data(data.frame(T1 = c(0, 1, 0, 1), R = c(1, 1, 0, 0), n = c(5L, 25L, 25L, 5L)),
                     "T1", "R", counts = "n") |> suppressMessages()
   m <- saturated(positive_prior = prior_beta(0.3, 4),
-                 reference = imperfect(sensitivity = 0.9, specificity = 0.95))
+                 reference = imperfect(sensitivity_prior = 0.9, specificity_prior = 0.95))
   sdata <- model_data(m, d)
   sdata$prior_only <- 1L
   fit <- fit_stan(m, d, sdata, "rstan", chains = 2, iter_warmup = 1000, iter_sampling = 4000,
@@ -34,7 +34,7 @@ test_that("the saturated model inverts rho with a known reference (Example 9.2)"
                     n = c(round(rho * verified), verified - round(rho * verified),
                           n - verified))
   d <- baysesp_data(agg, c("T1", "T2"), "R", counts = "n") |> suppressMessages()
-  m <- saturated(reference = imperfect(sensitivity = 0.90, specificity = 0.98))
+  m <- saturated(reference = imperfect(sensitivity_prior = 0.90, specificity_prior = 0.98))
   fit <- baysesp(d, m, seed = 1, chains = 2, iter_warmup = 500, iter_sampling = 500)
 
   draws <- posterior::as_draws_matrix(fit@draws)
@@ -62,7 +62,7 @@ test_that("complete verification fixes v = 1 and rejects mnar()", {
 
   skip_on_cran()
   # model 0 (perfect reference) and model 2 (known imperfect reference)
-  for (r in list(perfect(), imperfect(sensitivity = 0.95, specificity = 0.99))) {
+  for (r in list(perfect(), imperfect(sensitivity_prior = 0.95, specificity_prior = 0.99))) {
     expect_message(fit <- baysesp(d, saturated(reference = r), seed = 1, chains = 2,
                                   iter_warmup = 500, iter_sampling = 500),
                    "Every subject is verified")
@@ -183,7 +183,7 @@ test_that("known reference accuracy: Example 9.6 at a vertex of the identified s
                     n = c(round(rho * n), n - round(rho * n)))
   d <- baysesp_data(agg, c("T1", "T2"), "R", counts = "n") |> suppressMessages()
   # Se_R = 0.85 (smallest compatible) and Sp_R = 0.95 (smallest compatible)
-  m <- saturated(reference = imperfect(sensitivity = 0.85, specificity = 0.95))
+  m <- saturated(reference = imperfect(sensitivity_prior = 0.85, specificity_prior = 0.95))
   fit <- baysesp(d, m, seed = 4, chains = 2, iter_warmup = 500, iter_sampling = 500) |>
     suppressMessages()
   acc <- test_accuracy(fit)
@@ -253,7 +253,7 @@ test_that("sensitivity_analysis(reference =) from a perfect fit matches the dire
   d <- baysesp_data(s, c("T1", "T2"), "reference") |> suppressMessages()
   priors <- imperfect(sensitivity_prior = prior_beta(0.92, 50),
                       specificity_prior = prior_beta(0.97, 150))
-  fixed <- imperfect(sensitivity = 0.92, specificity = 0.97)
+  fixed <- imperfect(sensitivity_prior = 0.92, specificity_prior = 0.97)
   args <- list(data = d, seed = 9, chains = 4, iter_warmup = 1000, iter_sampling = 1000)
   fit1 <- do.call(baysesp, args)
   set.seed(10)

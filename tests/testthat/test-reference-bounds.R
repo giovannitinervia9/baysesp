@@ -87,7 +87,7 @@ test_that("incompatible intervals are reported", {
   fit <- constant_fit(screen$omega, screen$v, screen$rho)
   # a fit with an imperfect reference is not accepted (review P3)
   fit_imperfect <- constant_fit(screen$omega, screen$v, screen$rho,
-                                imperfect(sensitivity = 0.9, specificity = 0.95))
+                                imperfect(sensitivity_prior = 0.9, specificity_prior = 0.95))
   expect_error(accuracy_bounds(fit_imperfect), "reference = perfect()", fixed = TRUE)
   expect_error(sensitivity_analysis(fit_imperfect, reference = perfect()),
                "reference = perfect()", fixed = TRUE)
@@ -120,8 +120,8 @@ test_that("sensitivity_analysis(reference =) applies the chain without a new fit
                                     "Se = 0.85, Sp = 1", "perfect"))
   expect_equal(se1$discarded, rep(0, 4))
   # a pair outside the identified set: every draw left out
-  expect_error(sensitivity_analysis(fit, reference = imperfect(sensitivity = 0.8,
-                                                               specificity = 0.95)) |>
+  expect_error(sensitivity_analysis(fit, reference = imperfect(sensitivity_prior = 0.8,
+                                                               specificity_prior = 0.95)) |>
                  suppressWarnings(),
                "No posterior draw")
   expect_error(sensitivity_analysis(fit, reference = "perfect"), "reference standard")

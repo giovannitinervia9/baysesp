@@ -13,3 +13,10 @@
             log_sum_exp(log1m_s1, log_width + log1m_inv_logit(x))]';
   }
 
+
+  // A parameter of the reference that is either estimated, x of size 1, or
+  // fixed at `value`, x of size 0
+  real estimated_or(vector x, real value) {
+    if (num_elements(x) > 0) return x[1];
+    return value;
+  }

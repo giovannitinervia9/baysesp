@@ -41,6 +41,7 @@ reference:
   - elicit_beta
   - prior_normal
   - prior_student
+  - prior_correlation
   - prior_dirichlet
   - prior_distribution
 - title: Diagnostic rules

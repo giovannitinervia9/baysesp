@@ -100,7 +100,7 @@ test_that("P34: the warning on equal likelihoods considers the reference", {
     "same probability")
   expect_no_warning(same_likelihood_warning(
     list(fit(saturated()),
-         fit(saturated(reference = imperfect(sensitivity = 0.75, specificity = 0.85)))),
+         fit(saturated(reference = imperfect(sensitivity_prior = 0.75, specificity_prior = 0.85)))),
     c("a", "b")))
 })
 
@@ -111,11 +111,11 @@ test_that("P35, P36, P37: inputs of sensitivity_analysis() and reference_grid()"
   expect_error(reference_grid(numeric(0), 0.9), "at least one value")
   # every draw incompatible: an error, without the warning before it
   expect_error(expect_no_warning(sensitivity_analysis(
-    fit, reference = imperfect(sensitivity = 0.6, specificity = 0.95))), "No posterior draw")
+    fit, reference = imperfect(sensitivity_prior = 0.6, specificity_prior = 0.95))), "No posterior draw")
 })
 
 test_that("P41, P42, P45, P47: validators", {
-  r <- imperfect(sensitivity = 0.9, specificity = 0.95)
+  r <- imperfect(sensitivity_prior = 0.9, specificity_prior = 0.95)
   expect_error(r@dependence <- character(0), "must be \"none\"")
   expect_error(loglinear(interaction_order = 1e10), "positive whole number")
   m <- loglinear()
@@ -216,7 +216,7 @@ test_that("P32: the reference fields of the Stan data", {
               "heterogeneity_params")
   b <- prior_beta(0.9, 50)
   cases <- list(
-    list(perfect(), 0L), list(imperfect(sensitivity = 0.9, specificity = 1), 1L),
+    list(perfect(), 0L), list(imperfect(sensitivity_prior = 0.9, specificity_prior = 1), 1L),
     list(imperfect(sensitivity_prior = b, specificity_prior = b), 2L),
     list(imperfect(sensitivity_prior = b, specificity_prior = b, dependence = "test",
                    dependence_prior = prior_student(3, 0, 1)), 3L),

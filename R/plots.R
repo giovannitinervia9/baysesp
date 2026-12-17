@@ -125,6 +125,10 @@ S7::method(plot_generic, prior_distribution) <- function(x, ...) {
   if (x@support == "probability") {
     d <- data.frame(value = p, density = stats::dbeta(p, x@shape1, x@shape2),
                     scale = "probability")
+  } else if (x@support == "correlation") {
+    # r = 2p - 1 with p = (r + 1)/2 ~ Beta
+    d <- data.frame(value = 2 * p - 1, density = stats::dbeta(p, x@shape1, x@shape2) / 2,
+                    scale = "correlation")
   } else {
     dens <- function(v) {
       switch(x@family,
